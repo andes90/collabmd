@@ -17,7 +17,7 @@ ENV HOST=0.0.0.0
 ENV PORT=1234
 ENV COLLABMD_VAULT_DIR=/data
 
-RUN apk add --no-cache git openssh-client ca-certificates ripgrep
+RUN apk add --no-cache git openssh-client ca-certificates ripgrep fontconfig ttf-dejavu
 
 COPY package.json package-lock.json ./
 COPY --from=build /app/node_modules ./node_modules
