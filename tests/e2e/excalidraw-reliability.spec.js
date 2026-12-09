@@ -419,7 +419,7 @@ test('@excalidraw-comments keeps threads in the sidecar and syncs markers, repli
     await pageB.setViewportSize({ height: 720, width: 780 });
     await waitForAuthority(pageA);
     await waitForAuthority(pageB);
-    await expect(pageA.locator('.layer-ui__wrapper__top-right .default-sidebar-trigger')).toBeVisible();
+    await expect(pageA.getByRole('button', { name: 'Library', exact: true })).toBeVisible();
 
     await pageA.evaluate(() => window.__COLLABMD_EXCALIDRAW_TEST__.selectElement('comment-target'));
     await pageA.getByTestId('diagram-comments-toggle').click();
@@ -437,10 +437,9 @@ test('@excalidraw-comments keeps threads in the sidecar and syncs markers, repli
     const markerB = pageB.locator(`[data-comment-thread-id="${threadId}"]`);
     await expect(markerB).toBeVisible();
     await expect(markerB.locator('.diagram-comment-icon')).toBeVisible();
-    await expect(pageB.locator('.layer-ui__wrapper__top-right .default-sidebar-trigger')).toBeVisible();
-    await expect.poll(async () => pageB.getByTestId('diagram-comments-toggle').evaluate((element) => (
-      Boolean(element.closest('.layer-ui__wrapper__top-right'))
-    ))).toBe(true);
+    const topRight = pageB.locator('.exc-region-top-right');
+    await expect(topRight.getByRole('button', { name: 'Library', exact: true })).toBeVisible();
+    await expect(topRight.getByRole('toolbar', { name: 'Diagram comments' })).toBeVisible();
     const markerBeforeZoom = await markerB.boundingBox();
     await expect(pageB.getByTestId('diagram-add-comment')).toHaveCount(0);
     await expect(pageB.getByTestId('diagram-comments-toggle')).toHaveAttribute('aria-expanded', 'false');
@@ -471,7 +470,7 @@ test('@excalidraw-comments keeps threads in the sidecar and syncs markers, repli
     await expect(pageB.getByTestId('diagram-add-comment')).toBeVisible();
     await expect(pageB.getByTestId('diagram-add-comment')).toHaveAttribute('aria-label', 'Add comment');
     await pageB.getByTestId('diagram-comments-toggle').click();
-    await expect.poll(async () => pageB.locator('.App-menu_top__left .properties-trigger').count()).toBeGreaterThan(0);
+    await expect(pageB.getByTitle('Show stroke color picker', { exact: true })).toBeVisible();
     const markerFrameGeometry = await pageB.evaluate(() => {
       const marker = document.querySelector('.diagram-comment-marker')?.getBoundingClientRect();
       const bounds = window.__COLLABMD_EXCALIDRAW_TEST__.getElementBounds('comment-target');

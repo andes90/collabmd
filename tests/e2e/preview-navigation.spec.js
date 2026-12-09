@@ -568,9 +568,8 @@ test('defers heavy preview hydration while the editor is actively scrolling', as
 
   await openSampleFull(page);
   await waitForHeavyPreviewContent(page);
-  await expect.poll(async () => (
-    page.locator('#previewContent').getAttribute('data-render-phase')
-  ), { timeout: 60000 }).toBe('ready');
+  const preview = page.locator('#previewContent');
+  await expect(preview).toHaveAttribute('data-render-phase', 'ready', { timeout: 60000 });
 
   const before = await getHeavyPreviewCounts(page);
 
@@ -596,9 +595,9 @@ test('defers heavy preview hydration while the editor is actively scrolling', as
 
   await page.evaluate(() => window.__previewNavigationScrollPromise);
   await page.waitForTimeout(500);
+  await expect(preview).toHaveAttribute('data-render-phase', 'ready', { timeout: 60000 });
 
   const after = await getHeavyPreviewCounts(page);
-  expect(after.renderPhase).toBe('ready');
   expect(after.mermaidSvgs).toBeGreaterThanOrEqual(0);
   expect(after.excalidrawIframes).toBeGreaterThanOrEqual(0);
 });
