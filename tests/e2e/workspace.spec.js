@@ -225,6 +225,17 @@ test('skip to editor preserves the file route and focuses CodeMirror', async ({ 
   await expect(page.locator('.cm-content')).toBeFocused();
 });
 
+test('focuses the editor when a document opens so typing edits it', async ({ page }) => {
+  await openFile(page, 'README.md');
+  await waitForCollaborativeEditor(page);
+  await expect(page.locator('.cm-content')).toBeFocused();
+
+  await page.locator('.file-tree-file[data-path="showcase.md"]').click();
+  await expect(page).toHaveURL(/#file=showcase\.md/u);
+  await waitForCollaborativeEditor(page);
+  await expect(page.locator('.cm-content')).toBeFocused();
+});
+
 test('prompts first-time visitors for a display name', async ({ browser }) => {
   const page = await browser.newPage();
 
