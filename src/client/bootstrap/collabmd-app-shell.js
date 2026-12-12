@@ -679,6 +679,7 @@ export class CollabMdAppShell {
       },
       onCommentsChange: (threads) => this.handleCommentThreadsChange(threads),
       onFileAwarenessChange: (users) => this.updateFileAwareness(users),
+      onEditorEditable: () => this.focusEditorAfterOpen(),
       onFileOpenError: (error) => this.workspaceRouteController.showFileOpenError(error),
       onFileOpenReady: () => {
         this.hideEditorLoading();
