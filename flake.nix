@@ -1,0 +1,65 @@
+{
+  description = "CollabMD development environment";
+
+  inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-unstable";
+
+  outputs =
+    { nixpkgs, ... }:
+    let
+      lib = nixpkgs.lib;
+      forAllSystems = lib.genAttrs [
+        "x86_64-linux"
+        "aarch64-linux"
+        "x86_64-darwin"
+        "aarch64-darwin"
+      ];
+    in
+    {
+      devShells = forAllSystems (
+        system:
+        let
+          pkgs = nixpkgs.legacyPackages.${system};
+          # Browsers downloaded by `npx playwright install` do not run on
+          # NixOS, so on Linux the shell points Playwright at nixpkgs' builds.
+          nixPlaywright = pkgs.stdenv.hostPlatform.isLinux;
+        in
+        {
+          default = pkgs.mkShell {
+            packages = [
+              pkgs.nodejs_26
+              pkgs.ripgrep
+              pkgs.git
+              pkgs.openssh
+            ];
+
+            env = lib.optionalAttrs nixPlaywright {
+              PLAYWRIGHT_NIX_BROWSERS = "${pkgs.playwright-driver.browsers}";
+              PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD = "1";
+              PLAYWRIGHT_SKIP_VALIDATE_HOST_REQUIREMENTS = "true";
+            };
+
+            # The npm @playwright/test version can differ from nixpkgs'
+            # playwright-driver, so expose the Nix browsers under the revision
+            # directory names that the installed playwright-core expects.
+            shellHook = lib.optionalString nixPlaywright ''
+              if [ -f node_modules/playwright-core/browsers.json ]; then
+                export PLAYWRIGHT_BROWSERS_PATH="$PWD/.tmp/playwright-browsers"
+                rm -rf "$PLAYWRIGHT_BROWSERS_PATH"
+                mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
+                node -e '
+                  const { browsers } = require("./node_modules/playwright-core/browsers.json");
+                  for (const b of browsers) console.log(b.name.replace(/-/g, "_"), b.revision);
+                ' | while read -r name revision; do
+                  for src in "$PLAYWRIGHT_NIX_BROWSERS/$name"-*; do
+                    [ -e "$src" ] && ln -s "$src" "$PLAYWRIGHT_BROWSERS_PATH/$name-$revision"
+                  done
+                done
+              else
+                echo "collabmd: run 'npm ci' and re-enter the shell to set up Playwright browsers" >&2
+              fi
+            '';
+          };
+        }
+      );
+    };
+}
