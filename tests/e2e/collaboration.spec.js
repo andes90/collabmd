@@ -1412,6 +1412,9 @@ test('keeps the preview container width stable when comments open in preview mod
   await page.locator('#commentsToggle').click();
   await expect(page.locator('#commentsDrawer')).toBeVisible();
 
+  const documentBox = await page.locator('#previewContent').boundingBox();
+  const drawerBox = await page.locator('#commentsDrawer').boundingBox();
+  expect(documentBox.x + documentBox.width).toBeLessThanOrEqual(drawerBox.x);
   const widthAfter = await page.locator('#previewContainer').evaluate((element) => element.clientWidth);
 
   expect(Math.abs(widthAfter - widthBefore)).toBeLessThanOrEqual(1);
@@ -1437,6 +1440,22 @@ test('keeps the preview container width stable when comments open in split mode'
   const widthAfter = await page.locator('#previewContainer').evaluate((element) => element.clientWidth);
 
   expect(Math.abs(widthAfter - widthBefore)).toBeLessThanOrEqual(1);
+});
+
+test('returns focus to Comments after closing the drawer by keyboard or button', async ({ page }) => {
+  await openFile(page, 'README.md', { waitFor: 'preview' });
+  const toggle = page.locator('#commentsToggle');
+  const close = page.getByRole('button', { name: 'Close comments', exact: true });
+  await toggle.press('Enter');
+  await expect(close).toBeFocused();
+  await close.press('Escape');
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+  await expect(toggle).toBeFocused();
+
+  await toggle.click();
+  await close.click();
+  await expect(page.locator('#commentsDrawer')).toBeHidden();
+  await expect(toggle).toBeFocused();
 });
 
 test('shows only one preview overlay at a time', async ({ page }) => {

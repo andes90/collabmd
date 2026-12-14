@@ -511,6 +511,9 @@ test.describe('mobile presence', () => {
     await ownerPage.locator('#userCount').click();
     await expect(ownerPage.locator('#presencePanel')).toBeVisible();
     await expect(ownerPage.locator('#presencePanel .presence-panel-user')).toHaveCount(2);
+    const panel = await ownerPage.locator('#presencePanel').boundingBox();
+    expect(panel.x).toBeGreaterThanOrEqual(0);
+    expect(panel.x + panel.width).toBeLessThanOrEqual(320);
     await expect.poll(async () => (
       ownerPage.locator('#presencePanelList').evaluate((element) => getComputedStyle(element).overflowY)
     )).toBe('auto');
@@ -944,6 +947,7 @@ test.describe('mobile comments and header chrome', () => {
     await page.locator('#commentsToggle').click();
     await expect(page.locator('#commentsDrawer')).toBeVisible();
     const afterWidth = await page.locator('#previewContainer').evaluate((element) => element.getBoundingClientRect().width);
+    expect((await page.locator('#commentsDrawer').boundingBox()).width).toBe(afterWidth);
 
     expect(Math.abs(afterWidth - beforeWidth)).toBeLessThanOrEqual(1);
   });

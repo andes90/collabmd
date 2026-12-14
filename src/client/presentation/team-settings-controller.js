@@ -87,7 +87,7 @@ export class TeamSettingsController {
           </label>
           <button class="ui-button ui-button--secondary ui-button--compact" type="button" data-membership-remove="${escapeHtml(membership.id)}" data-membership-email="${escapeHtml(membership.email)}">Remove</button>
         </li>`).join('')
-      : '<p class="team-settings-empty">No collaborators yet.</p>';
+      : '<li class="team-settings-empty">No collaborators yet.</li>';
     const invitationMarkup = invitations.length > 0
       ? invitations.map((invitation) => `
         <li class="team-settings-row">
@@ -103,10 +103,10 @@ export class TeamSettingsController {
           </label>
           <button class="ui-button ui-button--secondary ui-button--compact" type="button" data-invitation-revoke="${escapeHtml(invitation.id)}" data-invitation-email="${escapeHtml(invitation.email)}">Revoke</button>
         </li>`).join('')
-      : '<p class="team-settings-empty">No pending invitations.</p>';
+      : '<li class="team-settings-empty">No pending invitations.</li>';
     const auditMarkup = auditEvents.length > 0
       ? auditEventsMarkup(auditEvents)
-      : '<p class="team-settings-empty">No access history yet.</p>';
+      : '<li class="team-settings-empty">No access history yet.</li>';
     this.content.replaceChildren(createFragment(`
       <section class="team-settings-section">
         <h3>Collaborators</h3>
@@ -129,16 +129,13 @@ export class TeamSettingsController {
           </label>
           <button class="ui-button ui-button--primary" type="submit">Invite</button>
         </form>
-        <p class="team-settings-note">Share this workspace URL with the invited person. They sign in with the matching Google email, then accept the invitation. Email delivery is not set up yet.</p>
+        <p class="team-settings-note">Share the workspace link yourself. Invitees sign in with the matching Google account to accept. CollabMD won’t send an email.</p>
       </section>
       <section class="team-settings-section">
         <h3>Access history</h3>
         <ul class="team-settings-list team-settings-list--audit" tabindex="-1" aria-label="Access history">${auditMarkup}</ul>
         ${nextAuditCursor ? `<button class="ui-button ui-button--secondary ui-button--compact" type="button" data-audit-more="${escapeHtml(nextAuditCursor)}">Load more history</button>` : ''}
       </section>
-      <div class="team-settings-actions">
-        <button class="ui-button ui-button--ghost" type="button" data-team-close>Close</button>
-      </div>
       <p class="team-settings-live" role="status" aria-live="polite"></p>
     `));
   }

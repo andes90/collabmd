@@ -311,15 +311,14 @@
   }
 
   .outline-panel,
-  .comments-drawer {
+  .preview-body > .comments-drawer {
     position: absolute;
     inset: 0;
     width: auto;
     min-width: 0;
     border-top: 1px solid var(--color-divider);
     border-left: none;
-    background: oklch(from var(--color-surface) l c h / 0.98);
-    backdrop-filter: blur(10px);
+    background: var(--color-surface);
     box-shadow: var(--shadow-lg);
     z-index: 6;
   }
@@ -335,6 +334,7 @@
     display: inline-flex !important;
   }
 
+  .presence-panel,
   .chat-panel {
     position: fixed;
     top: calc(var(--toolbar-h) + var(--space-2));

@@ -1,5 +1,33 @@
 /* ===== FEATURES / TEAM SETTINGS & HOSTED GATE ===== */
 
+.team-settings-dialog {
+  width: min(42rem, calc(100vw - var(--space-6)));
+  max-height: calc(100dvh - var(--space-6));
+  border-radius: var(--radius-lg);
+}
+
+.team-settings-dialog .app-dialog-form {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 clamp(var(--space-3), 4vw, var(--space-6)) var(--space-4);
+}
+
+.team-settings-dialog .app-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface-raised);
+  padding-top: var(--space-4);
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.team-settings-dialog .app-dialog-copy {
+  grid-column: 1 / -1;
+  font-size: var(--text-ui-md);
+}
+
 .team-settings-section {
   margin-block-end: var(--space-5);
 }
@@ -14,8 +42,9 @@
 .team-settings-list {
   display: flex;
   flex-direction: column;
-  gap: var(--space-2);
   list-style: none;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
   margin: 0;
   max-block-size: 16rem;
   overflow-block: auto;
@@ -24,19 +53,25 @@
 
 .team-settings-row {
   align-items: center;
-  background: var(--color-surface-2);
-  border: 1px solid var(--color-divider);
-  border-radius: var(--radius-md);
+  max-width: none;
   display: flex;
   flex-wrap: wrap;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-3);
-  transition: border-color var(--transition-interactive), background var(--transition-interactive);
+  font-size: var(--text-ui-md);
+  transition: background var(--transition-interactive);
+}
+
+.team-settings-row + .team-settings-row {
+  border-top: 1px solid var(--color-divider);
+}
+
+.team-settings-row-main strong {
+  overflow-wrap: anywhere;
 }
 
 .team-settings-row:hover {
-  border-color: var(--color-border);
-  background: var(--color-surface-offset);
+  background: var(--color-surface-2);
 }
 
 .team-settings-row-main {
@@ -68,7 +103,7 @@
 .team-settings-empty {
   color: var(--color-text-muted);
   font-size: var(--text-ui-sm);
-  margin: var(--space-1) 0;
+  padding: var(--space-3);
 }
 
 .team-settings-invite-form {
@@ -81,6 +116,11 @@
 
 .team-settings-invite-form .app-dialog-field {
   flex: 1 1 10rem;
+  min-width: 0;
+}
+
+.team-settings-invite-form .app-dialog-field:first-child {
+  flex-grow: 2;
 }
 
 .team-settings-note {
@@ -98,18 +138,19 @@
   color: var(--color-danger);
 }
 
-.team-settings-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: var(--space-2);
-  margin-block-start: var(--space-3);
+.team-settings-list + [data-audit-more] {
+  margin-top: var(--space-2);
+}
+
+.team-settings-section:last-of-type {
+  margin-bottom: 0;
 }
 
 .team-settings-live {
   color: var(--color-text-muted);
   font-size: var(--text-xs);
   margin: var(--space-2) 0 0;
-  min-block-size: 1.1em;
+  overflow-wrap: anywhere;
 }
 
 .hosted-gate {

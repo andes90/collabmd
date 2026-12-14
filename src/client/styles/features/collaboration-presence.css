@@ -155,9 +155,9 @@
   margin: 0;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-lg);
-  background: var(--color-surface);
+  background: var(--color-surface-raised);
   color: var(--color-text);
-  box-shadow: var(--shadow-lg);
+  box-shadow: var(--shadow-lg), var(--shadow-sheet-inset);
   position-try-fallbacks: flip-block, flip-inline;
 }
 
@@ -166,29 +166,38 @@
   right: anchor(--presence-trigger right);
   display: none;
   flex-direction: column;
-  gap: var(--space-2);
-  max-height: min(72vh, 480px);
-  padding: var(--space-3);
+  max-height: min(72dvh, 480px);
+  padding: 0;
 }
 
 .presence-panel:popover-open {
   display: flex;
 }
 
-.presence-panel-header {
+.presence-panel-header,
+.chat-panel-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
-  gap: var(--space-3);
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--color-divider);
 }
 
-.presence-panel-title {
+.presence-panel-header .ui-icon-button {
+  flex-shrink: 0;
+}
+
+.presence-panel-title,
+.chat-panel-title {
   margin: 0;
-  font-size: var(--text-sm);
-  font-weight: 700;
+  font-size: var(--text-title-sm);
+  letter-spacing: -0.02em;
+  font-weight: 650;
 }
 
-.presence-panel-status {
+.presence-panel-status,
+.chat-panel-status {
   margin: var(--space-1) 0 0;
   color: var(--color-text-muted);
   font-size: var(--text-meta);
@@ -200,7 +209,7 @@
   gap: var(--space-1);
   overflow-y: auto;
   min-height: 0;
-  padding-right: var(--space-1);
+  padding: var(--space-2);
 }
 
 .presence-panel-empty-state {

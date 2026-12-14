@@ -43,6 +43,11 @@
     --preview-paragraph-width: none;
   }
 
+  .editor-layout[data-view="preview"]:has(.markdown-toolbar:not(.hidden))
+    .preview-body:has(> .comments-drawer:not(.hidden)) .preview-container {
+    padding-inline-end: calc(var(--preview-floating-comments-width) + 2 * var(--preview-floating-sidebar-gap));
+  }
+
   .preview-body > .comments-drawer,
   .preview-body > .outline-panel {
     position: absolute;

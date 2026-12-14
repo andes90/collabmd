@@ -241,6 +241,11 @@
                   <h2 class="presence-panel-title">Online now</h2>
                   <p class="presence-panel-status" id="presencePanelStatus">Click someone to follow.</p>
                 </div>
+                <button type="button" class="ui-icon-button" popovertarget="presencePanel" popovertargetaction="hide" aria-label="Close online users" title="Close online users">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                    <path d="m6 6 12 12M18 6 6 18"></path>
+                  </svg>
+                </button>
               </div>
               <div class="presence-panel-list" id="presencePanelList"></div>
             </section>
@@ -565,7 +570,7 @@
                       <div class="backlinks-list"></div>
                     </div>
                   </div>
-                  <button class="ui-button ui-button--ghost ui-button--compact ui-button--toggle hidden" id="commentsToggle" aria-expanded="false" title="Toggle comments">
+                  <button class="ui-button ui-button--ghost ui-button--compact ui-button--toggle hidden" id="commentsToggle" aria-controls="commentsDrawer" aria-expanded="false" title="Toggle comments">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
                     </svg>
@@ -612,11 +617,16 @@
                 </div>
                 <aside id="commentsDrawer" class="comments-drawer hidden" aria-label="Comments">
                   <div class="comments-drawer-header">
-                    <span class="comments-drawer-title">Comments</span>
+                    <h2 class="comments-drawer-title">Comments</h2>
+                    <button type="button" class="ui-icon-button" data-comments-close aria-label="Close comments" title="Close comments">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <path d="m6 6 12 12M18 6 6 18"></path>
+                      </svg>
+                    </button>
                   </div>
                   <div id="commentsDrawerEmpty" class="comments-drawer-empty ui-empty-state ui-empty-state--compact">
                     <p class="ui-empty-state-title">No comments yet</p>
-                    <p class="ui-empty-state-copy">Select text in the editor or use a preview bubble to start a thread.</p>
+                    <p class="ui-empty-state-copy">Select text in the editor or preview to start a thread.</p>
                   </div>
                   <div id="commentsDrawerList" class="comments-drawer-list"></div>
                 </aside>
@@ -725,7 +735,12 @@
     <dialog class="app-dialog team-settings-dialog" id="teamSettingsDialog" aria-labelledby="teamSettingsTitle">
       <div class="app-dialog-form">
         <div class="app-dialog-header">
-          <h2 class="app-dialog-title" id="teamSettingsTitle">Team Settings</h2>
+          <h2 class="app-dialog-title" id="teamSettingsTitle">Team settings</h2>
+          <button type="button" class="ui-icon-button" data-team-close aria-label="Close team settings" title="Close team settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18"></path>
+            </svg>
+          </button>
           <p class="app-dialog-copy">Manage collaborators, pending invitations, and access history.</p>
         </div>
         <div id="teamSettingsContent"></div>

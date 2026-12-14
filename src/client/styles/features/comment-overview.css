@@ -3,7 +3,7 @@
   overflow-x: hidden;
   overflow-y: auto;
   padding: var(--space-2) var(--space-2) var(--space-4);
-  background: var(--color-surface);
+  background: var(--color-surface-2);
 }
 
 .comment-overview-empty {
@@ -40,7 +40,7 @@
   color: var(--color-text);
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: var(--text-ui-md);
   font-weight: 650;
 }
 
@@ -94,6 +94,10 @@
   box-shadow: none;
 }
 
+.comment-overview-thread.is-active {
+  background: var(--color-primary-highlight);
+}
+
 .comment-overview-thread:focus-visible {
   border-color: var(--border-comment-strong);
   background: var(--surface-comment-record-hover);
@@ -117,9 +121,10 @@
   min-width: 0;
   max-width: 58%;
   padding: 2px 6px;
-  border-radius: var(--radius-full);
-  background: var(--color-comment-soft);
-  color: var(--color-comment);
+  border-radius: var(--radius-xs);
+  font-family: var(--font-mono);
+  background: var(--surface-teal-soft);
+  color: var(--color-brand-teal);
   text-overflow: ellipsis;
   white-space: nowrap;
   font-size: var(--text-caption);
@@ -171,7 +176,7 @@
 
 .comment-overview-thread-quote {
   padding-left: var(--space-2);
-  border-left: 2px solid var(--border-comment-active);
+  border-left: 2px solid var(--color-brand-teal);
   color: var(--color-text-muted);
   font-family: var(--font-mono);
   font-size: var(--text-meta);

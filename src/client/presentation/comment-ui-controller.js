@@ -181,6 +181,10 @@ export class CommentUiController {
 
       this.closeDrawer();
     };
+    const dismissDrawer = () => {
+      this.closeDrawer();
+      this.commentsToggleButton?.focus();
+    };
     this.handleDocumentKeyDown = (event) => {
       if (event.key === 'Escape' && this.reactionPicker) {
         this.reactionPicker = null;
@@ -189,6 +193,9 @@ export class CommentUiController {
       }
       if (event.key === 'Escape' && this.activeCard) {
         this.closeCard();
+      } else if (event.key === 'Escape' && this.drawerOpen
+        && (this.commentsDrawer?.contains(event.target) || event.target === this.commentsToggleButton)) {
+        dismissDrawer();
       }
       if (event.key === 'Escape' && this.previewSelection) {
         this.clearPreviewSelection();
@@ -207,8 +214,11 @@ export class CommentUiController {
     this.commentSelectionButton?.addEventListener('click', () => {
       this.openComposerForSelection('toolbar');
     }, { signal });
+    const drawerClose = this.commentsDrawer?.querySelector('[data-comments-close]');
+    drawerClose?.addEventListener('click', dismissDrawer, { signal });
     this.commentsToggleButton?.addEventListener('click', () => {
       this.setDrawerOpen(!this.drawerOpen);
+      if (this.drawerOpen) drawerClose?.focus();
     }, { signal });
     this.previewContainer?.addEventListener('scroll', this.handlePreviewScroll, { passive: true, signal });
     this.previewElement?.addEventListener('pointermove', this.handlePreviewPointerMove, { passive: true, signal });
