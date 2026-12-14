@@ -19,8 +19,8 @@
   --text-caption: 11px;
   --text-micro: 10px;
   --text-code-sm: 12px;
-  --text-ui-sm: 13px;
-  --text-ui-md: 14px;
+  --text-ui-sm: 0.8125rem;
+  --text-ui-md: 0.875rem;
   --text-title-sm: 15px;
   --text-title-md: 18px;
 
@@ -61,8 +61,14 @@
   --sidebar-width: 260px;
   --control-h-xs: 28px;
   --control-h-sm: 30px;
-  --control-h-md: 36px;
+  --control-h-md: 34px;
   --control-h-lg: 44px;
   --control-target-min: 44px;
   --control-icon-sm: 14px;
+}
+
+@media (max-width: 768px), (any-pointer: coarse) {
+  :root {
+    --control-h-md: 36px;
+  }
 }
