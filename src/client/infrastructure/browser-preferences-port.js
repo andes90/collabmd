@@ -38,6 +38,21 @@ export class BrowserPreferencesPort {
     if (VIEW_MODES.has(view)) this._write(KEYS.viewMode, view);
   }
 
+  getPreviewPanel(name) {
+    const key = `collabmd-panel-${name}`;
+    const width = Number(this._read(`${key}-width`));
+    return {
+      pinned: this._read(`${key}-pinned`) === 'true',
+      width: Number.isSafeInteger(width) && width > 0 ? width : null,
+    };
+  }
+
+  setPreviewPanel(name, { pinned, width }) {
+    const key = `collabmd-panel-${name}`;
+    this._write(`${key}-pinned`, String(pinned));
+    if (width) this._write(`${key}-width`, String(width));
+  }
+
   getRecentFiles() {
     try {
       const files = JSON.parse(this._read(KEYS.recentFiles, '[]'));

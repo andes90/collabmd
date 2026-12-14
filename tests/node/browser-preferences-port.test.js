@@ -27,6 +27,16 @@ test('BrowserPreferencesPort defaults Vim mode to disabled and persists the opt-
   assert.equal(storage.getItem('collabmd-editor-vim-mode'), 'true');
 });
 
+test('preview panels store independent pins and widths and ignore malformed widths', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+  preferences.setPreviewPanel('outline', { pinned: true, width: 352 });
+  assert.deepEqual(preferences.getPreviewPanel('comments'), { pinned: false, width: null });
+  assert.deepEqual(preferences.getPreviewPanel('outline'), { pinned: true, width: 352 });
+  storage.setItem('collabmd-panel-outline-width', 'NaN');
+  assert.deepEqual(preferences.getPreviewPanel('outline'), { pinned: true, width: null });
+});
+
 test('BrowserPreferencesPort stores editor view mode only for known values', () => {
   const storage = createStorage();
   const preferences = new BrowserPreferencesPort({ storage });
