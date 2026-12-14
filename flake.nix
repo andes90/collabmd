@@ -44,14 +44,22 @@
             shellHook = lib.optionalString nixPlaywright ''
               if [ -f node_modules/playwright-core/browsers.json ]; then
                 export PLAYWRIGHT_BROWSERS_PATH="$PWD/.tmp/playwright-browsers"
-                rm -rf "$PLAYWRIGHT_BROWSERS_PATH"
                 mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
                 node -e '
                   const { browsers } = require("./node_modules/playwright-core/browsers.json");
                   for (const b of browsers) console.log(b.name.replace(/-/g, "_"), b.revision);
                 ' | while read -r name revision; do
                   for src in "$PLAYWRIGHT_NIX_BROWSERS/$name"-*; do
-                    [ -e "$src" ] && ln -s "$src" "$PLAYWRIGHT_BROWSERS_PATH/$name-$revision"
+                    if [ -d "$src" ]; then
+                      browser=$(basename "$src")
+                      if [ "$browser" != "$name-$revision" ]; then
+                        echo "collabmd: warning: Nix provides $browser but Playwright expects $name-$revision" >&2
+                      fi
+                      dest="$PLAYWRIGHT_BROWSERS_PATH/$name-$revision"
+                      if [ -L "$dest" ] || [ ! -e "$dest" ]; then
+                        ln -sfn "$src" "$dest"
+                      fi
+                    fi
                   done
                 done
               else
