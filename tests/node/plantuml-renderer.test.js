@@ -34,6 +34,7 @@ test('PlantUML source round-trips through the server URL encoding', () => {
   for (const source of ['@startuml\nAlice -> Bob: Hi\n@enduml', '', 'ünïcödé → ✓\n'.repeat(20)]) {
     const encoded = encodePlantUmlText(source);
     assert.match(encoded, /^[0-9A-Za-z_-]*$/u);
+    assert.equal(encoded.length % 4, 0);
     assert.equal(decodePlantUmlText(encoded), source);
   }
 });
