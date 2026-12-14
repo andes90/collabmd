@@ -250,6 +250,23 @@ function focusEditor(event) {
   target.focus();
 }
 
+function isTextEntryElement(element) {
+  return element instanceof HTMLElement
+    && (element.isContentEditable || element.matches('input, textarea, select'));
+}
+
+function focusEditorAfterOpen(focusAtOpen) {
+  // Phones would raise the on-screen keyboard; preview-only view hides the editor.
+  if (this.layoutController.isMobileViewport() || this.layoutController.currentView === 'preview') return;
+
+  // A removed opener returns focus to the body. Respect any other focus change.
+  const active = document.activeElement;
+  if (active && active !== document.body && active !== focusAtOpen) return;
+  if (isTextEntryElement(active) || active?.closest('dialog[open], [role="dialog"]')) return;
+
+  this.focusEditor();
+}
+
 function bindEvents() {
   const stopFollowing = () => this.stopFollowingUser?.();
   this.elements.editorContainer?.addEventListener('pointerdown', stopFollowing);
@@ -1011,6 +1028,7 @@ export const uiFeatureShellMethods = {
   copyPreviewHeadingLink,
   createPreviewHeadingLinkUrl,
   focusEditor,
+  focusEditorAfterOpen,
   formatCurrentDocument,
   getStoredLineWrapping,
   getStoredVimMode,

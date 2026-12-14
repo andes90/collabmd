@@ -266,6 +266,10 @@ export class WorkspaceCoordinator {
         } else {
           session.requestMeasure();
         }
+        if (loadToken !== this.stateStore.sessionLoadToken) {
+          return false;
+        }
+        this.onEditorEditable?.(session);
         return true;
       })();
 

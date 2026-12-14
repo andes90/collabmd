@@ -204,6 +204,43 @@ test('WorkspaceCoordinator does not create an editor after its route changes dur
   assert.equal(result, false);
 });
 
+test('WorkspaceCoordinator reports the editor editable once live sync completes', async () => {
+  const { coordinator, events, session } = createCoordinator({
+    onEditorEditable: (editableSession) => {
+      events.push(editableSession === session ? 'editable' : 'editable-wrong-session');
+    },
+  });
+
+  await coordinator.openFile('README.md');
+
+  assert.deepEqual(events.filter((event) => event.startsWith('editable')), ['editable']);
+  assert.ok(events.indexOf('editable') > events.indexOf('activate-collab'));
+  assert.ok(events.indexOf('editable') > events.indexOf('open-ready'));
+});
+
+test('WorkspaceCoordinator does not report a superseded editor editable', async () => {
+  const sync = Promise.withResolvers();
+  const syncStarted = Promise.withResolvers();
+  let editableCalls = 0;
+  const { coordinator, session } = createCoordinator({
+    onEditorEditable: () => {
+      editableCalls += 1;
+    },
+  });
+  session.waitForInitialSync = () => {
+    syncStarted.resolve();
+    return sync.promise;
+  };
+
+  const pendingOpen = coordinator.openFile('README.md');
+  await syncStarted.promise;
+  await coordinator.openFile('__missing__.md');
+  sync.resolve();
+  await pendingOpen;
+
+  assert.equal(editableCalls, 0);
+});
+
 for (const outcome of ['resolve', 'reject']) {
   test(`WorkspaceCoordinator preserves missing-file feedback when cancelled sync ${outcome}s`, async () => {
     const sync = Promise.withResolvers();

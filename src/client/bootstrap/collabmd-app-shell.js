@@ -587,6 +587,7 @@ export class CollabMdAppShell {
       onBlocked: () => this.handleTabBlocked({ reason: 'active-elsewhere' }),
       onStolen: () => this.handleTabBlocked({ reason: 'taken-over' }),
     });
+    let focusAtOpen;
     this.workspaceCoordinator = new WorkspaceCoordinator({
       attachEditorScroller: (scroller) => this.scrollSyncController.attachEditorScroller(scroller),
       beginDocumentLoad: () => this.previewRenderer.beginDocumentLoad(),
@@ -630,6 +631,7 @@ export class CollabMdAppShell {
       loadEditorSessionClass: () => this.loadEditorSessionClass(),
       loadBacklinks: (filePath) => this.backlinksPanel.load(filePath),
       onBeforeFileOpen: () => {
+        focusAtOpen = document.activeElement;
         clearTimeout(this._basePreviewRenderTimer);
         this._basePreviewRenderTimer = null;
         this.connectWorkspaceSync?.();
@@ -679,6 +681,10 @@ export class CollabMdAppShell {
       },
       onCommentsChange: (threads) => this.handleCommentThreadsChange(threads),
       onFileAwarenessChange: (users) => this.updateFileAwareness(users),
+      onEditorEditable: () => {
+        this.focusEditorAfterOpen(focusAtOpen);
+        focusAtOpen = null;
+      },
       onFileOpenError: (error) => this.workspaceRouteController.showFileOpenError(error),
       onFileOpenReady: () => {
         this.hideEditorLoading();
