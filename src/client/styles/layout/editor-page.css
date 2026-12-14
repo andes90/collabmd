@@ -440,15 +440,78 @@
   min-width: 82px;
 }
 
+.editor-pane > .pane-header {
+  flex-wrap: wrap;
+  column-gap: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+}
+
 .markdown-toolbar {
   display: flex;
   align-items: center;
+  flex: 1 1 100%;
+  min-width: 0;
   gap: 2px;
-  flex-shrink: 0;
-  min-height: 36px;
-  padding: 2px 6px;
-  border-bottom: 1px solid var(--color-divider);
-  background: var(--color-surface-2);
+  padding: var(--space-1);
+  overflow-x: auto;
+}
+
+.markdown-toolbar .ui-icon-button {
+  color: var(--color-text);
+}
+
+.markdown-toolbar .ui-icon-button svg {
+  width: 16px;
+  height: 16px;
+}
+
+.markdown-toolbar button:focus-visible {
+  outline-offset: -2px;
+}
+
+@container editor (width < 480px) {
+  .pane-header-meta {
+    flex: 1 1 0;
+    gap: var(--space-1);
+  }
+
+  .pane-header-meta .pane-label {
+    display: none;
+  }
+}
+
+@media (min-width: 769px) {
+  @container editor (min-width: 480px) {
+    .editor-pane > .pane-header {
+      flex-wrap: nowrap;
+      padding-block: 0;
+    }
+
+    .markdown-toolbar {
+      flex-basis: auto;
+    }
+
+    .markdown-toolbar:not(.hidden) + .pane-header-meta .pane-label {
+      display: none;
+    }
+  }
+
+  @container editor (480px <= width < 560px) {
+    .markdown-toolbar:not(.hidden) + .pane-header-meta {
+      display: none;
+    }
+  }
+
+  @container editor (width < 780px) {
+    .editor-pane .pane-header-actions {
+      gap: 0;
+    }
+
+    .editor-pane .pane-header .ui-action-label,
+    .editor-pane #wrapToggleLabel {
+      display: none;
+    }
+  }
 }
 
 .markdown-toolbar-group,
@@ -461,8 +524,8 @@
 }
 
 .markdown-toolbar-group {
-  padding-left: 8px;
-  margin-left: 4px;
+  padding-left: 6px;
+  margin-left: var(--space-1);
   border-left: 1px solid var(--color-divider);
 }
 
@@ -472,7 +535,7 @@
   display: none !important;
 }
 
-.markdown-toolbar-block-trigger {
+.markdown-toolbar .markdown-toolbar-block-trigger {
   display: inline-flex;
   align-items: center;
   gap: 2px;
@@ -484,7 +547,7 @@
 }
 
 .markdown-toolbar-block-trigger-label {
-  font-size: 11px;
+  font-size: var(--text-label);
   font-weight: 700;
   line-height: 1;
 }

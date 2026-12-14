@@ -210,51 +210,10 @@
     flex: 1;
   }
 
-  .editor-pane {
-    position: relative;
-  }
-
-  .editor-pane > .pane-header {
-    position: sticky;
-    top: 0;
-    z-index: 8;
-    gap: var(--space-2);
-    padding-inline: var(--space-2);
-  }
-
-  .editor-pane > .pane-header .pane-header-meta {
-    flex: 1 1 auto;
-    gap: var(--space-2);
-    min-width: 0;
-    overflow: hidden;
-  }
-
-  .editor-pane > .pane-header .pane-label {
-    flex-shrink: 0;
-  }
-
-  .editor-pane > .pane-header .pane-label-meta {
-    min-width: 0;
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-
-  .editor-pane > .pane-header .pane-header-actions {
-    flex-shrink: 0;
-    gap: 0;
-    min-width: 0;
-    margin-left: auto;
-  }
-
   .editor-pane > .pane-header .ui-button--compact {
-    gap: 4px;
-    padding-inline: 6px;
-  }
-
-  .editor-pane > .pane-header .ui-action-label,
-  .editor-pane > .pane-header #wrapToggleLabel {
-    font-size: 11px;
+    min-width: var(--space-10);
+    min-height: var(--control-h-md);
+    padding-inline: var(--space-1);
   }
 
   .preview-content {
@@ -330,13 +289,10 @@
     border-bottom: 1px solid var(--color-divider);
   }
 
-  .markdown-toolbar {
-    position: sticky;
-    top: 34px;
-    z-index: 7;
-    overflow-x: auto;
-    flex-wrap: nowrap;
-    scrollbar-width: thin;
+  .markdown-toolbar .ui-icon-button,
+  .markdown-toolbar .markdown-toolbar-block-trigger {
+    min-width: var(--control-h-md);
+    min-height: var(--control-h-md);
   }
 
   .markdown-toolbar .markdown-toolbar-group--mobile-only {
@@ -429,26 +385,13 @@
 }
 
 @media (max-width: 480px) {
-  .editor-pane > .pane-header {
-    gap: var(--space-1);
-    padding-inline: var(--space-1);
-  }
-
-  .editor-pane > .pane-header .pane-header-meta {
-    gap: var(--space-1);
-  }
-
-  .editor-pane > .pane-header .pane-label-meta {
-    font-size: 11px;
-  }
-
-  .editor-pane > .pane-header .ui-button--compact {
-    padding-inline: 4px;
-  }
-
   .editor-pane > .pane-header .ui-action-label,
   .editor-pane > .pane-header #wrapToggleLabel {
-    font-size: 10px;
+    display: none;
+  }
+
+  .editor-pane > .pane-header .pane-header-actions {
+    gap: 0;
   }
 }
 

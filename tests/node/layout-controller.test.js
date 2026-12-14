@@ -62,7 +62,10 @@ function createElement({ width = 0 } = {}) {
     classList: createClassList(),
     innerHTML: '',
     offsetWidth: width,
-    style: {},
+    style: {
+      removeProperty(key) { delete this[key]; },
+      setProperty(key, value) { this[key] = value; },
+    },
     addEventListener(type, handler) {
       listeners.set(type, handler);
     },
@@ -116,6 +119,7 @@ function withDom({ isMobile = false } = {}, run) {
   try {
     return run({
       editorLayout,
+      editorPane,
       mobileToggleButton,
       unrelatedDiffButton,
       viewButtons,
@@ -141,6 +145,16 @@ test('LayoutController reset restores the last desktop view after a temporary pr
     assert.equal(editorLayout.getAttribute('data-view'), 'editor');
     assert.equal(viewButtons.find((button) => button.dataset.view === 'editor')?.getAttribute('aria-pressed'), 'true');
     assert.equal(viewButtons.find((button) => button.dataset.view === 'preview')?.getAttribute('aria-pressed'), 'false');
+  });
+});
+
+test('LayoutController resets the split ratio when leaving the document', () => {
+  withDom({}, ({ editorPane }) => {
+    const controller = new LayoutController({});
+    controller.applyEditorPaneWidth(300);
+    assert.equal(editorPane.style['--split-editor-flex'], '0 0 30%');
+    controller.reset();
+    assert.equal(editorPane.style['--split-editor-flex'], undefined);
   });
 });
 

@@ -15,42 +15,34 @@
 }
 
 .editor-layout[data-view="preview"] .preview-body {
-  --preview-content-max-width: 1080px;
+  --preview-content-max-width: 48rem;
   --backlinks-dock-left: var(--space-6);
   --backlinks-dock-bottom: calc(var(--space-6) + env(safe-area-inset-bottom, 0px));
   --backlinks-dock-width: min(320px, calc(100% - var(--space-12)));
 }
 
-.editor-layout[data-view="preview"] .preview-content {
-  max-width: 1080px;
-}
-
-.editor-layout[data-view="preview"] .preview-content.is-excalidraw-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-canvas-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-drawio-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-base-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-image-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-pdf-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-html-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-mermaid-file-preview,
-.editor-layout[data-view="preview"] .preview-content.is-plantuml-file-preview {
-  max-width: none;
-}
-
-.editor-layout[data-view="preview"] .preview-content p {
-  max-width: 84ch;
-}
-
-.editor-layout[data-view="preview"] .preview-content p:has(> .excalidraw-embed-placeholder:only-child),
-.editor-layout[data-view="preview"] .preview-content p:has(> .drawio-embed-placeholder:only-child),
-.editor-layout[data-view="preview"] .preview-content p:has(> .bases-embed-placeholder:only-child),
-.editor-layout[data-view="preview"] .preview-content p:has(> .video-embed-placeholder:only-child),
-.editor-layout[data-view="preview"] .preview-content p:has(> .mermaid-shell:only-child),
-.editor-layout[data-view="preview"] .preview-content p:has(> .plantuml-shell:only-child) {
-  max-width: none;
-}
-
 @media (min-width: 769px) {
+  .editor-layout[data-view="split"] .editor-pane {
+    --split-editor-flex: 1;
+    flex: var(--split-editor-flex);
+  }
+
+  .editor-pane:has(.markdown-toolbar:not(.hidden)) {
+    --editor-block-padding: var(--space-8);
+  }
+
+  .editor-layout[data-view="editor"] .editor-pane:has(.markdown-toolbar:not(.hidden)) .cm-editor:has(.cm-lineWrapping) {
+    max-width: 56rem;
+    margin-inline: auto;
+  }
+
+  .editor-layout[data-view="preview"]:has(.markdown-toolbar:not(.hidden)) .preview-body {
+    --preview-top-padding: var(--space-12);
+    --preview-title-size: clamp(2.25rem, 3.4vw, 3rem);
+    --preview-prose-size: 1.0625rem;
+    --preview-paragraph-width: none;
+  }
+
   .preview-body > .comments-drawer,
   .preview-body > .outline-panel {
     position: absolute;

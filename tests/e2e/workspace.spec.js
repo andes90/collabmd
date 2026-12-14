@@ -315,6 +315,46 @@ test('shows the parent path and labels the desktop writing modes', async ({ page
   await expect(page.locator('#activeFileFolder')).toBeHidden();
 });
 
+test('keeps the divider position in Split and centers the document in Write and Read', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await openFile(page, 'README.md', { waitFor: 'preview' });
+  await waitForEditor(page);
+
+  const layout = page.locator('#editorLayout');
+  const editor = page.locator('#editorPane');
+  const width = (locator) => locator.evaluate((element) => element.clientWidth);
+  const expectCentered = async (selector) => {
+    const bounds = await layout.boundingBox();
+    const column = await page.locator(selector).boundingBox();
+    expect(column.width).toBeLessThan(bounds.width);
+    expect(Math.abs(column.x + column.width / 2 - bounds.x - bounds.width / 2)).toBeLessThan(1);
+  };
+
+  const toolbar = page.locator('#markdownToolbar');
+  const toolbarBox = await toolbar.boundingBox();
+  const actions = await page.locator('#toggleWrapBtn').boundingBox();
+  expect(actions.y).toBeGreaterThanOrEqual(toolbarBox.y);
+  expect(actions.y + actions.height).toBeLessThanOrEqual(toolbarBox.y + toolbarBox.height);
+  await page.locator('#resizer').press('Home');
+  const narrowWidth = await width(editor);
+  expect(narrowWidth).toBeLessThan((await width(layout)) / 3);
+  await page.locator('[data-markdown-action="horizontal-rule"]').focus();
+  await expect(page.locator('[data-markdown-action="horizontal-rule"]')).toBeInViewport();
+
+  await page.getByRole('button', { name: 'Write', exact: true }).click();
+  expect(await width(editor)).toBe(await width(layout));
+  await expectCentered('#editorContainer .cm-editor');
+  await expect(page.locator('#toggleWrapBtn')).toHaveAttribute('aria-pressed', 'true');
+  await page.locator('#toggleWrapBtn').click();
+  await expect(page.locator('#toggleWrapBtn')).toHaveAttribute('aria-pressed', 'false');
+  expect(await width(page.locator('#editorContainer .cm-editor'))).toBe(await width(layout));
+
+  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await expectCentered('#previewContent');
+  await page.getByRole('button', { name: 'Split', exact: true }).click();
+  expect(await width(editor)).toBe(narrowWidth);
+});
+
 test('renders markdown preview when a file is opened', async ({ page }) => {
   await openFile(page, 'README.md');
 

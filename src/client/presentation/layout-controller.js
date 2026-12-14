@@ -62,14 +62,7 @@ export class LayoutController {
   reset() {
     this.restorePreferredView();
 
-    if (this.editorPane) {
-      this.editorPane.style.flex = '';
-    }
-
-    if (this.previewPane) {
-      this.previewPane.style.flex = '';
-    }
-
+    this.editorPane?.style.removeProperty('--split-editor-flex');
     this.updateResizerValue();
   }
 
@@ -190,8 +183,7 @@ export class LayoutController {
     const nextWidth = Math.max(minPaneWidth, Math.min(totalWidth - minPaneWidth, width));
     const percentage = (nextWidth / totalWidth) * 100;
 
-    this.editorPane.style.flex = `0 0 ${percentage}%`;
-    this.previewPane.style.flex = '1';
+    this.editorPane.style.setProperty('--split-editor-flex', `0 0 ${percentage}%`);
     this.updateResizerValue();
   }
 

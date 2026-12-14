@@ -988,7 +988,9 @@ function syncWrapToggle(state) {
   const nextLabel = enabled ? 'Wrap on' : 'Wrap off';
   if (label) label.textContent = nextLabel;
   if (button) {
-    button.setAttribute('aria-label', `${nextLabel}. ${enabled ? 'Disable line wrap' : 'Enable line wrap'}`);
+    button.title = enabled ? 'Disable line wrap' : 'Enable line wrap';
+    button.setAttribute('aria-label', `${nextLabel}. ${button.title}`);
+    button.setAttribute('aria-pressed', String(enabled));
   }
 }
 

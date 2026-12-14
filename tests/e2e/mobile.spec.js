@@ -904,6 +904,19 @@ test.describe('mobile markdown toolbar', () => {
     await expect(page.locator('[data-markdown-action="horizontal-rule"]')).toBeVisible();
   });
 
+  test('keeps cursor position and editor actions together on a narrow phone', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 720 });
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    await page.locator('#mobileViewToggle').click();
+    await waitForEditor(page);
+
+    const position = await page.locator('#lineInfo').boundingBox();
+    const wrap = await page.locator('#toggleWrapBtn').boundingBox();
+    expect(position.y).toBeGreaterThanOrEqual(wrap.y);
+    expect(position.y + position.height).toBeLessThanOrEqual(wrap.y + wrap.height);
+    expect(wrap.x + wrap.width).toBeLessThanOrEqual(320);
+  });
+
   test('shows the heading menu as a visible popover on mobile', async ({ page }) => {
     await openFile(page, 'README.md', { waitFor: 'preview' });
     await page.locator('#mobileViewToggle').click();

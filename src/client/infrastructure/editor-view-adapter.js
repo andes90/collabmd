@@ -84,13 +84,11 @@ const markdownCodeLanguages = [
   plantUmlLanguageDescription,
   structurizrLanguageDescription,
 ];
-const darkSyntaxTheme = [
-  oneDark,
-  syntaxHighlighting(HighlightStyle.define([
-    { tag: tags.heading, class: 'cm-markdown-heading' },
-    { tag: tags.processingInstruction, class: 'cm-markdown-mark' },
-  ], { scope: markdownLanguage })),
-];
+const lightSyntaxTheme = syntaxHighlighting(defaultHighlightStyle);
+const markdownSyntax = syntaxHighlighting(HighlightStyle.define([
+  { tag: tags.heading, class: 'cm-markdown-heading' },
+  { tag: tags.processingInstruction, class: 'cm-markdown-mark' },
+], { scope: markdownLanguage }));
 const pairedMatchingBracketMark = Decoration.mark({ class: 'cm-matchingBracket cm-matchingBracket-paired' });
 const nonmatchingBracketMark = Decoration.mark({ class: 'cm-nonmatchingBracket' });
 const remoteUpdateMark = Decoration.mark({ class: 'cm-remoteUpdateFlash' });
@@ -98,6 +96,24 @@ const REMOTE_UPDATE_FLASH_DURATION_MS = 1350;
 const REMOTE_UPDATE_CARET_MAX_LENGTH = 160;
 const RECENT_LOCAL_INPUT_WINDOW_MS = 900;
 const TASK_LIST_MARKER_PATTERN = /^(\s*(?:>\s*)*(?:[-+*]|\d+[.)])\s+\[)( |x|X)(\])(\s.*)?$/;
+
+function getEditorLineClientRect(editorView, position) {
+  const lineBlock = editorView.lineBlockAt(position);
+  const scrollerRect = editorView.scrollDOM.getBoundingClientRect();
+  const contentRect = editorView.contentDOM.getBoundingClientRect();
+  const left = contentRect.left;
+  const right = Math.max(contentRect.right, scrollerRect.right - 8);
+  const top = editorView.documentTop + lineBlock.top;
+
+  return {
+    bottom: top + lineBlock.height,
+    height: lineBlock.height,
+    left,
+    right,
+    top,
+    width: Math.max(right - left, 0),
+  };
+}
 
 function openSearchPanelPreservingViewport(view, scheduleFrame) {
   const scrollTop = view.scrollDOM.scrollTop;
@@ -251,12 +267,6 @@ function renderBracketMatch(match, state) {
 }
 
 function createEditorTheme(theme) {
-  const activeLineBackground = theme === 'dark'
-    ? 'oklch(from var(--color-surface-offset) l c h / 0.55)'
-    : 'oklch(from var(--color-surface-offset) l c h / 0.75)';
-  const activeLineAccent = theme === 'dark'
-    ? 'oklch(from var(--color-primary) l c h / 0.28)'
-    : 'oklch(from var(--color-primary) l c h / 0.18)';
   const selectionBackground = theme === 'dark'
     ? 'oklch(from var(--color-primary) l c h / 0.4)'
     : 'oklch(from var(--color-primary) l c h / 0.26)';
@@ -284,7 +294,7 @@ function createEditorTheme(theme) {
     '.cm-content': {
       caretColor,
       fontFamily: 'var(--font-mono)',
-      padding: '16px 0',
+      padding: 'var(--editor-block-padding, var(--space-4)) 0',
     },
     '.cm-cursor, .cm-dropCursor': {
       borderLeftColor: caretColor,
@@ -306,17 +316,15 @@ function createEditorTheme(theme) {
       padding: '0 16px',
     },
     '.cm-activeLine': {
-      backgroundColor: activeLineBackground,
-      boxShadow: `inset 3px 0 0 ${activeLineAccent}`,
+      backgroundColor: 'var(--surface-accent-subtle)',
     },
     '&:has(.cm-selectionBackground) .cm-activeLine': {
       backgroundColor: 'transparent',
       boxShadow: 'none',
     },
     '.cm-activeLineGutter': {
-      backgroundColor: activeLineBackground,
-      boxShadow: `inset 3px 0 0 ${activeLineAccent}`,
-      color: 'var(--color-text-muted)',
+      backgroundColor: 'var(--surface-accent-subtle)',
+      color: 'var(--color-primary)',
     },
     '.cm-matchingBracket': {
       borderRadius: '2px',
@@ -529,7 +537,7 @@ export class EditorViewAdapter {
       drawSelection(),
       EditorState.allowMultipleSelections.of(true),
       indentOnInput(),
-      syntaxHighlighting(defaultHighlightStyle, { fallback: true }),
+      markdownSyntax,
       bracketMatching({ renderMatch: renderBracketMatch }),
       closeBrackets(),
       autocompletion(),
@@ -558,7 +566,7 @@ export class EditorViewAdapter {
       }),
       createLanguageExtension(filePath),
       this.themeCompartment.of(createEditorTheme(this.initialTheme)),
-      this.syntaxThemeCompartment.of(this.initialTheme === 'dark' ? darkSyntaxTheme : []),
+      this.syntaxThemeCompartment.of(this.initialTheme === 'dark' ? oneDark : lightSyntaxTheme),
       this.lineWrappingCompartment.of(this.lineWrappingEnabled ? EditorView.lineWrapping : []),
       remoteUpdateFlashField,
       this.createUpdateListener(),
@@ -711,7 +719,7 @@ export class EditorViewAdapter {
     this.editorView.dispatch({
       effects: [
         this.themeCompartment.reconfigure(createEditorTheme(theme)),
-        this.syntaxThemeCompartment.reconfigure(theme === 'dark' ? darkSyntaxTheme : []),
+        this.syntaxThemeCompartment.reconfigure(theme === 'dark' ? oneDark : lightSyntaxTheme),
       ],
     });
   }
@@ -996,22 +1004,7 @@ export class EditorViewAdapter {
     const targetLine = state.doc.line(
       Math.min(Math.max(Math.round(anchor.startLine ?? 1), 1), state.doc.lines),
     );
-    const lineBlock = editorView.lineBlockAt(targetLine.from);
-    const scrollerRect = editorView.scrollDOM.getBoundingClientRect();
-    const scrollTop = editorView.scrollDOM.scrollTop;
-    const contentRect = editorView.contentDOM.getBoundingClientRect();
-    const left = contentRect.left;
-    const right = Math.max(contentRect.right, scrollerRect.right - 8);
-    const top = scrollerRect.top + lineBlock.top - scrollTop;
-
-    return {
-      bottom: top + lineBlock.height,
-      height: lineBlock.height,
-      left,
-      right,
-      top,
-      width: Math.max(right - left, 0),
-    };
+    return getEditorLineClientRect(editorView, targetLine.from);
   }
 
   getSelectionChipClientRect(anchor) {
@@ -1023,21 +1016,7 @@ export class EditorViewAdapter {
 
     const startIndex = Math.min(Math.max(Math.round(anchor.startIndex ?? 0), 0), state.doc.length);
     const startLine = state.doc.lineAt(startIndex);
-    const lineBlock = editorView.lineBlockAt(startLine.from);
-    const scrollerRect = editorView.scrollDOM.getBoundingClientRect();
-    const scrollTop = editorView.scrollDOM.scrollTop;
-    const contentRect = editorView.contentDOM.getBoundingClientRect();
-    const right = Math.max(contentRect.right, scrollerRect.right - 8);
-    const top = scrollerRect.top + lineBlock.top - scrollTop;
-
-    return {
-      bottom: top + lineBlock.height,
-      height: lineBlock.height,
-      left: contentRect.left,
-      right,
-      top,
-      width: Math.max(right - contentRect.left, 0),
-    };
+    return getEditorLineClientRect(editorView, startLine.from);
   }
 
   scrollToLine(lineNumber, viewportRatio = 0) {

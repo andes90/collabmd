@@ -50,6 +50,23 @@ describe('EditorViewAdapter selection highlight', () => {
   });
 });
 
+it('aligns line comments and selection chips with the padded editor text', async () => {
+  document.body.innerHTML = '<div id="editor" style="--editor-block-padding: 32px"></div>';
+  const adapter = new EditorViewAdapter({ editorContainer: document.getElementById('editor') });
+  try {
+    adapter.initializeProvisional({ content: 'First\nSecond', filePath: 'note.md' });
+    await nextFrame();
+    const secondLine = adapter.editorView.contentDOM.querySelectorAll('.cm-line')[1];
+    const { top } = secondLine.getBoundingClientRect();
+    const anchor = { startIndex: 6, startLine: 2 };
+    expect(adapter.getAnchorClientRect(anchor).top).toBeCloseTo(top, 0);
+    expect(adapter.getSelectionChipClientRect(anchor).top).toBeCloseTo(top, 0);
+  } finally {
+    adapter.destroy();
+    document.body.innerHTML = '';
+  }
+});
+
 describe('EditorViewAdapter Vim mode', () => {
   afterEach(() => {
     document.body.innerHTML = '';

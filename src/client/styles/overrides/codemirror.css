@@ -6,6 +6,8 @@
 
 .editor-container .cm-markdown-heading {
   color: var(--color-text);
+  font-weight: 700;
+  text-decoration: none;
 }
 
 .editor-container .cm-markdown-heading.cm-markdown-mark {

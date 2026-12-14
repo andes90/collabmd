@@ -6,10 +6,10 @@
   max-width: var(--preview-content-max-width, var(--preview-content-width));
   margin: 0 auto;
   overflow: visible;
-  padding: var(--space-8) var(--space-6) var(--space-12);
+  padding: var(--preview-top-padding, var(--space-8)) var(--space-6) var(--space-12);
   color: var(--color-text);
   font-family: var(--font-prose);
-  font-size: var(--text-sm);
+  font-size: var(--preview-prose-size, var(--text-sm));
   line-height: 1.72;
 }
 
@@ -49,15 +49,14 @@
 .preview-content h5,
 .preview-content h6 {
   font-family: var(--font-prose);
+  overflow-wrap: anywhere;
 }
 
 .preview-content h1 {
   margin: var(--space-8) 0 var(--space-4);
-  padding-bottom: var(--space-3);
-  border-bottom: 1px solid var(--color-divider);
-  font-size: var(--text-xl);
-  font-weight: 700;
-  letter-spacing: -0.03em;
+  font-size: var(--preview-title-size, var(--text-xl));
+  font-weight: 750;
+  letter-spacing: -0.04em;
 }
 
 .preview-content h1:first-child {
@@ -69,7 +68,7 @@
 }
 
 .preview-content h2 {
-  margin: var(--space-6) 0 var(--space-3);
+  margin: var(--space-8) 0 var(--space-3);
   font-size: var(--text-lg);
   font-weight: 650;
   letter-spacing: -0.02em;
@@ -181,7 +180,7 @@
 }
 
 .preview-content p {
-  max-width: 65ch;
+  max-width: var(--preview-paragraph-width, 65ch);
   margin-bottom: var(--space-4);
 }
 
