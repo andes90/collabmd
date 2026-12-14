@@ -179,6 +179,8 @@ html[data-workspace-loading] .skip-link {
 }
 
 .editor-layout {
+  --preview-floating-comments-width: var(--panel-comments-width);
+  --preview-floating-outline-width: var(--panel-outline-width);
   position: relative;
   display: flex;
   flex: 1;
@@ -325,8 +327,6 @@ html[data-workspace-loading] .skip-link {
 
 .preview-body {
   --preview-floating-sidebar-gap: var(--space-3);
-  --preview-floating-comments-width: var(--panel-comments-width);
-  --preview-floating-outline-width: var(--panel-outline-width);
   --preview-content-max-width: var(--preview-content-width);
   position: relative;
   display: flex;

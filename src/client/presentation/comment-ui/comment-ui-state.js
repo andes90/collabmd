@@ -1,3 +1,4 @@
+import { captureReadingPosition } from '../preview-panels.js';
 import {
   COMMENT_SELECTION_REVEAL_DELAY_MS,
   areAnchorsEqual,
@@ -28,6 +29,7 @@ import {
  * @typedef {object} CommentUiStateContext
  * @property {boolean} supported
  * @property {boolean} drawerOpen
+ * @property {HTMLElement | null} previewContainer
  * @property {boolean} pointerSelecting
  * @property {string | null} currentFile
  * @property {string} fileKind
@@ -191,12 +193,14 @@ function setDrawerOpen(nextState) {
     return;
   }
 
+  const restore = captureReadingPosition(this.previewContainer);
   if (normalizedState) {
     this.onWillOpenDrawer?.();
   }
 
   this.drawerOpen = normalizedState;
   this.render();
+  restore?.();
 }
 
 /** @this {CommentUiStateContext} */

@@ -1442,6 +1442,35 @@ test('keeps the preview container width stable when comments open in split mode'
   expect(Math.abs(widthAfter - widthBefore)).toBeLessThanOrEqual(1);
 });
 
+test('docks Comments independently and keeps highlights on their text as the preview reflows', async ({ page }) => {
+  await page.setViewportSize({ width: 1360, height: 820 });
+  await clearReadmeCollaborationSidecars();
+  await openFile(page, 'README.md');
+  await replaceEditorContent(page, '# Preparing the workspace for the first round of customer interviews\n\nReview schedule');
+  await createComment(page, { body: 'Please confirm', targetText: 'Review schedule' });
+  await page.locator('#commentsToggle').click();
+  const drawer = page.locator('#commentsDrawer');
+  await drawer.getByRole('button', { name: 'Pin comments' }).click();
+  const handle = drawer.getByRole('separator');
+  await handle.press('End');
+  await expect(handle).toHaveAttribute('aria-valuenow', '480');
+  await page.locator('#editorPane .cm-content').click();
+  await expect(drawer).toBeVisible();
+  const preview = await page.locator('#previewContainer').boundingBox();
+  expect(preview.x + preview.width).toBeLessThanOrEqual((await drawer.boundingBox()).x);
+  await expect.poll(async () => {
+    const highlight = await page.locator('#previewContent .comment-preview-highlight').first().boundingBox();
+    const text = await page.locator('#previewContent p').filter({ hasText: 'Review schedule' }).boundingBox();
+    return highlight && Math.abs(highlight.y - text.y) < 10;
+  }).toBe(true);
+  await page.locator('#outlineToggle').click();
+  await expect(drawer).toBeHidden();
+  await expect(page.locator('#outlinePanel .preview-panel-pin')).toHaveAttribute('aria-pressed', 'false');
+  await page.locator('#commentsToggle').click();
+  await expect(handle).toHaveAttribute('aria-valuenow', '480');
+  await expect(drawer).toHaveClass(/is-pinned/);
+});
+
 test('returns focus to Comments after closing the drawer by keyboard or button', async ({ page }) => {
   await openFile(page, 'README.md', { waitFor: 'preview' });
   const toggle = page.locator('#commentsToggle');

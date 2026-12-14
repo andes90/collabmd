@@ -615,9 +615,14 @@
                     </div>
                   </div>
                 </div>
-                <aside id="commentsDrawer" class="comments-drawer hidden" aria-label="Comments">
+                <aside id="commentsDrawer" data-preview-panel="comments" class="comments-drawer hidden" aria-label="Comments">
                   <div class="comments-drawer-header">
                     <h2 class="comments-drawer-title">Comments</h2>
+                    <button class="ui-icon-button preview-panel-pin" type="button" aria-label="Pin comments" aria-pressed="false" title="Pin comments">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 3h8m-7 0v7l-4 4v2h14v-2l-4-4V3M12 16v6"></path>
+                      </svg>
+                    </button>
                     <button type="button" class="ui-icon-button" data-comments-close aria-label="Close comments" title="Close comments">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                         <path d="m6 6 12 12M18 6 6 18"></path>
@@ -629,10 +634,16 @@
                     <p class="ui-empty-state-copy">Select text in the editor or preview to start a thread.</p>
                   </div>
                   <div id="commentsDrawerList" class="comments-drawer-list"></div>
+                  <div class="preview-panel-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="commentsDrawer" aria-label="Resize comments" title="Drag or use arrow keys to resize"></div>
                 </aside>
-                <aside id="outlinePanel" class="outline-panel hidden" aria-label="Document outline" aria-hidden="true">
+                <aside id="outlinePanel" data-preview-panel="outline" class="outline-panel hidden" aria-label="Document outline" aria-hidden="true">
                   <div class="outline-header">
                     <h2 class="outline-title" id="outlineTitle">Outline</h2>
+                    <button class="ui-icon-button preview-panel-pin" type="button" aria-label="Pin outline" aria-pressed="false" title="Pin outline">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path d="M8 3h8m-7 0v7l-4 4v2h14v-2l-4-4V3M12 16v6"></path>
+                      </svg>
+                    </button>
                     <button class="ui-icon-button outline-close-btn" id="outlineClose" type="button" aria-label="Close outline" title="Close outline">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -643,6 +654,7 @@
                   <input id="outlineFilter" class="ui-input outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" aria-controls="outlineNav" autocomplete="off">
                   <nav id="outlineNav" class="outline-nav" aria-labelledby="outlineTitle"></nav>
                   <div id="outlineEmpty" class="outline-empty" role="status" hidden></div>
+                  <div class="preview-panel-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="outlinePanel" aria-label="Resize outline" title="Drag or use arrow keys to resize"></div>
                 </aside>
               </div>
             </div>

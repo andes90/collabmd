@@ -165,7 +165,7 @@ export class CommentUiController {
         this.closeCard();
       }
 
-      if (!this.drawerOpen) {
+      if (!this.drawerOpen || this.commentsDrawer?.classList.contains('is-pinned')) {
         return;
       }
 

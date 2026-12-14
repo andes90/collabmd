@@ -1,3 +1,5 @@
+import { initializePreviewPanels } from './preview-panels.js';
+
 export class LayoutController {
   constructor({
     mobileBreakpointQuery = window.matchMedia('(max-width: 768px)'),
@@ -5,9 +7,11 @@ export class LayoutController {
     onPreferredViewChange = null,
     onViewChange = null,
     onViewRequest = null,
+    panelPreferences,
     preferredView = 'split',
   }) {
     this.mobileBreakpointQuery = mobileBreakpointQuery;
+    this.panelPreferences = panelPreferences;
     this.onMeasureEditor = onMeasureEditor;
     this.editorMeasureTimer = null;
     this.onPreferredViewChange = onPreferredViewChange;
@@ -43,6 +47,9 @@ export class LayoutController {
 
     this.mobileToggleButton?.addEventListener('click', () => this.toggleMobileView());
     this.initializeResizer();
+    if (this.panelPreferences) {
+      this.syncPanels = initializePreviewPanels(this.editorLayout, this.panelPreferences, this.mobileBreakpointQuery);
+    }
     this.restorePreferredView();
   }
 
@@ -78,6 +85,7 @@ export class LayoutController {
     this.cancelEditorMeasure();
     this.currentView = view;
     this.editorLayout?.setAttribute('data-view', view);
+    this.syncPanels?.();
     this.syncViewButtons();
     this.updateMobileToggleButton(view === 'preview' ? 'Edit' : 'Preview');
     this.onViewChange?.(view);

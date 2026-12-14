@@ -129,7 +129,10 @@ export const workspaceFeature = {
   initializePreviewLayoutObserver() {
     this._previewLayoutResizeObserver?.disconnect();
     this._previewLayoutResizeObserver = this.workspacePreviewController.initializePreviewLayoutObserver(
-      () => this.schedulePreviewLayoutSync(),
+      () => {
+        this.schedulePreviewLayoutSync();
+        this.commentUi?.scheduleLayoutRefresh();
+      },
     );
   },
 

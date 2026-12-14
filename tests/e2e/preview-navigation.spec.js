@@ -508,6 +508,45 @@ test('folds nested outline sections without hiding search matches or changing th
   await expect(items).toHaveCount(6);
 });
 
+test('pins and resizes Outline without covering Split, and restores preferences after narrow layouts', async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await openFile(page, 'README.md', { waitFor: 'preview' });
+  const panel = page.locator('#outlinePanel');
+  const toggle = page.locator('#outlineToggle');
+  const pin = panel.getByRole('button', { name: 'Pin outline' });
+  const handle = panel.getByRole('separator');
+  await toggle.click();
+  await pin.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await handle.press('Home');
+  await handle.press('ArrowLeft');
+  await expect(handle).toHaveAttribute('aria-valuenow', '256');
+  const grip = await handle.boundingBox();
+  await page.mouse.move(grip.x + 3, grip.y + 60);
+  await page.mouse.down();
+  await page.mouse.move(grip.x - 61, grip.y + 60);
+  await page.mouse.up();
+  await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  await page.locator('#editorPane .cm-content').click();
+  await expect(panel).toBeVisible();
+  const preview = await page.locator('#previewContainer').boundingBox();
+  expect(preview.x + preview.width).toBeLessThanOrEqual((await panel.boundingBox()).x);
+  await page.reload();
+  await expect(page.locator('#previewContent h1').first()).toBeVisible();
+  await toggle.click();
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  await page.setViewportSize({ width: 780, height: 840 });
+  await expect(pin).toBeHidden();
+  await expect(panel).not.toHaveClass(/is-pinned/);
+  await page.setViewportSize({ width: 1440, height: 840 });
+  await expect(pin).toHaveAttribute('aria-pressed', 'true');
+  await expect(handle).toHaveAttribute('aria-valuenow', '320');
+  await pin.click();
+  await page.locator('#editorPane .cm-content').click();
+  await expect(panel).toBeHidden();
+});
+
 test('preserves the reading position when text wraps beside the outline', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1100, height: 640 });
@@ -530,6 +569,9 @@ test('preserves the reading position when text wraps beside the outline', async 
   const panel = await page.locator('#outlinePanel').boundingBox();
   const text = await page.locator('#previewContent').boundingBox();
   expect(text.x + text.width).toBeLessThanOrEqual(panel.x);
+  expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
+  await page.getByRole('button', { name: 'Pin outline' }).click();
+  await page.getByRole('separator', { name: 'Resize outline' }).press('End');
   expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
   await page.locator('#outlineClose').click();
   expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);

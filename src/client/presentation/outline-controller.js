@@ -1,4 +1,5 @@
 import { revealDisclosureAncestors } from '../browser-utils.js';
+import { captureReadingPosition } from './preview-panels.js';
 
 const PREVIEW_SCROLL_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keydown'];
 
@@ -29,7 +30,7 @@ export class OutlineController {
       this.userScrolledSincePin = true;
     };
     this.handleDocumentPointerDown = (event) => {
-      if (!this.outlineOpen) {
+      if (!this.outlineOpen || this.panel?.classList.contains('is-pinned')) {
         return;
       }
 
@@ -86,7 +87,7 @@ export class OutlineController {
 
   setOpenState(nextState) {
     if (nextState === this.outlineOpen) return;
-    const anchor = this.getReadingAnchor();
+    const restore = captureReadingPosition(this.previewContainer);
     if (nextState) {
       this.onWillOpen?.();
     }
@@ -97,10 +98,7 @@ export class OutlineController {
     this.panel?.setAttribute('aria-hidden', String(!this.outlineOpen));
     this.toggleButton?.setAttribute('aria-expanded', String(this.outlineOpen));
 
-    // In Read mode the text reflows beside the panel. Keep the first visible block in place.
-    if (anchor) {
-      this.previewContainer.scrollTop += anchor.block.getBoundingClientRect().top - anchor.top;
-    }
+    restore?.();
 
     if (this.outlineOpen) {
       this.refresh();
@@ -110,20 +108,6 @@ export class OutlineController {
     if (this.filter) this.filter.value = '';
     this.navigation?.replaceChildren();
     this.cleanup();
-  }
-
-  getReadingAnchor() {
-    const container = this.previewContainer;
-    if (!container?.scrollTop || this.mobileBreakpointQuery.matches || !container.closest('[data-view="preview"]')) {
-      return null;
-    }
-    const top = container.getBoundingClientRect().top;
-    const host = container.querySelector('[data-preview-render-host="true"]');
-    for (const block of host?.children ?? []) {
-      const rect = block.getBoundingClientRect();
-      if (rect.bottom > top) return { block, top: rect.top };
-    }
-    return null;
   }
 
   filterHeadings({ revealActive = true } = {}) {
