@@ -194,6 +194,26 @@ test.describe('mobile outline', () => {
     await expect(page.locator('#outlinePanel')).toBeHidden();
   });
 
+  test('wraps deep headings and resets the outline filter after a mobile jump', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 640 });
+    const title = `${'configuration'.repeat(8)}Settings`;
+    await writeVaultFileAndResetCollab(page, { path: 'long-heading.md', content: `# Guide\n\n###### ${title}` });
+    await openFile(page, 'long-heading.md', { waitFor: 'preview' });
+    const toggle = page.locator('#outlineToggle');
+    await toggle.click();
+    const filter = page.locator('#outlineFilter');
+    await filter.fill('settings');
+    const heading = page.locator('#outlineNav .outline-item:visible');
+    await expect(heading).toHaveText(title);
+    expect(await heading.evaluate((el) => el.scrollWidth <= el.clientWidth && el.getBoundingClientRect().right <= innerWidth)).toBe(true);
+    await heading.click();
+    await expect(toggle).toBeFocused();
+    await expect(page.locator('#outlinePanel')).toBeHidden();
+    await toggle.click();
+    await expect(filter).toHaveValue('');
+    await expect(page.locator('#outlineNav .outline-item:visible')).toHaveCount(2);
+  });
+
   test('closes the outline from its mobile close affordance', async ({ page }) => {
     await openFile(page, 'README.md', { waitFor: 'preview' });
 

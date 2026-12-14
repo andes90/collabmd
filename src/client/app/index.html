@@ -632,7 +632,7 @@
                 </aside>
                 <aside id="outlinePanel" class="outline-panel hidden" aria-label="Document outline" aria-hidden="true">
                   <div class="outline-header">
-                    <span class="outline-title">Outline</span>
+                    <h2 class="outline-title" id="outlineTitle">Outline</h2>
                     <button class="ui-icon-button outline-close-btn" id="outlineClose" type="button" aria-label="Close outline" title="Close outline">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                         <line x1="18" y1="6" x2="6" y2="18"></line>
@@ -640,7 +640,9 @@
                       </svg>
                     </button>
                   </div>
-                  <nav id="outlineNav" class="outline-nav"></nav>
+                  <input id="outlineFilter" class="ui-input outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" aria-controls="outlineNav" autocomplete="off">
+                  <nav id="outlineNav" class="outline-nav" aria-labelledby="outlineTitle"></nav>
+                  <div id="outlineEmpty" class="outline-empty" role="status" hidden></div>
                 </aside>
               </div>
             </div>

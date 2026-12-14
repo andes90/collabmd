@@ -10,7 +10,6 @@ export class OutlineController {
   } = {}) {
     this.outlineOpen = false;
     this.activeHeadingFrame = null;
-    this.activeHeadingId = null;
     this.headings = [];
     this.pinnedHeadingId = null;
     this.userScrolledSincePin = false;
@@ -18,6 +17,8 @@ export class OutlineController {
     this.onWillOpen = onWillOpen;
     this.panel = document.getElementById('outlinePanel');
     this.closeButton = document.getElementById('outlineClose');
+    this.filter = document.getElementById('outlineFilter');
+    this.empty = document.getElementById('outlineEmpty');
     this.navigation = document.getElementById('outlineNav');
     this.previewContainer = document.getElementById('previewContainer');
     this.toggleButton = document.getElementById('outlineToggle');
@@ -48,12 +49,34 @@ export class OutlineController {
 
   initialize() {
     this.toggleButton?.addEventListener('click', () => this.toggle());
-    this.closeButton?.addEventListener('click', () => this.close());
+    const dismiss = () => {
+      this.close();
+      this.toggleButton?.focus();
+    };
+    this.closeButton?.addEventListener('click', dismiss);
+    this.panel?.addEventListener('keydown', (event) => {
+      if (event.isComposing) return;
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        if (this.filter.value) {
+          this.filter.value = '';
+          this.filterHeadings();
+          this.filter.focus();
+        } else {
+          dismiss();
+        }
+      } else if (event.key === 'Enter' && event.target === this.filter) {
+        event.preventDefault();
+        this.navigation.querySelector('.outline-item:not([hidden])')?.click();
+      }
+    });
+    this.filter?.addEventListener('input', () => this.filterHeadings());
     document.addEventListener('pointerdown', this.handleDocumentPointerDown);
   }
 
   toggle() {
     this.setOpenState(!this.outlineOpen);
+    if (this.outlineOpen) this.closeButton?.focus();
   }
 
   close() {
@@ -61,7 +84,9 @@ export class OutlineController {
   }
 
   setOpenState(nextState) {
-    if (nextState && !this.outlineOpen) {
+    if (nextState === this.outlineOpen) return;
+    const anchor = this.getReadingAnchor();
+    if (nextState) {
       this.onWillOpen?.();
     }
 
@@ -71,12 +96,47 @@ export class OutlineController {
     this.panel?.setAttribute('aria-hidden', String(!this.outlineOpen));
     this.toggleButton?.setAttribute('aria-expanded', String(this.outlineOpen));
 
+    // In Read mode the text reflows beside the panel. Keep the first visible block in place.
+    if (anchor) {
+      this.previewContainer.scrollTop += anchor.block.getBoundingClientRect().top - anchor.top;
+    }
+
     if (this.outlineOpen) {
       this.refresh();
       return;
     }
 
+    if (this.filter) this.filter.value = '';
+    this.navigation?.replaceChildren();
     this.cleanup();
+  }
+
+  getReadingAnchor() {
+    const container = this.previewContainer;
+    if (!container?.scrollTop || this.mobileBreakpointQuery.matches || !container.closest('[data-view="preview"]')) {
+      return null;
+    }
+    const top = container.getBoundingClientRect().top;
+    const host = container.querySelector('[data-preview-render-host="true"]');
+    for (const block of host?.children ?? []) {
+      const rect = block.getBoundingClientRect();
+      if (rect.bottom > top) return { block, top: rect.top };
+    }
+    return null;
+  }
+
+  filterHeadings() {
+    const query = this.filter.value.trim().toLowerCase();
+    let matches = 0;
+    for (const item of this.navigation.children) {
+      item.hidden = !item.textContent.toLowerCase().includes(query);
+      if (!item.hidden) matches++;
+    }
+    this.empty.hidden = matches > 0;
+    if (!matches) {
+      this.empty.textContent = this.navigation.childElementCount ? 'No matching headings' : 'No headings found';
+    }
+    if (!query) this.navigation.querySelector('.active')?.scrollIntoView({ block: 'nearest' });
   }
 
   refresh() {
@@ -92,13 +152,8 @@ export class OutlineController {
     const previewContent = document.getElementById('previewContent');
     const headings = previewContent?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [];
 
-    if (headings.length === 0) {
-      this.navigation.innerHTML = '<div class="outline-empty">No headings found</div>';
-      this.cleanup();
-      return;
-    }
-
-    const items = Array.from(headings).map((heading, index) => {
+    const focusedId = this.navigation.contains(document.activeElement) ? document.activeElement.dataset.target : null;
+    const items = Array.from(headings, (heading, index) => {
       if (!heading.id) {
         heading.id = `heading-${index}-${heading.textContent.trim().toLowerCase()
           .replace(/[^a-z0-9]+/g, '-')
@@ -106,29 +161,31 @@ export class OutlineController {
           .slice(0, 40)}`;
       }
 
-      return {
-        id: heading.id,
-        level: Number.parseInt(heading.tagName[1], 10),
-        sourceLine: Number.parseInt(heading.getAttribute('data-source-line') || '', 10),
-        text: heading.textContent.trim(),
-      };
-    });
-
-    this.navigation.innerHTML = items.map((item) => (
-      `<button class="outline-item" data-level="${item.level}" data-target="${item.id}"${Number.isFinite(item.sourceLine) ? ` data-source-line="${item.sourceLine}"` : ''} title="${item.text.replace(/"/g, '&quot;')}">${item.text}</button>`
-    )).join('');
-
-    this.navigation.querySelectorAll('.outline-item').forEach((button) => {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'outline-item';
+      button.dataset.level = heading.tagName[1];
+      button.dataset.target = heading.id;
+      if (heading.dataset.sourceLine) button.dataset.sourceLine = heading.dataset.sourceLine;
+      button.textContent = heading.textContent.trim();
       button.addEventListener('click', () => {
-        const target = document.getElementById(button.dataset.target);
-        this.navigateToHeading(target, button.dataset.target, { behavior: 'auto' });
+        this.navigateToHeading(heading, heading.id, { behavior: 'auto' });
 
         if (this.mobileBreakpointQuery.matches) {
           this.close();
+          this.toggleButton?.focus();
         }
       });
+      return button;
     });
 
+    this.navigation.replaceChildren(...items);
+    this.filter.hidden = !items.length;
+    this.filterHeadings();
+    if (focusedId) {
+      const focused = items.find((item) => item.dataset.target === focusedId && !item.hidden);
+      (focused ?? this.closeButton)?.focus({ preventScroll: true });
+    }
     this.observeHeadings(Array.from(headings));
   }
 
@@ -150,10 +207,12 @@ export class OutlineController {
   }
 
   setActiveItem(id, { scrollIntoView = true, behavior = 'smooth' } = {}) {
-    this.activeHeadingId = id;
-
     this.navigation?.querySelectorAll('.outline-item').forEach((item) => {
-      item.classList.toggle('active', item.dataset.target === id);
+      const active = item.dataset.target === id;
+      if (item.classList.contains('active') === active) return;
+      item.classList.toggle('active', active);
+      if (active) item.setAttribute('aria-current', 'location');
+      else item.removeAttribute('aria-current');
     });
 
     if (scrollIntoView) {

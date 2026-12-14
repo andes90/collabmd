@@ -445,6 +445,71 @@ test('copies and restores duplicate nested heading links using contextual anchor
   }).toBeLessThan(320);
 });
 
+test('wraps and filters long outline headings and navigates by keyboard', async ({ page }) => {
+  const prefix = 'How to prepare for a shared workspace review with the entire team';
+  const target = `${prefix} in September`;
+  const identifier = 'workspaceConfiguration'.repeat(5);
+  await openFile(page, 'README.md');
+  await replaceEditorContent(page, [
+    '# Calendar', `## ${prefix} in August`, `## ${target}`, `###### ${identifier}`, '### Using `<template>`',
+  ].join('\n\n'));
+  await expect(page.locator('#previewContent h6')).toHaveText(identifier);
+
+  const toggle = page.locator('#outlineToggle');
+  await toggle.press('Enter');
+  await expect(page.locator('#outlineClose')).toBeFocused();
+  await page.keyboard.press('Tab');
+  const filter = page.getByRole('searchbox', { name: 'Filter headings' });
+  await expect(filter).toBeFocused();
+  const items = page.locator('#outlineNav .outline-item:visible');
+  await expect(items).toHaveText(['Calendar', `${prefix} in August`, target, identifier, 'Using <template>']);
+  for (const index of [2, 3]) {
+    expect(await items.nth(index).evaluate((item) => (
+      item.scrollWidth <= item.clientWidth && item.scrollHeight <= item.clientHeight
+      && item.clientHeight > 2 * parseFloat(getComputedStyle(item).lineHeight)
+    ))).toBe(true);
+  }
+
+  await filter.fill('October');
+  await expect(page.locator('#outlineEmpty')).toHaveText('No matching headings');
+  await filter.fill('SEPTEMBER');
+  await expect(items).toHaveText([target]);
+  await filter.press('Enter');
+  await expect(items).toHaveAttribute('aria-current', 'location');
+  await filter.press('Escape');
+  await expect(items).toHaveCount(5);
+  await filter.press('Escape');
+  await expect(toggle).toBeFocused();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('preserves the reading position when text wraps beside the outline', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await page.setViewportSize({ width: 1100, height: 640 });
+  const content = Array.from({ length: 20 }, (_, i) => (
+    `## Section ${i}\n\n${'Write down the key decisions from the project review. '.repeat(5)}`
+  )).join('\n\n');
+  await writeVaultFileAndResetCollab(page, { content, path: 'outline-position.md' });
+  await openFile(page, 'outline-position.md');
+  await page.locator('.view-btn[data-view="preview"]').click();
+  const heading = page.locator('#previewContent h2').nth(10);
+  const offset = () => heading.evaluate((el) => (
+    el.getBoundingClientRect().top - el.closest('#previewContainer').getBoundingClientRect().top
+  ));
+  await heading.evaluate((el) => {
+    const container = el.closest('#previewContainer');
+    container.scrollTop += el.getBoundingClientRect().top - container.getBoundingClientRect().top - 8;
+  });
+  await expect.poll(offset).toBeCloseTo(8, 0);
+  await page.locator('#outlineToggle').click();
+  const panel = await page.locator('#outlinePanel').boundingBox();
+  const text = await page.locator('#previewContent').boundingBox();
+  expect(text.x + text.width).toBeLessThanOrEqual(panel.x);
+  expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
+  await page.locator('#outlineClose').click();
+  expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
+});
+
 test('keeps the preview container width stable when the outline opens in preview mode', async ({ page }) => {
   await openFile(page, 'README.md');
   await replaceEditorContent(page, OUTLINE_TEST_DOCUMENT);
