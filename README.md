@@ -5,19 +5,16 @@
   </picture>
 </h1>
 
-Realtime collaboration for Markdown folders, diagrams, and git-backed docs, without migrating your files.
-
-[![Ask DeepWiki](https://deepwiki.com/badge.svg)](https://deepwiki.com/andes90/collabmd)
+[CollabMD](https://collabmd.app/) turns a local Markdown folder, Obsidian-style vault, or Git repository into a shared workspace. Edit notes and diagrams together in the browser while your files stay on disk.
 
 <p align="center">
-  <img src="https://raw.githubusercontent.com/andes90/collabmd/master/docs/assets/collabmd-hero.webp" alt="CollabMD showing a file tree, markdown editor, live preview, and collaborator presence." width="100%">
+  <picture>
+    <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="landing/assets/collabmd-hero-dark-640.webp">
+    <source media="(max-width: 700px)" srcset="landing/assets/collabmd-hero-640.webp">
+    <source media="(prefers-color-scheme: dark)" srcset="landing/assets/collabmd-hero-dark.webp">
+    <img src="landing/assets/collabmd-hero.webp" alt="Two collaborators working on the Atlas sign-in flow in CollabMD, with a Mermaid diagram and launch checklist in the preview." width="100%">
+  </picture>
 </p>
-
-<p align="center">
-  <strong>Turn an existing markdown-and-diagram workspace into a realtime collaborative web app.</strong>
-</p>
-
-CollabMD turns a local Markdown folder, Obsidian-style vault, or docs repo into a collaborative workspace you can open in the browser.
 
 Throughout this guide, **vault** simply means a regular folder on your computer that contains Markdown, diagram, and attachment files.
 
@@ -58,11 +55,9 @@ Prefer Homebrew or source install? Jump to [Installation options](docs/installat
 
 ## See it in action
 
-See CollabMD editing the same workspace from two browsers in realtime:
+[Watch the 30-second demo](https://collabmd.app/#demo) to see Mira and Alex update a Mermaid diagram together, sketch the sign-in flow in Excalidraw, and follow a wiki-link to the architecture notes.
 
-![Two browser windows editing the same markdown workspace in realtime](https://raw.githubusercontent.com/andes90/collabmd/master/docs/assets/collabmd-demo.gif)
-
-Prefer video? [Open the WebM demo](https://raw.githubusercontent.com/andes90/collabmd/master/docs/assets/collabmd-demo.webm).
+[![Watch the demo of Alex editing Markdown while Mira views the live preview](landing/assets/collabmd-demo-poster.webp)](https://collabmd.app/#demo)
 
 ## Features
 
@@ -74,7 +69,8 @@ Prefer video? [Open the WebM demo](https://raw.githubusercontent.com/andes90/col
 - **Experimental WebMCP workspace access** — supported browser agents can use the same Vault search, read, exact-edit, document-creation, syntax, and Excalidraw tools as remote MCP while acting as the logged-in collaborator
 - **Remote AI agent access** — connect any Streamable HTTP MCP client to search, cite, edit, and create supported Vault Content; protected workspaces use scoped, revocable Agent Connections
 - **File upload** — import multiple supported Markdown, HTML, Base, diagram, image, and PDF files into the vault from the file explorer
-- **Markdown with context** — live preview, emoji shortcodes, wiki-links, backlinks, outline, quick switcher, and scroll sync
+- **Markdown with context** — switch between Write, Split, and Read views with live preview, emoji shortcodes, wiki-links, backlinks, quick switcher, and scroll sync
+- **Outline and Comments** — pin and resize either panel without losing your reading position. Filter headings or collapse nested sections in the outline.
 - **Global text search** — search text across supported vault files with ripgrep-backed results grouped by file
 - **Source-anchored comments** — comment on lines or selected text with inline markers and preview bubbles, or pin threads to Excalidraw elements
 - **Collaboration built in** — collaborator presence, follow mode, and team chat
@@ -159,6 +155,7 @@ Your filesystem is the source of truth. CollabMD reads files from disk, uses Yjs
 - [AI agents](docs/ai-agents.md) — MCP and WebMCP access
 - [Development](docs/dev/development.md) — architecture, dev commands, and tests
 - [Troubleshooting](docs/troubleshooting.md)
+
 ## License
 
 MIT
