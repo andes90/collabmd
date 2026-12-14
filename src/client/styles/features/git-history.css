@@ -4,7 +4,7 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  padding: var(--space-3);
+  padding: var(--space-2);
 }
 
 .git-history-row {
@@ -15,13 +15,14 @@
   --ui-record-border-hover: transparent;
   --ui-record-bg-hover: var(--color-surface-offset);
   --ui-record-border-active: transparent;
-  --ui-record-bg-active: var(--color-surface-offset);
+  --ui-record-bg-active: var(--color-primary-highlight);
 }
 
 .git-history-subject {
   color: var(--color-text);
-  font-size: var(--text-label);
-  font-weight: 700;
+  font-size: var(--text-ui-sm);
+  font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .git-history-row-top,
@@ -32,6 +33,9 @@
 
 .git-history-hash {
   flex-shrink: 0;
+  color: var(--color-brand-teal);
+  background: var(--surface-teal-soft);
+  border-radius: var(--radius-xs);
 }
 
 .git-history-row-meta {

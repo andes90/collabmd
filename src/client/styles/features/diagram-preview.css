@@ -6,7 +6,7 @@
   max-width: 100%;
   overflow: hidden;
   margin: var(--space-4) 0;
-  border: 1px solid var(--color-border);
+  border: 1px solid var(--color-divider);
   border-radius: var(--radius-lg);
   background: var(--color-surface);
 }
@@ -78,7 +78,7 @@
   overflow-x: auto;
   overflow-y: hidden;
   scrollbar-width: thin;
-  padding: var(--space-2) var(--space-3);
+  padding: 6px var(--space-2);
   border-bottom: 1px solid var(--color-divider);
   background: var(--color-surface-2);
   color: var(--color-text-muted);
@@ -89,9 +89,16 @@
 .diagram-preview-toolbar-group {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 2px;
   min-width: max-content;
   flex: 0 0 auto;
+}
+
+.diagram-preview-toolbar-group:first-child {
+  padding: 2px;
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
 }
 
 .diagram-preview-toolbar-group--actions {
@@ -104,8 +111,8 @@
   padding: 0 4px;
   color: var(--color-text-muted);
   text-align: center;
-  font-size: var(--text-xs);
-  font-weight: 600;
+  font-family: var(--font-mono);
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
 }
 
@@ -117,7 +124,8 @@
   scrollbar-gutter: stable;
   padding: var(--space-3);
   touch-action: pan-x pan-y;
-  background: transparent;
+  background-image: radial-gradient(var(--color-divider) 0.8px, transparent 1px);
+  background-size: var(--space-4) var(--space-4);
   overscroll-behavior: contain;
 }
 
@@ -130,7 +138,18 @@
   min-width: 30px;
   height: 30px;
   padding: 0;
+  border-color: transparent;
+  border-radius: var(--radius-sm);
+  box-shadow: none;
+  background: transparent;
+  color: var(--color-text-muted);
   line-height: 1;
+}
+
+.diagram-preview-toolbar .ui-preview-action:hover:not(:disabled) {
+  background: var(--color-primary-highlight);
+  border-color: transparent;
+  color: var(--color-primary);
 }
 
 .diagram-preview-toolbar .ui-preview-action:not(.ui-preview-action--icon-only) {
@@ -149,7 +168,7 @@
   height: 14px;
 }
 
-@media (max-width: 360px) {
+@media (max-width: 768px), (any-pointer: coarse) {
   .diagram-preview-toolbar {
     gap: var(--space-2);
     padding-inline: var(--space-2);
@@ -164,9 +183,9 @@
   }
 
   .diagram-preview-toolbar .ui-preview-action {
-    width: 28px;
-    min-width: 28px;
-    height: 28px;
+    width: var(--control-h-md);
+    min-width: var(--control-h-md);
+    height: var(--control-h-md);
   }
 }
 

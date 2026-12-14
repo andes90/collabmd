@@ -282,7 +282,11 @@ export class DiagramChrome {
     zoomLabel.className = config.zoomLabelClassName;
     zoomLabel.setAttribute('aria-live', 'polite');
 
-    leftGroup.append(decreaseButton, zoomLabel, resetButton, increaseButton);
+    leftGroup.setAttribute('role', 'group');
+    leftGroup.setAttribute('aria-label', 'Diagram zoom');
+    rightGroup.setAttribute('role', 'group');
+    rightGroup.setAttribute('aria-label', 'Diagram actions');
+    leftGroup.append(decreaseButton, zoomLabel, increaseButton, resetButton);
     rightGroup.append(copyButton, downloadButton);
     if (reloadButton) {
       rightGroup.append(reloadButton);

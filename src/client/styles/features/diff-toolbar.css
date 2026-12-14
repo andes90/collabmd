@@ -2,38 +2,39 @@
 
 .diff-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2) var(--space-4);
-  background: var(--color-surface);
+  background: var(--color-surface-2);
   border-bottom: 1px solid var(--color-divider);
 }
 
 .diff-toolbar-left,
 .diff-toolbar-right {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-3);
 }
 
 .diff-toolbar-actions {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
 .diff-toolbar-actions-group {
   display: inline-flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
 }
 
 .diff-toolbar-actions-group-git {
-  padding: var(--space-1);
-  border: 0;
-  border-radius: var(--radius-md);
-  background: var(--color-surface-offset);
+  min-width: 0;
 }
 
 .diff-toolbar-actions-divider {
@@ -66,9 +67,15 @@
   opacity: 0.3;
 }
 
+.diff-toolbar .ui-segmented-btn[aria-pressed="true"] {
+  color: var(--color-primary);
+  border-color: var(--color-border);
+}
+
 .diff-file-indicator {
+  font-family: var(--font-mono);
   color: var(--color-text-muted);
-  font-size: var(--text-xs);
+  font-size: var(--text-meta);
   font-variant-numeric: tabular-nums;
 }
 

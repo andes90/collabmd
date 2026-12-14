@@ -464,6 +464,29 @@ test('clicking a preview task list item toggles the markdown checkbox', async ({
   await expect(page.locator('#previewContent .task-list-item input[type="checkbox"]').first()).not.toBeChecked();
 });
 
+test('keeps Git metrics and actions in view on a long branch', async ({ page }) => {
+  const name = 'feature/workspace/adjust-editor-and-preview-layout';
+  await page.route('**/git/status*', (route) => route.fulfill({
+    json: {
+      branch: { name, upstream: 'origin/main' },
+      isGitRepo: true,
+      sections: [{ files: [{ code: 'M', path: 'README.md', scope: 'unstaged' }], key: 'unstaged', label: 'Changes' }],
+      summary: { additions: 123, changedFiles: 1, deletions: 45, workingTree: 1 },
+    },
+  }));
+  await openFile(page, 'README.md', { waitFor: 'preview' });
+  await page.locator('#gitSidebarTab').click();
+  const panel = page.locator('#gitPanel');
+  await expect(panel.locator('.git-branch-name')).toHaveAttribute('title', name);
+  await expect(panel.locator('.git-change-add')).toHaveText('+123');
+  expect(await panel.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
+  const section = panel.locator('[data-git-section-toggle="unstaged"]');
+  await expect(section).toHaveAttribute('aria-expanded', 'true');
+  await section.click();
+  await expect(section).toHaveAttribute('aria-expanded', 'false');
+  await expect(panel.locator('.git-file-item')).toBeHidden();
+});
+
 test('keeps Share visible and returns account actions to overflow when the sidebar collapses', async ({ page }) => {
   await openFile(page, 'README.md', { waitFor: 'preview' });
 

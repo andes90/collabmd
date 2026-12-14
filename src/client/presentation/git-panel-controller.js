@@ -667,7 +667,7 @@ export class GitPanelController {
 
     return `
       <section class="git-section">
-        <button class="git-section-header" type="button" data-git-section-toggle="${escapeHtml(section.key)}">
+        <button class="git-section-header" type="button" data-git-section-toggle="${escapeHtml(section.key)}" aria-expanded="${!isCollapsed}">
           ${chevronSvg(isCollapsed)}
           ${escapeHtml(label)}
           <span class="ui-pill-badge ui-pill-badge--count ui-pill-badge--muted git-section-count">${files.length}</span>
@@ -686,7 +686,7 @@ export class GitPanelController {
 
     return `
       <section class="git-section">
-        <button class="git-section-header" type="button" data-git-section-toggle="pull-backups">
+        <button class="git-section-header" type="button" data-git-section-toggle="pull-backups" aria-expanded="${!this.collapsedSections.has('pull-backups')}">
           ${chevronSvg(this.collapsedSections.has('pull-backups'))}
           Pull Backups
           <span class="ui-pill-badge ui-pill-badge--count ui-pill-badge--muted git-section-count">${this.pullBackups.length}</span>
@@ -785,12 +785,12 @@ export class GitPanelController {
 
   renderPanelModes() {
     return `
-      <div class="ui-segmented-control ui-segmented-control--pill git-panel-mode-switch" role="tablist" aria-label="Git panel modes">
+      <div class="ui-segmented-control git-panel-mode-switch" role="group" aria-label="Git panel modes">
         <button
           class="${this.panelMode === 'changes' ? 'ui-segmented-btn active git-panel-mode-btn' : 'ui-segmented-btn git-panel-mode-btn'}"
           type="button"
           data-git-panel-mode="changes"
-          aria-selected="${this.panelMode === 'changes'}"
+          aria-pressed="${this.panelMode === 'changes'}"
         >
           Changes
         </button>
@@ -798,7 +798,7 @@ export class GitPanelController {
           class="${this.panelMode === 'history' ? 'ui-segmented-btn active git-panel-mode-btn' : 'ui-segmented-btn git-panel-mode-btn'}"
           type="button"
           data-git-panel-mode="history"
-          aria-selected="${this.panelMode === 'history'}"
+          aria-pressed="${this.panelMode === 'history'}"
         >
           History
         </button>
@@ -968,6 +968,7 @@ export class GitPanelController {
     }
 
     const branch = this.status.branch ?? {};
+    const branchLabel = escapeHtml(branch.name || 'HEAD');
     const hasUpstream = Boolean(branch.upstream);
     const isPullPending = this.pendingActionKey === 'sync:pull';
     const isPushPending = this.pendingActionKey === 'sync:push';
@@ -976,15 +977,15 @@ export class GitPanelController {
     this.panel.innerHTML = `
       <div class="git-branch-bar">
         <div class="git-branch-meta">
-          <span class="git-branch-name">
+          <span class="git-branch-name" title="${branchLabel}">
             ${branchIconSvg()}
-            ${escapeHtml(branch.name || 'HEAD')}
+            <span>${branchLabel}</span>
           </span>
           ${renderBranchMetrics(this.status.summary, branch)}
         </div>
         <div class="git-branch-actions" role="group" aria-label="Remote sync actions">
           <button
-            class="ui-button ui-button--secondary ui-button--compact ui-button--pill ui-button--surface ui-action-pill"
+            class="ui-button ui-button--secondary ui-button--compact"
             type="button"
             data-git-sync-action="pull"
             title="${hasUpstream ? 'Pull remote changes' : 'No upstream branch configured'}"
@@ -994,7 +995,7 @@ export class GitPanelController {
             ${isPullPending ? '...' : `${actionIconSvg('pull')}<span>Pull</span>`}
           </button>
           <button
-            class="ui-button ui-button--secondary ui-button--compact ui-button--pill ui-button--surface ui-action-pill"
+            class="ui-button ui-button--secondary ui-button--compact"
             type="button"
             data-git-sync-action="push"
             title="${hasUpstream ? 'Push local commits' : 'No upstream branch configured'}"
