@@ -10,7 +10,6 @@
       forAllSystems = lib.genAttrs [
         "x86_64-linux"
         "aarch64-linux"
-        "x86_64-darwin"
         "aarch64-darwin"
       ];
     in
@@ -42,6 +41,11 @@
             # playwright-driver, so expose the Nix browsers under the revision
             # directory names that the installed playwright-core expects.
             shellHook = lib.optionalString nixPlaywright ''
+              # Headless Chromium needs a default font configuration even on minimal Linux.
+              if [ -z "$FONTCONFIG_FILE" ] && [ -z "$FONTCONFIG_PATH" ] && [ ! -r /etc/fonts/fonts.conf ]; then
+                export FONTCONFIG_FILE="${pkgs.makeFontsConf { fontDirectories = [ ]; }}"
+              fi
+
               if [ -f node_modules/playwright-core/browsers.json ]; then
                 export PLAYWRIGHT_BROWSERS_PATH="$PWD/.tmp/playwright-browsers"
                 mkdir -p "$PLAYWRIGHT_BROWSERS_PATH"
