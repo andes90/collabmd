@@ -236,6 +236,22 @@ test('focuses the editor when a document opens so typing edits it', async ({ pag
   await expect(page.locator('.cm-content')).toBeFocused();
 });
 
+test('keeps keyboard focus in the Create menu when a document finishes syncing', async ({ page }) => {
+  await setHydrateDelay(page, 2000);
+  try {
+    await openFile(page, 'README.md');
+    await expect(page.locator('#editorContainer')).toHaveAttribute('data-editor-mode', 'provisional');
+    await page.locator('#sidebarCreateBtn').click();
+    const firstItem = page.locator('.create-menu-item').first();
+    await expect(firstItem).toBeFocused();
+
+    await waitForCollaborativeEditor(page);
+    await expect(firstItem).toBeFocused();
+  } finally {
+    await setHydrateDelay(page, 0);
+  }
+});
+
 test('prompts first-time visitors for a display name', async ({ browser }) => {
   const page = await browser.newPage();
 
