@@ -26,4 +26,5 @@ test-results/
 .vitest/
 **/__screenshots__/
 *vault*/
+/scripts/landing-demo/
 .codex/
