@@ -595,7 +595,7 @@ export class CollabMdAppShell {
         this.canvasEmbed.unmount();
         this.scrollSyncController.setLargeDocumentMode(false);
         this.scrollSyncController.invalidatePreviewBlocks();
-        this.outlineController.cleanup();
+        this.outlineController.cleanup({ resetSections: true });
         this.followedCursorSignature = '';
         clearTimeout(this._backlinkRefreshTimer);
       },

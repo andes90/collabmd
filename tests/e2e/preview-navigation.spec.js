@@ -483,6 +483,31 @@ test('wraps and filters long outline headings and navigates by keyboard', async 
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('folds nested outline sections without hiding search matches or changing the document', async ({ page }) => {
+  const content = '# Plan\n\n## Research\n\n### Design\n\n##### Interviews\n\n### Review\n\n## Delivery';
+  await writeVaultFileAndResetCollab(page, { content, path: 'sections.md' });
+  await openFile(page, 'sections.md', { waitFor: 'preview' });
+  await page.locator('#outlineToggle').click();
+  const fold = (name) => page.getByRole('button', { name: `Subheadings of ${name}`, exact: true });
+  const items = page.locator('#outlineNav .outline-item:visible');
+  await fold('Design').press('Enter');
+  await expect(fold('Design')).toHaveAttribute('aria-expanded', 'false');
+  await fold('Research').click();
+  await expect(items).toHaveText(['Plan', 'Research', 'Delivery']);
+  await expect(page.locator('#previewContent h5')).toBeVisible();
+  const filter = page.locator('#outlineFilter');
+  await filter.fill('views');
+  await expect(items).toHaveText(['Interviews']);
+  await filter.press('Enter');
+  await expect(items).toHaveAttribute('aria-current', 'location');
+  await filter.press('Escape');
+  await expect(items).toHaveText(['Plan', 'Research', 'Delivery']);
+  await fold('Research').click();
+  await expect(items).toHaveText(['Plan', 'Research', 'Design', 'Review', 'Delivery']);
+  await fold('Design').click();
+  await expect(items).toHaveCount(6);
+});
+
 test('preserves the reading position when text wraps beside the outline', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1100, height: 640 });
