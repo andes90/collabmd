@@ -4,6 +4,22 @@ import { expect, test } from '@playwright/test';
 
 const landingUrl = new URL('../../landing/index.html', import.meta.url).href;
 
+test('landing demo plays for the advertised duration and matches its poster', async ({ page }) => {
+  await page.goto(landingUrl);
+  const video = page.locator('#demo video');
+  const seconds = Number.parseInt(await page.locator('#demo .eyebrow').innerText(), 10);
+  const poster = await video.evaluate(async (player) => {
+    const image = new Image();
+    image.src = player.poster;
+    await image.decode();
+    await player.play();
+    return [image.naturalWidth, image.naturalHeight];
+  });
+  await expect.poll(() => video.evaluate((player) => player.currentTime)).toBeGreaterThan(0);
+  const metadata = await video.evaluate((player) => [player.duration, player.videoWidth, player.videoHeight]);
+  expect(metadata).toEqual([seconds, ...poster]);
+});
+
 test('landing entrance settles and respects reduced motion', async ({ page }) => {
   await page.addInitScript(() => {
     window.finishedEntrances = [];
