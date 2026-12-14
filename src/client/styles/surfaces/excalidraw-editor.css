@@ -52,9 +52,7 @@ body[data-surface='excalidraw-editor'][data-document-mode='preview'] .disable-vi
 }
 
 .excalidraw-presentation-toggle {
-  width: var(--control-h-md);
-  min-width: var(--control-h-md);
-  height: var(--control-h-md);
+  aspect-ratio: 1;
 }
 
 .excalidraw-presentation-navigation {
