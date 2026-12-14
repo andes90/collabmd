@@ -132,16 +132,31 @@ test('keeps navigation reachable by keyboard on a short landscape screen', async
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
-test('landing theme override updates the document example and footer', async ({ page }) => {
+test('landing theme override updates the workspace captures and footer', async ({ page }) => {
   await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
   await page.goto(landingUrl);
   const toggle = page.getByRole('button', { name: 'Dark mode' });
   const example = page.locator('.hero-shot');
+  await page.setViewportSize({ width: 1280, height: 900 });
   const background = await example.evaluate((el) => getComputedStyle(el).backgroundColor);
   for (const theme of ['dark', 'light']) {
     await toggle.click();
     await expect(toggle).toHaveAttribute('aria-pressed', String(theme === 'dark'));
     await expect(page.locator('.footer-brand img')).toHaveJSProperty('currentSrc', new URL(`assets/brand/collabmd-logo-${theme}.svg`, landingUrl).href);
+    const suffix = theme === 'dark' ? '-dark' : '';
+    for (const [width, variant] of [[390, '640'], [1280, '1280']]) {
+      await page.setViewportSize({ width, height: 900 });
+      const hero = example.locator('img');
+      const url = new URL(`assets/collabmd-hero${suffix}-${variant}.webp`, landingUrl);
+      await expect(hero).toHaveJSProperty('currentSrc', url.href);
+      await hero.evaluate((image) => image.decode());
+    }
+    for (const id of ['diagrams', 'git', 'agents']) {
+      await page.locator('#tab-' + id).click();
+      const capture = page.locator('#' + id + ' img');
+      await expect(capture).toHaveJSProperty('currentSrc', new URL(`assets/${id}-${theme}.webp`, landingUrl).href);
+      await capture.evaluate((image) => image.decode());
+    }
     if (theme === 'dark') await expect(example).not.toHaveCSS('background-color', background);
     else await expect(example).toHaveCSS('background-color', background);
   }
@@ -152,7 +167,7 @@ test('workspace examples support vertical keyboard navigation independently of i
   await page.getByRole('tab', { name: 'Diagrams' }).focus();
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('tab', { name: 'Git review' })).toBeFocused();
-  await expect(page.locator('#git ins')).toBeVisible();
+  await expect(page.locator('#git').getByRole('img', { name: /diff replaces a password/ })).toBeVisible();
   await page.keyboard.press('End');
   await expect(page.locator('#agents')).toBeVisible();
   await page.keyboard.press('ArrowDown');

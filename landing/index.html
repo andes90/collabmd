@@ -16,12 +16,12 @@
   <meta property="og:image:secure_url" content="https://collabmd.app/assets/collabmd-hero.png">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="750">
-  <meta property="og:image:alt" content="CollabMD editing Markdown and diagrams in a shared browser workspace.">
+  <meta property="og:image:alt" content="Mira edits the Atlas sign-in diagram beside its live Markdown preview in CollabMD.">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="CollabMD | Work together. Keep your files.">
   <meta name="twitter:description" content="Realtime collaboration for Markdown folders and diagram workspaces. Work with people and AI agents while your files stay on disk.">
   <meta name="twitter:image" content="https://collabmd.app/assets/collabmd-hero.png">
-  <meta name="twitter:image:alt" content="CollabMD editing Markdown and diagrams in a shared browser workspace.">
+  <meta name="twitter:image:alt" content="Mira edits the Atlas sign-in diagram beside its live Markdown preview in CollabMD.">
   <link rel="icon" type="image/png" sizes="16x16" href="assets/brand/collabmd-favicon-16.png">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/brand/collabmd-mark.svg">
   <link rel="stylesheet" href="styles.css">
@@ -45,8 +45,8 @@
       </nav>
       <a class="nav-github" href="https://github.com/andes90/collabmd" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
       <button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
-        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z"/></svg>
-        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+        <svg class="moon" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/></svg>
+        <svg class="sun" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
       </button>
       <a class="landing-button landing-button-primary nav-demo" href="#install">Get started</a>
       <button class="nav-menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation"><span aria-hidden="true">☰</span></button>
@@ -64,37 +64,12 @@
             <a href="#install">Run locally <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <div class="hero-shot hero-enter" role="img" aria-label="Example workspace. Mira and Alex discuss who to invite in a comment attached to the rollout plan. A diagram shows the steps from invitation to sign-in.">
-          <div class="sample-files">
-            <strong><img src="assets/brand/collabmd-mark.svg" width="24" height="24" alt="">CollabMD</strong>
-            <span class="eyebrow">Team docs</span>
-            <span>⌄ &nbsp; Product</span>
-            <span class="sample-file">Overview</span>
-            <span class="sample-file selected">Beta rollout</span>
-            <span class="sample-file">Feedback</span>
-            <span class="sample-file">Roadmap</span>
-            <span>› &nbsp; Engineering</span>
-            <span>› &nbsp; Design</span>
-          </div>
-          <div class="sample-bar">Product &nbsp; / &nbsp; <strong>rollout.md</strong><span class="sample-people"><b>AJ</b><b class="mira">MK</b></span></div>
-          <div class="sample-page">
-            <span class="eyebrow">Product &nbsp; / &nbsp; Release plan</span>
-            <strong>Beta rollout</strong>
-            <p>We’ll open the new workspace to <mark>the whole company</mark> on Friday. Our first goal is simple. Everyone can find the latest brief.</p>
-            <strong>Access flow</strong>
-            <div class="flow"><span>Invite</span>→<span>Sign in</span>→<span>Workspace</span></div>
-          </div>
-          <div class="sample-comments">
-            <strong>Comments &nbsp; 1</strong>
-            <blockquote>“the whole company”</blockquote>
-            <div class="thread">
-              <strong><b class="mira">MK</b>Mira Kim</strong>
-              <p>Can we start with the design team before we invite everyone?</p>
-              <strong><b>AJ</b>Alex Jin</strong>
-              <p>Yes, let’s give them a week to try it.</p>
-            </div>
-          </div>
-        </div>
+        <picture class="hero-shot hero-enter">
+          <source media="(max-width: 700px) and (prefers-color-scheme: dark)" srcset="assets/collabmd-hero-dark-640.webp" width="640" height="960">
+          <source media="(max-width: 700px)" srcset="assets/collabmd-hero-640.webp" width="640" height="960">
+          <source media="(prefers-color-scheme: dark)" srcset="assets/collabmd-hero-dark-1280.webp 1280w, assets/collabmd-hero-dark.webp 2400w" sizes="(max-width: 1240px) 100vw, 1160px">
+          <img src="assets/collabmd-hero.webp" srcset="assets/collabmd-hero-1280.webp 1280w, assets/collabmd-hero.webp 2400w" sizes="(max-width: 1240px) 100vw, 1160px" width="1200" height="750" fetchpriority="high" alt="Two people working on Atlas sign-in in CollabMD. The preview shows an invitation, an email link, a project brief and a launch checklist.">
+        </picture>
       </div>
     </section>
 
@@ -112,30 +87,24 @@
           </header>
           <div class="examples">
             <div role="tabpanel" id="diagrams" tabindex="0" aria-labelledby="tab-diagrams">
-              <div class="example-sheet">
-                <strong>access.mmd</strong>
-                <pre>flowchart LR
-  A[Invite] --&gt; B[Sign in]
-  B --&gt; C[Workspace]</pre>
-                <div class="flow"><span>Invite</span>→<span>Sign in</span>→<span>Workspace</span></div>
-              </div>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/diagrams-dark.webp">
+                <img src="assets/diagrams-light.webp" width="1600" height="1000" loading="lazy" alt="Excalidraw in CollabMD showing the Atlas invitation, email link and project brief connected by arrows.">
+              </picture>
               <p>Write Mermaid, PlantUML, or Structurizr beside your notes. Sketch together in Excalidraw or edit a draw.io diagram.</p>
             </div>
             <div role="tabpanel" id="git" tabindex="0" aria-labelledby="tab-git">
-              <div class="example-sheet">
-                <strong>rollout.md &nbsp; · &nbsp; main</strong>
-                <pre># Beta rollout</pre>
-                <del>− Invite the whole company on Friday.</del>
-                <ins>+ Invite the design team on Friday.</ins>
-              </div>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/git-dark.webp">
+                <img src="assets/git-light.webp" width="1616" height="1000" loading="lazy" alt="Git review for Sign-in.md. The diff replaces a password with an email link in the text and Mermaid flow.">
+              </picture>
               <p>Review each change, choose which files to include, and commit to the repository from your browser.</p>
             </div>
             <div role="tabpanel" id="agents" tabindex="0" aria-labelledby="tab-agents">
-              <div class="example-sheet">
-                <strong>Agent connections</strong>
-                <p>Docs assistant &nbsp; · &nbsp; Team docs</p>
-                <code>vault:read</code>
-              </div>
+              <picture>
+                <source media="(prefers-color-scheme: dark)" srcset="assets/agents-dark.webp">
+                <img src="assets/agents-light.webp" width="1360" height="1012" loading="lazy" alt="The Connect an AI agent dialog. Atlas docs assistant has read access selected and editing turned off.">
+              </picture>
               <p>Give an MCP client read or edit access to a vault. Protected workspaces support expiry and immediate revocation.</p>
               <a class="text-link" href="https://github.com/andes90/collabmd/blob/master/docs/ai-agents.md">Connect AI agents <span aria-hidden="true">↗</span></a>
             </div>
@@ -194,7 +163,10 @@
               <div class="install-code">
                 <pre><code>npx collabmd@latest ~/my-vault --no-tunnel</code></pre>
                 <button class="landing-button landing-button-secondary copy-btn" type="button" data-copy="npx collabmd@latest ~/my-vault --no-tunnel">
-                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon"><path fill="currentColor" d="M5 2a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-.5v-1H12a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v.5H5V2Zm-3 4a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6Zm2-1a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H4Z" transform="translate(1 1)"/></svg>
+                  <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" focusable="false">
+                      <rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+                      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
                   <span class="copy-label" aria-live="polite">Copy</span>
                 </button>
               </div>
@@ -206,7 +178,10 @@
                 <pre><code>brew install andes90/tap/collabmd
 collabmd ~/my-vault --no-tunnel</code></pre>
                 <button class="landing-button landing-button-secondary copy-btn" type="button" data-copy="brew install andes90/tap/collabmd && collabmd ~/my-vault --no-tunnel">
-                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon"><path fill="currentColor" d="M5 2a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-.5v-1H12a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v.5H5V2Zm-3 4a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6Zm2-1a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H4Z" transform="translate(1 1)"/></svg>
+                  <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" focusable="false">
+                      <rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+                      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
                   <span class="copy-label" aria-live="polite">Copy</span>
                 </button>
               </div>
@@ -219,7 +194,10 @@ collabmd ~/my-vault --no-tunnel</code></pre>
   -v "$PWD:/data" \
   ghcr.io/andes90/collabmd:latest</code></pre>
                 <button class="landing-button landing-button-secondary copy-btn" type="button" data-copy="docker run --rm -p 127.0.0.1:1234:1234 -v &quot;$PWD:/data&quot; ghcr.io/andes90/collabmd:latest">
-                  <svg viewBox="0 0 16 16" aria-hidden="true" class="icon"><path fill="currentColor" d="M5 2a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-.5v-1H12a1 1 0 0 0 1-1V2a1 1 0 0 0-1-1H7a1 1 0 0 0-1 1v.5H5V2Zm-3 4a2 2 0 0 1 2-2h5a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6Zm2-1a1 1 0 0 0-1 1v5a1 1 0 0 0 1 1h5a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1H4Z" transform="translate(1 1)"/></svg>
+                  <svg viewBox="0 0 24 24" class="icon" aria-hidden="true" focusable="false">
+                      <rect x="8" y="8" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/>
+                      <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
+                    </svg>
                   <span class="copy-label" aria-live="polite">Copy</span>
                 </button>
               </div>

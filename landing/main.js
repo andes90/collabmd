@@ -4,7 +4,9 @@
 
   const themeToggle = document.querySelector('.theme-toggle');
   const preferredDark = window.matchMedia('(prefers-color-scheme: dark)');
-  const wordmark = document.querySelector('.footer-brand source');
+  // Keep the phone breakpoint when a manual theme replaces the system preference.
+  const darkSources = Array.from(document.querySelectorAll('picture source[media*="prefers-color-scheme"]'),
+    (source) => ({ source, media: source.media.replace(/(?: and )?\(prefers-color-scheme: dark\)/, '') || 'all' }));
 
   const showTheme = (dark) => {
     themeToggle.setAttribute('aria-pressed', String(dark));
@@ -18,7 +20,9 @@
   themeToggle.addEventListener('click', () => {
     const dark = themeToggle.getAttribute('aria-pressed') !== 'true';
     document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-    wordmark.media = dark ? 'all' : 'not all';
+    for (const { source, media } of darkSources) {
+      source.media = dark ? media : 'not all';
+    }
     showTheme(dark);
   });
 
