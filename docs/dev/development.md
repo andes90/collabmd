@@ -16,6 +16,13 @@ npx playwright install chromium
 npm start -- --no-tunnel
 ```
 
+On Linux (x86-64 or ARM64) and Macs with Apple silicon, `nix develop` provides
+Node.js, npm, ripgrep, and git. On Linux it also provides the Playwright
+browsers, so skip `npx playwright install`. Re-enter
+the shell after `npm ci` so it can link those browsers for the installed
+Playwright version. If the shell warns about a revision mismatch, tests use
+the Nix browser build, which may be incompatible with the installed Playwright.
+
 Open `http://localhost:1234`. `npm start` builds first. For split development,
 run `npm run dev:server` and `npm run dev:client` in separate terminals; the
 Vite URL printed by the latter proxies API/WebSocket traffic to the backend.
