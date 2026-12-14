@@ -6,12 +6,12 @@
   gap: var(--space-1);
   padding: var(--space-1) var(--space-2);
   border-radius: var(--radius-md);
-  font-size: var(--text-xs);
+  font-size: var(--text-ui-sm);
 }
 
 .ui-toolbar-button-label,
 .ui-action-label {
-  font-size: var(--text-xs);
+  font-size: var(--text-ui-sm);
 }
 
 .ui-toolbar-button--name {
@@ -60,34 +60,22 @@
 
 .ui-nav-tabs {
   display: flex;
-  justify-content: center;
-  gap: var(--space-1);
-  padding: var(--space-1) var(--space-2) 0;
+  flex-direction: column;
+  gap: 2px;
+  padding: var(--space-1) var(--space-3) var(--space-3);
   border-bottom: 1px solid var(--color-divider);
 }
 
 .ui-nav-tab {
-  position: relative;
-  flex: 0 1 auto;
-  display: inline-flex;
+  display: flex;
   align-items: center;
-  justify-content: center;
-  min-width: 0;
-  height: 34px;
-  gap: 5px;
+  min-height: var(--control-h-md);
+  gap: 10px;
   padding: 0 var(--space-2);
-  border: none;
-  border-bottom: 2px solid transparent;
-  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
-  color: var(--color-text-muted);
-  transition:
-    background var(--transition-interactive),
-    border-color var(--transition-interactive),
-    color var(--transition-interactive);
-}
-
-.ui-nav-tabs:has(.ui-nav-tab.hidden) .ui-nav-tab:not(.hidden) {
-  flex: 1;
+  border: 0;
+  border-radius: var(--radius-sm);
+  color: var(--color-text);
+  transition: background var(--transition-interactive), color var(--transition-interactive);
 }
 
 .ui-nav-tab-icon {
@@ -95,15 +83,15 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: var(--control-icon-sm);
-  height: var(--control-icon-sm);
+  width: var(--space-4);
+  height: var(--space-4);
   flex-shrink: 0;
 }
 
 .ui-nav-tab-icon svg {
   display: block;
-  width: var(--control-icon-sm);
-  height: var(--control-icon-sm);
+  width: var(--space-4);
+  height: var(--space-4);
 }
 
 .ui-nav-tab-label {
@@ -111,16 +99,18 @@
   max-width: 100%;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: var(--text-label);
-  font-weight: 600;
+  font-size: var(--text-ui-md);
+  font-weight: 500;
   line-height: 1;
 }
 
-.ui-nav-tab.has-changes .ui-nav-tab-icon::after {
+.ui-nav-tab.active .ui-nav-tab-label {
+  font-weight: 600;
+}
+
+.ui-nav-tab.has-changes::after {
   content: '';
-  position: absolute;
-  top: -2px;
-  right: -3px;
+  margin-left: auto;
   width: 6px;
   height: 6px;
   border-radius: 50%;
@@ -135,7 +125,6 @@
 
 .ui-nav-tab.active,
 .ui-nav-tab.active:hover {
-  border-bottom-color: var(--color-primary);
-  background: transparent;
+  background: var(--color-primary-highlight);
   color: var(--color-primary);
 }

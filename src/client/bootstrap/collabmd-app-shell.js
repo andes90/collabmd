@@ -792,6 +792,9 @@ export class CollabMdAppShell {
   get currentFilePath() { return this.workspaceState.currentFilePath; }
   set currentFilePath(value) {
     this.workspaceState.currentFilePath = value;
+    const { activeFileFolder, activeFileName } = this.elements;
+    if (activeFileFolder) activeFileFolder.textContent = value?.split('/').slice(0, -1).join(' / ') ?? '';
+    if (activeFileName) activeFileName.title = value ?? '';
     document.title = value
       ? `${this.getDisplayName(value)} — CollabMD`
       : 'CollabMD — Collaborative Markdown Vault';

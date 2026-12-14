@@ -7,7 +7,8 @@
   width: var(--sidebar-width);
   min-width: var(--sidebar-width);
   max-width: var(--sidebar-width);
-  overflow: hidden;
+  overflow-x: hidden;
+  overflow-y: auto;
   border-right: 1px solid var(--color-divider);
   background: var(--color-surface-2);
   transition: width 180ms cubic-bezier(0.16, 1, 0.3, 1), min-width 180ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -18,6 +19,10 @@
   min-width: 0;
   overflow: hidden;
   border-right: none;
+}
+
+.sidebar > [role="tabpanel"] {
+  min-height: 100px;
 }
 
 .sidebar.is-resizing {
@@ -61,22 +66,21 @@
   justify-content: space-between;
   min-height: var(--toolbar-h);
   gap: var(--space-2);
-  padding: var(--space-3);
-  border-bottom: 1px solid var(--color-divider);
+  padding: 0 var(--space-3);
 }
 
 .sidebar-brand {
   display: flex;
   align-items: center;
-  gap: var(--space-2);
+  gap: 6px;
 }
 
 .sidebar-title {
   white-space: nowrap;
   font-family: var(--font-display);
-  font-size: var(--text-title-sm);
+  font-size: var(--text-title-md);
   font-weight: 700;
-  letter-spacing: -0.025em;
+  letter-spacing: -0.045em;
 }
 
 .sidebar-actions {
@@ -94,15 +98,14 @@
   position: relative;
 }
 
-.sidebar-create-btn {
-  min-height: 28px;
-  padding: 0 10px 0 8px;
+.sidebar .sidebar-create-btn {
+  width: var(--control-h-sm);
+  height: var(--control-h-sm);
+  padding: 0;
   border-color: var(--color-border);
   border-radius: var(--radius-md);
   background: var(--color-surface);
   box-shadow: var(--shadow-sm);
-  font-size: var(--text-xs);
-  font-weight: 600;
 }
 
 .sidebar-create-btn:hover {
@@ -118,13 +121,48 @@
   color: var(--color-primary);
 }
 
-.sidebar-create-btn-label {
-  white-space: nowrap;
+.sidebar .toolbar-search-trigger {
+  justify-content: flex-start;
+  margin: var(--space-1) var(--space-3) 0;
+  padding: 0 var(--space-2);
+  min-height: var(--control-h-md);
+  gap: 10px;
+  font-size: var(--text-ui-md);
+  background: transparent;
+  border-color: transparent;
+}
+
+.sidebar .toolbar-search-trigger:hover {
+  background: var(--color-surface-offset);
+}
+
+.sidebar .toolbar-search-trigger > svg {
+  color: var(--color-text-muted);
+}
+
+.sidebar .toolbar-search-kbd {
+  margin-left: auto;
+}
+
+.sidebar-account:not(:empty) {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-2) var(--space-3);
+  border-top: 1px solid var(--color-divider);
+}
+
+.sidebar-account .ui-toolbar-button--name {
+  max-width: calc(100% - var(--control-h-md));
+  color: var(--color-text);
+}
+
+.sidebar-account .toolbar-theme-button {
+  margin-left: auto;
 }
 
 .sidebar-search {
-  padding: var(--space-2) var(--space-3);
-  border-bottom: 1px solid var(--color-divider);
+  padding: var(--space-3) var(--space-3) var(--space-1);
 }
 
 .sidebar-search-input {
@@ -161,6 +199,10 @@
   font-size: var(--text-caption);
 }
 
+.vault-switcher {
+  padding-block: var(--space-1) var(--space-2);
+}
+
 .vault-switcher-button {
   display: flex;
   align-items: center;
@@ -170,9 +212,9 @@
   padding: var(--space-1) var(--space-3);
   border: 1px solid var(--color-divider);
   border-radius: var(--radius-md);
-  background: var(--color-surface-offset);
+  background: var(--color-surface);
   color: var(--color-text);
-  font-size: var(--text-xs);
+  font-size: var(--text-ui-md);
   font-weight: 600;
 }
 
@@ -293,20 +335,20 @@ body.is-file-tree-dragging .file-tree-root-drop-zone {
   gap: var(--space-1);
   width: 100%;
   overflow: hidden;
-  padding-top: 5px;
-  padding-right: 8px;
-  padding-bottom: 5px;
+  padding-block: var(--space-1);
+  padding-right: var(--space-2);
+  min-height: var(--control-h-sm);
   padding-left: calc(8px + var(--depth, 0) * 12px);
   border: none;
   border-radius: var(--radius-md);
   background: none;
-  color: var(--color-text-muted);
+  color: var(--color-text);
   text-align: left;
   cursor: pointer;
   user-select: none;
   text-overflow: ellipsis;
   content-visibility: auto;
-  contain-intrinsic-size: auto 30px;
+  contain-intrinsic-size: auto var(--control-h-sm);
   transition: background var(--transition-interactive), color var(--transition-interactive);
   font-family: var(--font-body);
   font-size: var(--text-ui-sm);

@@ -1,4 +1,5 @@
 const ELEMENT_IDS = {
+  activeFileFolder: 'activeFileFolder',
   activeFileName: 'activeFileName',
   agentConnectionContent: 'agentConnectionContent',
   agentConnectionDialog: 'agentConnectionDialog',
@@ -89,6 +90,7 @@ const ELEMENT_IDS = {
   searchFilesButton: 'searchFilesBtn',
   shareButton: 'shareBtn',
   sidebar: 'sidebar',
+  sidebarAccount: 'sidebarAccount',
   sidebarBackdrop: 'sidebarBackdrop',
   sidebarClose: 'sidebarClose',
   sidebarResizer: 'sidebarResizer',
@@ -106,6 +108,7 @@ const ELEMENT_IDS = {
   toggleCursorNamesButton: 'toggleCursorNamesBtn',
   toggleVimModeButton: 'toggleVimModeBtn',
   toggleWrapButton: 'toggleWrapBtn',
+  themeToggleButton: 'themeToggleBtn',
   toolbarDiffBadge: 'toolbarDiffBadge',
   toolbarOverflowMenu: 'toolbarOverflowMenu',
   toolbarOverflowToggle: 'toolbarOverflowToggle',

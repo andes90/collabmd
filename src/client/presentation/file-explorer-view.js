@@ -141,9 +141,9 @@ export class FileExplorerView {
       });
     });
     wrapper.appendChild(button);
-    const search = document.getElementById('fileSearch');
-    if (search?.parentNode) {
-      search.parentNode.insertBefore(wrapper, search);
+    const header = document.querySelector('.sidebar-header');
+    if (header) {
+      header.after(wrapper);
     } else {
       this.treeContainer?.parentNode?.prepend(wrapper);
     }

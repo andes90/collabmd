@@ -1,4 +1,4 @@
-const SIDEBAR_DEFAULT_WIDTH = 260;
+const SIDEBAR_DEFAULT_WIDTH = 248;
 const SIDEBAR_MIN_WIDTH = 220;
 const SIDEBAR_MAX_WIDTH = 420;
 const SIDEBAR_KEYBOARD_STEP = 16;
@@ -98,6 +98,20 @@ function setSidebarVisibility(showSidebar) {
   this.applySidebarVisibility(showSidebar);
 }
 
+function placeSidebarControls(elements, docked) {
+  const { sidebarTabs, toolbarSearchButton, toolbarViewToggle } = elements;
+  const searchAnchor = docked ? sidebarTabs : toolbarViewToggle;
+  if (toolbarSearchButton && searchAnchor && toolbarSearchButton.nextElementSibling !== searchAnchor) {
+    searchAnchor.before(toolbarSearchButton);
+  }
+
+  const { sidebarAccount, editNameButton, themeToggleButton, toolbarOverflowMenu } = elements;
+  const account = docked ? sidebarAccount : toolbarOverflowMenu;
+  if (account && editNameButton && themeToggleButton && editNameButton.parentElement !== account) {
+    account.append(editNameButton, themeToggleButton);
+  }
+}
+
 function applySidebarVisibility(showSidebar) {
   const { sidebar, sidebarBackdrop, sidebarClose, sidebarToggle, mainContent, skipToEditor } = this.elements;
   if (!sidebar) return;
@@ -107,6 +121,7 @@ function applySidebarVisibility(showSidebar) {
   const wasDrawer = sidebar.getAttribute('aria-modal') === 'true';
   const hadFocus = sidebar.contains(document.activeElement) || document.activeElement === sidebarBackdrop;
 
+  placeSidebarControls(this.elements, showSidebar && !compact);
   sidebar.classList.toggle('collapsed', !showSidebar);
   sidebar.toggleAttribute('hidden', compact && !showSidebar);
   sidebar.inert = !showSidebar;
@@ -152,7 +167,7 @@ function handleSidebarDrawerKeydown(event) {
 }
 
 function handleSidebarTabsKeydown(event) {
-  if (!['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
+  if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return;
 
   const tabs = [
     this.elements.filesSidebarTab,
@@ -164,7 +179,7 @@ function handleSidebarTabsKeydown(event) {
     ? 0
     : event.key === 'End'
       ? tabs.length - 1
-      : (currentIndex + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+      : (currentIndex + (['ArrowDown', 'ArrowRight'].includes(event.key) ? 1 : -1) + tabs.length) % tabs.length;
   event.preventDefault();
   tabs[nextIndex]?.click();
   tabs[nextIndex]?.focus();

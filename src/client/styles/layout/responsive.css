@@ -13,6 +13,11 @@
     box-shadow: var(--shadow-lg);
   }
 
+  .sidebar-header {
+    padding-inline: var(--space-2);
+    gap: var(--space-1);
+  }
+
   .sidebar-resizer {
     display: none;
   }
@@ -84,10 +89,6 @@
     gap: var(--space-1);
   }
 
-  .toolbar-status-cluster:not(:has(> :not(.hidden))) {
-    display: none;
-  }
-
   .toolbar-room-info {
     gap: var(--space-1);
   }
@@ -131,7 +132,7 @@
   }
 
   .toolbar-overflow-menu {
-    width: min(212px, calc(100vw - 20px));
+    width: min(252px, calc(100vw - 20px));
   }
 
   .toolbar-overflow-menu .ui-button--toolbar,
@@ -189,13 +190,8 @@
     color: var(--color-primary);
   }
 
-  .ui-nav-tabs {
-    padding: var(--space-1) var(--space-2) 0;
-  }
-
   .ui-nav-tab {
-    height: 34px;
-    padding: 0 var(--space-1);
+    min-height: var(--control-target-min);
   }
 
   .editor-layout {

@@ -281,21 +281,38 @@ test('sidebar shows vault file tree', async ({ page }) => {
   await expect(page.locator('#fileTree')).toContainText('README');
 });
 
-test('balances vertical whitespace in the sidebar tabs', async ({ page }) => {
+test('aligns icons in the vertical sidebar and switches panels from the keyboard', async ({ page }) => {
   await openHome(page);
+  const tabs = page.locator('#sidebarTabs');
+  await expect(tabs).toHaveAttribute('aria-orientation', 'vertical');
+  const offsets = await tabs.locator('.ui-nav-tab:visible').evaluateAll((buttons) => buttons.map((button) => {
+    const row = button.getBoundingClientRect();
+    const icon = button.querySelector('.ui-nav-tab-icon').getBoundingClientRect();
+    return Math.abs((icon.top - row.top) - (row.bottom - icon.bottom));
+  }));
+  expect(Math.max(...offsets)).toBeLessThanOrEqual(1);
 
-  const spacing = await page.locator('#sidebarTabs').evaluate((container) => {
-    const icon = container.querySelector('.ui-nav-tab:not(.hidden) .ui-nav-tab-icon');
-    const containerRect = container.getBoundingClientRect();
-    const iconRect = icon.getBoundingClientRect();
+  await page.locator('#filesSidebarTab').focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#commentsSidebarTab')).toBeFocused();
+  await expect(page.locator('#commentOverviewPanel')).toBeVisible();
+  await page.keyboard.press('ArrowUp');
+  await expect(page.locator('#filesSidebarTab')).toBeFocused();
+  await expect(page.locator('#fileTree')).toBeVisible();
+});
 
-    return {
-      bottom: containerRect.bottom - iconRect.bottom,
-      top: iconRect.top - containerRect.top,
-    };
-  });
-
-  expect(Math.abs(spacing.top - spacing.bottom)).toBeLessThanOrEqual(1);
+test('shows the parent path and labels the desktop writing modes', async ({ page }) => {
+  await openFile(page, 'projects/collabmd.md', { waitFor: 'preview' });
+  await expect(page.locator('#activeFileFolder')).toHaveText('projects');
+  await expect(page.locator('#activeFileName')).toHaveAttribute('title', 'projects/collabmd.md');
+  for (const [name, mode] of [['Write', 'editor'], ['Read', 'preview'], ['Split', 'split']]) {
+    const button = page.locator('#toolbarViewToggle').getByRole('button', { name, exact: true });
+    await button.click();
+    await expect(button).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#editorLayout')).toHaveAttribute('data-view', mode);
+  }
+  await page.locator('#fileTree .file-tree-file[data-path="README.md"]').click();
+  await expect(page.locator('#activeFileFolder')).toBeHidden();
 });
 
 test('renders markdown preview when a file is opened', async ({ page }) => {
@@ -407,7 +424,7 @@ test('clicking a preview task list item toggles the markdown checkbox', async ({
   await expect(page.locator('#previewContent .task-list-item input[type="checkbox"]').first()).not.toBeChecked();
 });
 
-test('keeps desktop secondary actions behind the toolbar overflow menu', async ({ page }) => {
+test('keeps Share visible and returns account actions to overflow when the sidebar collapses', async ({ page }) => {
   await openFile(page, 'README.md', { waitFor: 'preview' });
 
   await expect(page.locator('#toolbarOverflowToggle')).toBeVisible();
@@ -415,9 +432,18 @@ test('keeps desktop secondary actions behind the toolbar overflow menu', async (
   await expect(page.locator('#editorFindBtn')).toBeHidden();
   await expect(page.locator('#searchFilesBtn')).toBeHidden();
   await expect(page.locator('[data-editor-command="undo"]').first()).toBeHidden();
-  await expect(page.locator('#editNameBtn')).toBeHidden();
-  await expect(page.locator('#shareBtn')).toBeHidden();
-  await expect(page.locator('#themeToggleBtn')).toBeHidden();
+  await expect(page.locator('#sidebarAccount #editNameBtn')).toBeVisible();
+  await expect(page.locator('#sidebarAccount #themeToggleBtn')).toBeVisible();
+  const share = page.locator('.toolbar-right > #shareBtn');
+  await expect(share).toBeVisible();
+  await page.evaluate(() => {
+    navigator.clipboard.writeText = async (link) => { window.copiedLink = link; };
+  });
+  await share.click();
+  expect(await page.evaluate(() => window.copiedLink)).toBe(page.url());
+  await page.locator('#sidebarToggle').click();
+  await expect(page.locator('#toolbarOverflowMenu #editNameBtn')).toBeHidden();
+  await expect(page.locator('#toolbarOverflowMenu #themeToggleBtn')).toBeHidden();
 
   await page.locator('#toolbarOverflowToggle').click();
 
@@ -427,12 +453,27 @@ test('keeps desktop secondary actions behind the toolbar overflow menu', async (
   await expect(page.locator('#themeToggleBtn')).toBeVisible();
   await expect(page.locator('#themeToggleBtn')).toContainText('Theme');
   await expect(page.locator('#themeToggleBtn [data-theme-toggle-state]')).toContainText(/Dark|Light/);
+  await page.keyboard.press('Escape');
+  await page.locator('#sidebarToggle').click();
+  await expect(page.locator('#sidebarAccount #themeToggleBtn')).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('#toolbarOverflowToggle').click();
+  await expect(page.locator('#toolbarOverflowMenu #shareBtn')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await expect(share).toBeVisible();
+  await expect(page.locator('#sidebar #toolbarSearchBtn')).toBeVisible();
 });
 
-test('opens the quick switcher from the top toolbar search action', async ({ page }) => {
+test('keeps search accessible in the sidebar and in the toolbar when collapsed', async ({ page }) => {
   await openFile(page, 'README.md', { waitFor: 'preview' });
 
   const searchButton = page.locator('#toolbarSearchBtn');
+  await expect(page.locator('#sidebar #toolbarSearchBtn')).toBeVisible();
+  await searchButton.click();
+  await expect(page.locator('#quickSwitcherInput')).toBeFocused();
+  await page.keyboard.press('Escape');
+  await page.locator('#sidebarToggle').click();
   await expect(searchButton).toBeVisible();
   await expect(searchButton).toContainText('Search');
   await expect(searchButton.locator('kbd')).toHaveText('⌘K');
@@ -517,6 +558,7 @@ test('keeps basic markdown visually aligned between preview and HTML export', as
   await expect(popup.locator('#exportStatus')).toContainText('HTML download started.');
   await popup.setViewportSize({ height: 900, width: 1280 });
   await popup.mouse.move(0, 0);
+  await page.mouse.move(0, 0);
   const exportContent = popup.locator('#exportContent');
   const exportPresentation = await exportContent.evaluate((element) => {
     const style = getComputedStyle(element);

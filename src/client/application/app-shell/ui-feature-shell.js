@@ -856,7 +856,14 @@ function syncToolbarOverflowVisibility() {
   toggle.hidden = false;
   toggle.setAttribute('aria-hidden', 'false');
 
-  const { reviewFileChangesButton, mobileViewToggle, toolbarOverflowMenu } = this.elements;
+  const { reviewFileChangesButton, mobileViewToggle, toolbarOverflowMenu, shareButton } = this.elements;
+  if (shareButton && toolbarOverflowMenu) {
+    if (this.mobileBreakpointQuery.matches) {
+      if (shareButton.parentElement !== toolbarOverflowMenu) toolbarOverflowMenu.prepend(shareButton);
+    } else if (shareButton.nextElementSibling !== toggle) {
+      toggle.before(shareButton);
+    }
+  }
   if (reviewFileChangesButton && mobileViewToggle && toolbarOverflowMenu) {
     const parent = this.mobileBreakpointQuery.matches ? toolbarOverflowMenu : mobileViewToggle.parentElement;
     if (reviewFileChangesButton.parentElement !== parent) {

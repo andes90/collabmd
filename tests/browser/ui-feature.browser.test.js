@@ -324,8 +324,8 @@ describe('uiFeature browser helpers', () => {
 
     context.elements.sidebarResizer.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
 
-    expect(context.elements.sidebar.style.getPropertyValue('--sidebar-width')).toBe('276px');
-    expect(context.elements.sidebarResizer.getAttribute('aria-valuenow')).toBe('276');
+    expect(context.elements.sidebar.style.getPropertyValue('--sidebar-width')).toBe('264px');
+    expect(context.elements.sidebarResizer.getAttribute('aria-valuenow')).toBe('264');
   });
 
   it('opens the display name dialog and persists submitted names', () => {
