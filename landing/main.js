@@ -2,6 +2,26 @@
 (() => {
   const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
+  const themeToggle = document.querySelector('.theme-toggle');
+  const preferredDark = window.matchMedia('(prefers-color-scheme: dark)');
+  const wordmark = document.querySelector('.footer-brand source');
+
+  const showTheme = (dark) => {
+    themeToggle.setAttribute('aria-pressed', String(dark));
+    themeToggle.title = dark ? 'Use light mode' : 'Use dark mode';
+  };
+  showTheme(preferredDark.matches);
+  themeToggle.hidden = false;
+  preferredDark.addEventListener('change', () => {
+    if (!document.documentElement.dataset.theme) showTheme(preferredDark.matches);
+  });
+  themeToggle.addEventListener('click', () => {
+    const dark = themeToggle.getAttribute('aria-pressed') !== 'true';
+    document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+    wordmark.media = dark ? 'all' : 'not all';
+    showTheme(dark);
+  });
+
   /* ---------- Navigation ---------- */
   const nav = document.querySelector('.nav');
   const menuToggle = document.querySelector('.nav-menu-toggle');
@@ -37,7 +57,19 @@
     }, { rootMargin: '-20% 0px -70% 0px' });
     navSections.forEach((section) => navObserver.observe(section));
   }
-  menuToggle?.addEventListener('click', () => setMenuOpen(!nav.classList.contains('is-menu-open')));
+  menuToggle?.addEventListener('click', () => {
+    const open = !nav.classList.contains('is-menu-open');
+    setMenuOpen(open);
+    if (open) navLinks[0]?.focus({ preventScroll: true });
+  });
+  const dismissOutsideMenu = (event) => {
+    if (nav.classList.contains('is-menu-open') && !event.target.closest('.nav-links, .nav-menu-toggle')) {
+      setMenuOpen(false);
+    }
+  };
+  document.addEventListener('pointerdown', dismissOutsideMenu);
+  document.addEventListener('focusin', dismissOutsideMenu);
+  window.matchMedia('(max-width: 700px)').addEventListener('change', () => setMenuOpen(false));
   navLinks.forEach((link) => link.addEventListener('click', () => setMenuOpen(false)));
   document.addEventListener('keydown', (event) => {
     if (event.key === 'Escape' && nav.classList.contains('is-menu-open')) {
@@ -108,42 +140,42 @@
   });
   document.documentElement.classList.add('copy-ready');
 
-  /* ---------- Install tabs ---------- */
-  const tabs = Array.from(document.querySelectorAll('.install-tab'));
-  const panels = Array.from(document.querySelectorAll('.install-panel'));
+  /* ---------- Workspace examples and installation methods ---------- */
+  document.querySelectorAll('[role="tablist"]').forEach((list) => {
+    const vertical = list.getAttribute('aria-orientation') === 'vertical';
+    const tabs = Array.from(list.querySelectorAll('[role="tab"]'));
+    const panels = tabs.map((tab) => document.getElementById(tab.getAttribute('aria-controls')));
 
-  const activateTab = (tab, focus = true) => {
-    tabs.forEach((t) => {
-      const active = t === tab;
-      t.classList.toggle('is-active', active);
-      t.setAttribute('aria-selected', String(active));
-      t.tabIndex = active ? 0 : -1;
-    });
-    panels.forEach((p) => {
-      const active = p.id === tab.getAttribute('aria-controls');
-      p.classList.toggle('is-active', active);
-      p.hidden = !active;
-    });
-    if (focus) tab.focus();
-  };
+    const activateTab = (tab, focus = true) => {
+      tabs.forEach((t) => {
+        const active = t === tab;
+        t.classList.toggle('is-active', active);
+        t.setAttribute('aria-selected', String(active));
+        t.tabIndex = active ? 0 : -1;
+      });
+      panels.forEach((p) => {
+        const active = p.id === tab.getAttribute('aria-controls');
+        p.classList.toggle('is-active', active);
+        p.hidden = !active;
+      });
+      if (focus) tab.focus();
+    };
 
-  tabs.forEach((tab, index) => {
-    tab.addEventListener('click', () => activateTab(tab, false));
-    tab.addEventListener('keydown', (event) => {
-      let next = null;
-      if (event.key === 'ArrowRight') next = tabs[(index + 1) % tabs.length];
-      if (event.key === 'ArrowLeft') next = tabs[(index - 1 + tabs.length) % tabs.length];
-      if (event.key === 'Home') next = tabs[0];
-      if (event.key === 'End') next = tabs[tabs.length - 1];
-      if (next) {
-        event.preventDefault();
-        activateTab(next);
-      }
+    tabs.forEach((tab, index) => {
+      tab.addEventListener('click', () => activateTab(tab, false));
+      tab.addEventListener('keydown', (event) => {
+        let next = null;
+        if (event.key === (vertical ? 'ArrowDown' : 'ArrowRight')) next = tabs[(index + 1) % tabs.length];
+        if (event.key === (vertical ? 'ArrowUp' : 'ArrowLeft')) next = tabs[(index - 1 + tabs.length) % tabs.length];
+        if (event.key === 'Home') next = tabs[0];
+        if (event.key === 'End') next = tabs[tabs.length - 1];
+        if (next) {
+          event.preventDefault();
+          activateTab(next);
+        }
+      });
     });
-  });
-  if (tabs.length && panels.length) {
     activateTab(tabs[0], false);
-    document.documentElement.classList.add('tabs-ready');
-  }
-
+  });
+  document.documentElement.classList.add('tabs-ready');
 })();

@@ -3,7 +3,6 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <meta name="theme-color" content="#f6f7f9">
   <meta name="color-scheme" content="light dark">
   <title>CollabMD | Work together. Keep your files.</title>
   <meta name="description" content="Collaborate on Markdown, diagrams, and git-backed docs in the browser. Keep your files, connect AI agents, and run it yourself.">
@@ -39,13 +38,17 @@
         CollabMD
       </a>
       <nav class="nav-links" id="primary-nav" aria-label="Primary">
-        <a href="#features">Product</a>
+        <a href="#features">Features</a>
         <a href="#demo">Demo</a>
-        <a href="#install">Get started</a>
+        <a href="#install">Install</a>
         <a href="#docs">Docs</a>
       </nav>
       <a class="nav-github" href="https://github.com/andes90/collabmd" target="_blank" rel="noopener">GitHub <span aria-hidden="true">↗</span></a>
-      <a class="landing-button landing-button-primary nav-demo" href="https://demo.collabmd.app/#file=README.md" target="_blank" rel="noopener">Try live demo <span aria-hidden="true">↗</span></a>
+      <button class="theme-toggle" type="button" aria-label="Dark mode" aria-pressed="false" hidden>
+        <svg class="moon" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 14A9 9 0 0 1 10 3 9 9 0 1 0 21 14Z"/></svg>
+        <svg class="sun" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="5"/><path d="M12 1v2m0 18v2M1 12h2m18 0h2M4 4l2 2m12 12 2 2M4 20l2-2M18 6l2-2"/></svg>
+      </button>
+      <a class="landing-button landing-button-primary nav-demo" href="#install">Get started</a>
       <button class="nav-menu-toggle" type="button" aria-expanded="false" aria-controls="primary-nav" aria-label="Open navigation"><span aria-hidden="true">☰</span></button>
     </div>
   </header>
@@ -54,77 +57,103 @@
     <section class="hero" aria-labelledby="hero-title">
       <div class="wrap hero-inner">
         <div class="hero-copy">
-          <h1 id="hero-title" class="hero-title hero-enter">CollabMD</h1>
-          <p class="hero-promise hero-enter">Work together. Keep your files.</p>
-          <p class="hero-sub hero-enter">Turn any Markdown folder into a shared workspace for docs, diagrams, and decisions.</p>
+          <h1 id="hero-title" class="hero-title hero-enter">Your Markdown folder.<br> <span>One shared workspace.<span class="cursor" aria-hidden="true">Mira</span></span></h1>
+          <p class="hero-sub hero-enter">Edit docs, sketch diagrams, and leave comments together in the browser. Your files stay on disk.</p>
           <div class="hero-actions hero-enter">
             <a class="landing-button landing-button-primary" href="https://demo.collabmd.app/#file=README.md" target="_blank" rel="noopener">Try live demo <span aria-hidden="true">↗</span></a>
+            <a href="#install">Run locally <span aria-hidden="true">↓</span></a>
           </div>
         </div>
-        <figure class="hero-shot hero-enter">
-          <img src="assets/collabmd-hero-1280.webp"
-               srcset="assets/collabmd-hero-640.webp 640w, assets/collabmd-hero-1280.webp 1280w, assets/collabmd-hero.webp 2000w"
-               sizes="(max-width: 900px) calc(100vw - 40px), min(1240px, 92vw)"
-               alt="CollabMD workspace with a file explorer, Markdown source, diagram preview, and collaborator presence."
-               width="2000" height="1250" fetchpriority="high" decoding="async">
-          <figcaption>Plain files on disk, shared live in the browser with Markdown, diagrams, and collaborator presence.</figcaption>
-        </figure>
+        <div class="hero-shot hero-enter" role="img" aria-label="Example workspace. Mira and Alex discuss who to invite in a comment attached to the rollout plan. A diagram shows the steps from invitation to sign-in.">
+          <div class="sample-files">
+            <strong><img src="assets/brand/collabmd-mark.svg" width="24" height="24" alt="">CollabMD</strong>
+            <span class="eyebrow">Team docs</span>
+            <span>⌄ &nbsp; Product</span>
+            <span class="sample-file">Overview</span>
+            <span class="sample-file selected">Beta rollout</span>
+            <span class="sample-file">Feedback</span>
+            <span class="sample-file">Roadmap</span>
+            <span>› &nbsp; Engineering</span>
+            <span>› &nbsp; Design</span>
+          </div>
+          <div class="sample-bar">Product &nbsp; / &nbsp; <strong>rollout.md</strong><span class="sample-people"><b>AJ</b><b class="mira">MK</b></span></div>
+          <div class="sample-page">
+            <span class="eyebrow">Product &nbsp; / &nbsp; Release plan</span>
+            <strong>Beta rollout</strong>
+            <p>We’ll open the new workspace to <mark>the whole company</mark> on Friday. Our first goal is simple. Everyone can find the latest brief.</p>
+            <strong>Access flow</strong>
+            <div class="flow"><span>Invite</span>→<span>Sign in</span>→<span>Workspace</span></div>
+          </div>
+          <div class="sample-comments">
+            <strong>Comments &nbsp; 1</strong>
+            <blockquote>“the whole company”</blockquote>
+            <div class="thread">
+              <strong><b class="mira">MK</b>Mira Kim</strong>
+              <p>Can we start with the design team before we invite everyone?</p>
+              <strong><b>AJ</b>Alex Jin</strong>
+              <p>Yes, let’s give them a week to try it.</p>
+            </div>
+          </div>
+        </div>
       </div>
     </section>
 
     <section class="section" id="features" aria-labelledby="features-title">
       <div class="wrap">
         <div class="features-split">
-          <header class="section-head reveal">
-            <h2 id="features-title">Your knowledge already has a home. Now it has room for your team.</h2>
-            <p>Keep the folders, editors, and Git history you rely on while giving teammates and AI agents a live shared surface.</p>
+          <header class="section-head">
+            <span class="eyebrow">Inside the workspace</span>
+            <h2 id="features-title">Keep the diagram beside the decision.</h2>
+            <div class="feature-tabs" role="tablist" aria-label="Workspace examples" aria-orientation="vertical">
+              <button role="tab" id="tab-diagrams" aria-selected="true" aria-controls="diagrams">Diagrams</button>
+              <button role="tab" id="tab-git" aria-selected="false" aria-controls="git" tabindex="-1">Git review</button>
+              <button role="tab" id="tab-agents" aria-selected="false" aria-controls="agents" tabindex="-1">AI agents</button>
+            </div>
           </header>
-          <div class="benefits">
-            <article class="benefit reveal">
-              <h3>Start where your docs live</h3>
-              <p>Open an Obsidian vault, a docs repository, or a plain Markdown folder. External edits appear in the workspace, and opening a file leaves its bytes untouched.</p>
-            </article>
-            <article class="benefit reveal">
-              <h3>Get to the decision together</h3>
-              <p>Edit Markdown in realtime, follow a collaborator, talk in room chat, and anchor comment threads to any passage or Excalidraw element.</p>
-            </article>
-            <article class="benefit reveal">
-              <h3>Give your agent the context</h3>
-              <p>Connect an MCP client to search, read, edit, and create supported files, query Bases, and inspect or update Excalidraw diagrams.</p>
+          <div class="examples">
+            <div role="tabpanel" id="diagrams" tabindex="0" aria-labelledby="tab-diagrams">
+              <div class="example-sheet">
+                <strong>access.mmd</strong>
+                <pre>flowchart LR
+  A[Invite] --&gt; B[Sign in]
+  B --&gt; C[Workspace]</pre>
+                <div class="flow"><span>Invite</span>→<span>Sign in</span>→<span>Workspace</span></div>
+              </div>
+              <p>Write Mermaid, PlantUML, or Structurizr beside your notes. Sketch together in Excalidraw or edit a draw.io diagram.</p>
+            </div>
+            <div role="tabpanel" id="git" tabindex="0" aria-labelledby="tab-git">
+              <div class="example-sheet">
+                <strong>rollout.md &nbsp; · &nbsp; main</strong>
+                <pre># Beta rollout</pre>
+                <del>− Invite the whole company on Friday.</del>
+                <ins>+ Invite the design team on Friday.</ins>
+              </div>
+              <p>Review each change, choose which files to include, and commit to the repository from your browser.</p>
+            </div>
+            <div role="tabpanel" id="agents" tabindex="0" aria-labelledby="tab-agents">
+              <div class="example-sheet">
+                <strong>Agent connections</strong>
+                <p>Docs assistant &nbsp; · &nbsp; Team docs</p>
+                <code>vault:read</code>
+              </div>
+              <p>Give an MCP client read or edit access to a vault. Protected workspaces support expiry and immediate revocation.</p>
               <a class="text-link" href="https://github.com/andes90/collabmd/blob/master/docs/ai-agents.md">Connect AI agents <span aria-hidden="true">↗</span></a>
-            </article>
+            </div>
           </div>
         </div>
-      </div>
-
-      <div class="workflow-band">
-        <div class="wrap">
-          <div class="workflow-detail reveal">
-            <div>
-              <h2>Keep the diagram beside the decision</h2>
-              <p>Write the RFC, sketch the architecture, and review both in one workspace without exporting screenshots back and forth.</p>
-            </div>
-            <dl class="format-list">
-              <div><dt>Write and connect</dt><dd>Markdown, wiki-links, backlinks, HTML, and Bases</dd></div>
-              <div><dt>Diagram and explain</dt><dd>Mermaid, PlantUML, Structurizr, Excalidraw, and draw.io</dd></div>
-              <div><dt>Share and take away</dt><dd>PDF previews; HTML, DOCX, PDF, and source ZIP exports</dd></div>
-            </dl>
-          </div>
-
-          <div class="capability-rail">
-            <article class="capability reveal">
-              <h3>Multiple vaults</h3>
-              <p>Switch between configured vaults from the sidebar. Each keeps its own files, search index, and Git context.</p>
-            </article>
-            <article class="capability reveal">
-              <h3>Git review</h3>
-              <p>Inspect diffs, stage files, and create commits directly from the browser when your changes are ready.</p>
-            </article>
-            <article class="capability reveal">
-              <h3>Scoped agent access</h3>
-              <p>Protected workspaces use named Agent Connections with read or edit scopes, expiry, and instant revocation.</p>
-            </article>
-          </div>
+        <div class="capability-rail">
+          <article>
+            <h3>Multiple vaults</h3>
+            <p>Switch between Markdown folders, Obsidian vaults, and Git repositories. Each keeps its own files and search index.</p>
+          </article>
+          <article>
+            <h3>Connected notes</h3>
+            <p>Follow wiki-links and backlinks, explore Bases, and preview HTML and PDF files alongside your notes.</p>
+          </article>
+          <article>
+            <h3>Portable documents</h3>
+            <p>Export a document as HTML, DOCX, or PDF. Download the source files together as a ZIP.</p>
+          </article>
         </div>
       </div>
     </section>
@@ -132,8 +161,9 @@
     <section class="section demo-section" id="demo" aria-labelledby="demo-title">
       <div class="wrap demo-layout">
         <div class="demo-copy reveal">
-          <h2 id="demo-title">Less back-and-forth. More side by side.</h2>
-          <p>Watch the editor and live preview work together, then open the public sandbox to edit Markdown and diagrams yourself.</p>
+          <span class="eyebrow">Live collaboration</span>
+          <h2 id="demo-title">Two browsers, one document.</h2>
+          <p>Watch edits appear in both browsers as you type. Follow a teammate, chat, or attach a comment to a passage or Excalidraw element.</p>
           <a class="landing-button landing-button-primary" href="https://demo.collabmd.app/#file=README.md" target="_blank" rel="noopener">Try live demo <span aria-hidden="true">↗</span></a>
         </div>
         <figure class="demo-frame reveal">
@@ -146,8 +176,9 @@
     <section class="section" id="install" aria-labelledby="install-title">
       <div class="wrap install-layout">
         <header class="section-head">
-          <h2 id="install-title">Bring a folder. Open a browser.</h2>
-          <p>Start on your machine in seconds, then share a protected workspace with your collaborators.</p>
+          <span class="eyebrow">Local setup</span>
+          <h2 id="install-title">Start with a folder.</h2>
+          <p>Point CollabMD at a folder on your machine. Keep using your usual editor and see external changes in the browser.</p>
           <p class="install-requirements">macOS, Linux, or Windows via WSL2. Requires Node.js 26.12.1 or newer for npx and ripgrep for global search. Docker includes the runtime and ripgrep.</p>
           <a class="text-link" href="https://github.com/andes90/collabmd/blob/master/docs/installation.md">Full installation guide <span aria-hidden="true">↗</span></a>
         </header>
@@ -204,7 +235,8 @@ collabmd ~/my-vault --no-tunnel</code></pre>
     <section class="section docs-section" id="docs" aria-labelledby="docs-title">
       <div class="wrap docs-layout">
         <header class="section-head">
-          <h2 id="docs-title">From first run to your team's setup</h2>
+          <span class="eyebrow">Documentation</span>
+          <h2 id="docs-title">From first run to a shared workspace.</h2>
           <p>Guides maintained in the GitHub repository for installation, configuration, access, and deployment.</p>
         </header>
         <nav class="docs-list" aria-label="Documentation guides">
@@ -221,8 +253,8 @@ collabmd ~/my-vault --no-tunnel</code></pre>
     <section class="closing">
       <div class="wrap closing-inner reveal">
         <div>
-          <h2>Make room for working together.</h2>
-          <p>Your files stay plain Markdown and diagrams on disk. Open the public sandbox to try the full workspace now.</p>
+          <h2>Try it with sample files.</h2>
+          <p>Open the public sandbox to edit a note or draw a diagram. Keep private content out of the demo.</p>
         </div>
         <div class="closing-actions">
           <a class="landing-button landing-button-primary" href="https://demo.collabmd.app/#file=README.md" target="_blank" rel="noopener">Try live demo <span aria-hidden="true">↗</span></a>

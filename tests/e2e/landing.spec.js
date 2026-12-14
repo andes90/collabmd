@@ -57,7 +57,9 @@ test('landing explains current workflows and links to maintained documentation',
   await page.goto(landingUrl);
 
   await expect(page).toHaveTitle('CollabMD | Work together. Keep your files.');
-  await expect(page.locator('h1')).toHaveText('CollabMD');
+  await expect(page.locator('h1')).toHaveAccessibleName('Your Markdown folder. One shared workspace.');
+  await expect(page.locator('.hero-actions a[href="#install"]')).toBeVisible();
+  await expect(page.locator('.hero-actions .landing-button-primary')).toHaveAttribute('href', 'https://demo.collabmd.app/#file=README.md');
   for (const feature of ['Multiple vaults', 'Git review', 'Connect AI agents', 'Structurizr', 'DOCX', 'revocation']) {
     await expect(page.locator('#features')).toContainText(feature);
   }
@@ -97,6 +99,51 @@ test('landing explains current workflows and links to maintained documentation',
   expect(pageErrors).toEqual([]);
 });
 
+test('keeps navigation reachable by keyboard on a short landscape screen', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 250 });
+  await page.goto(landingUrl);
+  const toggle = page.getByRole('button', { name: 'Open navigation' });
+  await toggle.press('Enter');
+  const links = page.getByRole('navigation', { name: 'Primary' });
+  await expect(links.getByText('Features')).toBeFocused();
+  for (const label of ['Demo', 'Install', 'Docs']) {
+    await page.keyboard.press('Tab');
+    await expect(links.getByText(label)).toBeFocused();
+    await expect(links.getByText(label)).toBeInViewport({ ratio: 1 });
+  }
+  await page.keyboard.press('Tab');
+  await expect(links).toBeHidden();
+  await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+});
+
+test('landing theme override updates the document example and footer', async ({ page }) => {
+  await page.emulateMedia({ colorScheme: 'light', reducedMotion: 'reduce' });
+  await page.goto(landingUrl);
+  const toggle = page.getByRole('button', { name: 'Dark mode' });
+  const example = page.locator('.hero-shot');
+  const background = await example.evaluate((el) => getComputedStyle(el).backgroundColor);
+  for (const theme of ['dark', 'light']) {
+    await toggle.click();
+    await expect(toggle).toHaveAttribute('aria-pressed', String(theme === 'dark'));
+    await expect(page.locator('.footer-brand img')).toHaveJSProperty('currentSrc', new URL(`assets/brand/collabmd-logo-${theme}.svg`, landingUrl).href);
+    if (theme === 'dark') await expect(example).not.toHaveCSS('background-color', background);
+    else await expect(example).toHaveCSS('background-color', background);
+  }
+});
+
+test('workspace examples support vertical keyboard navigation independently of installation tabs', async ({ page }) => {
+  await page.goto(landingUrl);
+  await page.getByRole('tab', { name: 'Diagrams' }).focus();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.getByRole('tab', { name: 'Git review' })).toBeFocused();
+  await expect(page.locator('#git ins')).toBeVisible();
+  await page.keyboard.press('End');
+  await expect(page.locator('#agents')).toBeVisible();
+  await page.keyboard.press('ArrowDown');
+  await expect(page.locator('#diagrams')).toBeVisible();
+  await expect(page.locator('#panel-npx')).toBeVisible();
+});
+
 test('installation tabs support keyboard navigation and copy the selected command', async ({ page }) => {
   await page.addInitScript(() => {
     window.copiedCommands = [];
@@ -130,6 +177,10 @@ test('landing keeps guides and installation commands available without JavaScrip
   await page.goto(landingUrl);
   await expect(page.locator('#hero-title')).toBeVisible();
   await expect(page.locator('.install-tabs')).toBeHidden();
+  await expect(page.locator('.examples [role="tabpanel"]:visible')).toHaveCount(3);
+  for (const command of await page.locator('.install-code pre').all()) {
+    expect(await command.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  }
   for (const method of ['npx', 'brew', 'docker']) {
     await expect(page.locator(`#panel-${method}`)).toBeVisible();
   }

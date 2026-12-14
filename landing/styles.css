@@ -1,3 +1,4 @@
 /* The Pages workflow bundles these shared styles for standalone deployment. */
+@import '../src/client/styles/foundation/tokens.css';
 @import '../src/client/styles/foundation/themes.css';
 @import '../src/client/styles/surfaces/landing-page.css';

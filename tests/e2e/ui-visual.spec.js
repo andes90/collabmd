@@ -1,12 +1,30 @@
 import {
   expect,
   openFile,
+  openHome,
   test,
   writeVaultFileAndResetCollab,
 } from './helpers/app-fixture.js';
 import { startTestServer } from '../node/helpers/test-server.js';
 
 test.describe('ui visual regression', () => {
+  test('shares primary action styles across the landing page and workspace', async ({ page }) => {
+    const actionStyle = (button) => {
+      const { backgroundColor, borderRadius, color, fontFamily, fontWeight } = getComputedStyle(button);
+      return { backgroundColor, borderRadius, color, fontFamily, fontWeight };
+    };
+
+    for (const colorScheme of ['light', 'dark']) {
+      await page.emulateMedia({ colorScheme, reducedMotion: 'reduce' });
+      await page.goto(new URL('../../landing/index.html', import.meta.url).href);
+      const landing = await page.locator('.hero-actions .landing-button-primary').evaluate(actionStyle);
+
+      await openHome(page);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+      expect(await page.locator('#emptyStateNewFileBtn').evaluate(actionStyle)).toEqual(landing);
+    }
+  });
+
   test('matches the steady-state desktop workspace shell', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.addInitScript(() => {
