@@ -390,22 +390,21 @@ export class VaultFileStore {
 
     try {
       await this.runManagedWrite([filePath], async () => {
-        if (expectedContent === undefined) {
-          await mkdir(dirname(resolved.absolute), { recursive: true });
-          await writeFile(resolved.absolute, content, 'utf-8');
-        } else {
-          const tempPath = join(dirname(resolved.absolute), `.collabmd-tmp-${globalThis.crypto.randomUUID()}`);
-          try {
-            const previous = await stat(resolved.absolute, { throwIfNoEntry: false });
-            if (!previous?.isFile()) throw new VaultContentChanged(null);
-            await writeFile(tempPath, content, { encoding: 'utf-8', flag: 'wx', mode: previous.mode & 0o777 });
-            await chmod(tempPath, previous.mode & 0o777);
+        if (expectedContent === undefined) await mkdir(dirname(resolved.absolute), { recursive: true });
+        const tempPath = join(dirname(resolved.absolute), `.collabmd-tmp-${globalThis.crypto.randomUUID()}`);
+        try {
+          const previous = await stat(resolved.absolute, { throwIfNoEntry: false });
+          if (expectedContent !== undefined && !previous?.isFile()) throw new VaultContentChanged(null);
+          const mode = previous ? previous.mode & 0o777 : undefined;
+          await writeFile(tempPath, content, { encoding: 'utf-8', flag: 'wx', mode });
+          if (previous) await chmod(tempPath, mode);
+          if (expectedContent !== undefined) {
             const current = await this.readEditableVaultContent(filePath);
             if (current !== expectedContent) throw new VaultContentChanged(current);
-            await rename(tempPath, resolved.absolute);
-          } finally {
-            await rm(tempPath, { force: true }).catch(() => {});
           }
+          await rename(tempPath, resolved.absolute);
+        } finally {
+          await rm(tempPath, { force: true }).catch(() => {});
         }
         if (invalidateCollaborationSnapshot) {
           await this.deleteCollaborationSnapshot(filePath);

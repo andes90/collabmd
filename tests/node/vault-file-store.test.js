@@ -1055,3 +1055,24 @@ test('conditional file writes preserve an intervening external save', async (t) 
   assert.equal((await store.writeEditableVaultContent('README.md', 'Agent edit', { expectedContent: 'External save' })).ok, true);
   assert.equal(await store.readMarkdownFile('README.md'), 'Agent edit');
 });
+
+test('ordinary writes replace the file atomically and preserve permissions', async (t) => {
+  const { cleanup, store, vaultDir } = await createVaultStore();
+  t.after(cleanup);
+  const path = join(vaultDir, 'README.md');
+  await chmod(path, 0o600);
+  const before = await stat(path);
+  async function* interruptedWrite() {
+    yield 'partial';
+    throw new Error('interrupted write');
+  }
+  assert.equal((await store.writeEditableVaultContent('README.md', interruptedWrite())).ok, false);
+  assert.equal(await readFile(path, 'utf8'), '# Readme\n');
+  assert.equal((await readdir(vaultDir)).some((name) => name.startsWith('.collabmd-tmp-')), false);
+  assert.equal((await store.writeEditableVaultContent('README.md', 'updated')).ok, true);
+  const after = await stat(path);
+  assert.notEqual(after.ino, before.ino);
+  assert.equal(after.mode & 0o777, 0o600);
+  assert.equal(await readFile(path, 'utf8'), 'updated');
+  assert.equal((await store.writeEditableVaultContent('new/note.md', 'created')).ok, true);
+});
