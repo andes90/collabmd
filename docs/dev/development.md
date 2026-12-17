@@ -62,6 +62,11 @@ for a small change.
 
 ## Verification
 
+For a full local run, use `npm run check:all`. It runs `npm run check` and
+`npm run test:e2e` concurrently, waits for both, and fails if either fails.
+The output is interleaved. Use `npm run check && npm run test:e2e` to reduce
+peak resource use or stop before Playwright when a check fails.
+
 `package.json` defines the commands. Use the narrowest check while iterating:
 
 | Changed boundary | Focused command |

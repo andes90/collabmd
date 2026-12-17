@@ -28,6 +28,7 @@
     "build": "vite build",
     "capture:readme-assets": "node scripts/capture-readme-assets.mjs",
     "check": "npm run lint && npm run test:guardrails && npm run test:unit && npm run test:integration:prebuilt && npm run test:browser",
+    "check:all": "node scripts/check-all.mjs",
     "dev:client": "vite",
     "dev:server": "node bin/collabmd.js --no-tunnel",
     "homebrew:formula": "node scripts/render-homebrew-formula.mjs",
