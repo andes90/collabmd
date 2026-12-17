@@ -73,7 +73,7 @@ describe('diagram preview export helpers', () => {
     const initialize = vi.fn();
     const run = vi.fn(async ({ nodes }) => {
       const node = nodes[0];
-      expect(node.textContent).toContain('"htmlLabels":false');
+      expect(node.textContent).toMatch(/^flowchart TD/);
       node.innerHTML = [
         '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80" width="120" height="80">',
         '  <style>.label{fill:#111827}</style>',
@@ -86,7 +86,7 @@ describe('diagram preview export helpers', () => {
     const markup = await renderMermaidExportSvgMarkup({ initialize, run }, 'flowchart TD\n  A[Visible label] --> B');
 
     expect(initialize).toHaveBeenCalledWith(expect.objectContaining({
-      htmlLabels: false,
+      output: { cssVariables: false },
       startOnLoad: false,
       theme: 'default',
     }));
@@ -130,8 +130,8 @@ describe('diagram preview export helpers', () => {
     const initialize = vi.fn();
     const run = vi.fn(async ({ nodes }) => {
       const node = nodes[0];
-      expect(node.textContent).toContain('"theme":"default"');
-      expect(node.textContent).toContain('"htmlLabels":false');
+      expect(initialize).toHaveBeenCalledWith(expect.objectContaining({ theme: 'default' }));
+      expect(node.textContent).toMatch(/^flowchart TD/);
       expect(node.textContent).not.toContain('"theme":"dark"');
       expect(node.textContent).not.toContain('"htmlLabels":true');
       node.innerHTML = [

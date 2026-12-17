@@ -43,7 +43,7 @@ test('MermaidPreviewHydrator loads embedded Mermaid file sources through the inj
   assert.deepEqual(loaderCalls, ['docs/flow.mmd']);
 });
 
-test('MermaidPreviewHydrator configures embedded renders with SVG text labels', (t) => {
+test('MermaidPreviewHydrator keeps the edge limit and emits standalone SVG colors', (t) => {
   const originalDocument = globalThis.document;
   globalThis.document = {
     body: {
@@ -73,8 +73,8 @@ test('MermaidPreviewHydrator configures embedded renders with SVG text labels', 
     },
   });
 
-  assert.equal(initializedConfig.htmlLabels, false);
-  assert.equal(initializedConfig.flowchart.htmlLabels, false);
+  assert.equal(initializedConfig.limits.maxEdges, 500);
+  assert.equal(initializedConfig.output.cssVariables, false);
 });
 
 const MERMAID_TEST_SOURCE = 'graph TD\nA-->B';
@@ -252,7 +252,7 @@ test('MermaidPreviewHydrator falls back to rendering when a cache entry is corru
   installMermaidDocumentStub(t, hooks);
   const { hydrator, mermaid } = createMermaidHarness(hooks);
 
-  const cacheKey = hydrator.getRenderCacheKey(hydrator.prepareSource(MERMAID_TEST_SOURCE));
+  const cacheKey = hydrator.getRenderCacheKey(MERMAID_TEST_SOURCE);
   hydrator.renderCache.set(cacheKey, 'not-an-svg');
   hooks.templateSvg = null;
 

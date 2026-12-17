@@ -4,7 +4,7 @@ import {
   renderMermaidExportSvgMarkup,
 } from './diagram-preview-export.js';
 import { DiagramPreviewHydrator } from './diagram-preview-hydrator.js';
-import { prepareMermaidRenderSource } from '../domain/mermaid-source.js';
+import { MERMAID_CONFIG, prepareMermaidRenderSource } from '../domain/mermaid-source.js';
 import {
   createMermaidPlaceholderCardWithMessage,
   createDiagramErrorPlaceholderCard,
@@ -82,17 +82,7 @@ export class MermaidPreviewHydrator extends DiagramPreviewHydrator {
 
   configureMermaid(mermaid) {
     mermaid.initialize({
-      startOnLoad: false,
-      htmlLabels: false,
-      flowchart: {
-        defaultRenderer: 'dagre-wrapper',
-        htmlLabels: false,
-        useMaxWidth: true,
-      },
-      class: {
-        defaultRenderer: 'dagre-wrapper',
-        useMaxWidth: true,
-      },
+      ...MERMAID_CONFIG,
       theme: this.currentTheme === 'dark' ? 'dark' : 'default',
       themeVariables: this.currentTheme === 'dark' ? {
         background: '#11161d',
@@ -204,7 +194,7 @@ export class MermaidPreviewHydrator extends DiagramPreviewHydrator {
       }
 
       const renderedSource = source;
-      source = this.prepareSource(source);
+      source = prepareMermaidRenderSource(source);
 
       const renderCacheKey = this.getRenderCacheKey(source);
       if (this.tryMountCachedDiagram(shell, {
@@ -233,7 +223,7 @@ export class MermaidPreviewHydrator extends DiagramPreviewHydrator {
       const renderHost = this.createRenderHost();
       try {
         renderHost.appendChild(diagram);
-        const { svg, bindFunctions } = await mermaid.render(`mermaid-${createRandomUuid()}`, source, diagram);
+        const { svg, bindFunctions } = await mermaid.render(`mermaid-${createRandomUuid()}`, source);
         if (
           !this.isHydrationCurrent(renderVersion, shell, hydrationToken)
           || !diagram.isConnected
@@ -274,36 +264,6 @@ export class MermaidPreviewHydrator extends DiagramPreviewHydrator {
         }));
       }
     }
-  }
-
-  prepareSource(source) {
-    let text = prepareMermaidRenderSource(source);
-
-    if (!/%%\{[\s\S]*?\binit\s*:/m.test(text)) {
-      const initConfig = this.getPreviewInitConfig(text);
-      if (initConfig) {
-        text = `%%{init: ${JSON.stringify(initConfig)}}%%\n${text}`;
-      }
-    }
-
-    if (!/^\s*gantt\b/m.test(text) || /\btodayMarker\b/.test(text)) {
-      return text;
-    }
-
-    const lines = text.split('\n');
-    const ganttLineIndex = lines.findIndex((line) => /^\s*gantt\b/.test(line));
-    if (ganttLineIndex === -1) {
-      return text;
-    }
-
-    lines.splice(ganttLineIndex + 1, 0, '    todayMarker off');
-    return lines.join('\n');
-  }
-
-  getPreviewInitConfig(source) {
-    return /^\s*(?:stateDiagram(?:-v2)?|classDiagram|gantt)\b/m.test(source)
-      ? { htmlLabels: false }
-      : null;
   }
 
   resetHydratedShells() {

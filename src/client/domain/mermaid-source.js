@@ -1,3 +1,9 @@
+export const MERMAID_CONFIG = Object.freeze({
+  startOnLoad: false,
+  limits: { maxEdges: 500 },
+  output: { cssVariables: false },
+});
+
 function padBlankSequenceLabelLines(label) {
   return label
     .replace(/^([\t ]*)(?=<br\s*\/?\s*>)/i, '$1#160;')
@@ -5,7 +11,22 @@ function padBlankSequenceLabelLines(label) {
 }
 
 export function prepareMermaidRenderSource(source) {
-  const text = String(source ?? '');
+  const text = prepareSequenceLabels(String(source ?? ''));
+  if (!/^\s*gantt\b/m.test(text) || /\btodayMarker\b/.test(text)) {
+    return text;
+  }
+
+  const lines = text.split('\n');
+  const ganttLineIndex = lines.findIndex((line) => /^\s*gantt\b/.test(line));
+  if (ganttLineIndex === -1) {
+    return text;
+  }
+
+  lines.splice(ganttLineIndex + 1, 0, '    todayMarker off');
+  return lines.join('\n');
+}
+
+function prepareSequenceLabels(text) {
   const frontmatter = /^\s*---[\t ]*\r?\n[\s\S]*?\r?\n[\t ]*---[\t ]*(?:\r?\n|$)/.exec(text);
   let start = frontmatter?.[0].length ?? 0;
   let comment;
@@ -18,9 +39,7 @@ export function prepareMermaidRenderSource(source) {
   }
   start += sequenceStart[0].length;
 
-  // Mermaid measures empty sequence-label lines with a zero-width space.
-  // WebKit gives that glyph a 0 × 0 SVG box, which Mermaid treats as an error.
-  // Use a nonbreaking space only in the render copy to preserve blank lines.
+  // Pad the render copy so Mermaid retains trailing blank label lines.
   const body = text.slice(start).replace(
     /((?:^|;)[\t ]*(?:participant|actor)[\t ]+[^\n;]*?@\{)([^}]*)(\})/gm,
     (_match, prefix, config, suffix) => prefix + config.replace(

@@ -23,25 +23,13 @@ import { resolveWikiTargetPath } from '../../domain/wiki-link-resolver.js';
 import { createExcalidrawExportOptions, parseSceneJson } from '../domain/excalidraw-scene.js';
 import { escapeHtml } from '../domain/vault-utils.js';
 import { hasRenderedMath } from '../domain/markdown-math.js';
-import { prepareMermaidRenderSource } from '../domain/mermaid-source.js';
+import { MERMAID_CONFIG, prepareMermaidRenderSource } from '../domain/mermaid-source.js';
 import { downloadBlob, replaceChildrenFromHtml } from '../browser-utils.js';
 import { resolveApiUrl, resolveVaultAppUrl } from '../infrastructure/runtime-config.js';
 import { parseApiResponse } from '../infrastructure/api-client-utils.js';
 
 const EXPORT_PAGE_SOURCE = 'collabmd-export-page';
 const EXPORT_HOST_SOURCE = 'collabmd-export-host';
-const EXPORT_MERMAID_CONFIG = Object.freeze({
-  htmlLabels: false,
-  flowchart: {
-    defaultRenderer: 'dagre-wrapper',
-    useMaxWidth: true,
-  },
-  class: {
-    defaultRenderer: 'dagre-wrapper',
-    useMaxWidth: true,
-  },
-  startOnLoad: false,
-});
 const EXPORT_ASSET_FETCH_TIMEOUT_MS = 10_000;
 const EXPORT_ASSET_MAX_BYTES = 10 * 1024 * 1024;
 const EXPORT_RENDER_SETTLE_TIMEOUT_MS = 10_000;
@@ -665,7 +653,7 @@ async function ensureMermaidRuntime() {
       throw new Error('Mermaid runtime failed to initialize');
     }
 
-    runtime.initialize({ ...EXPORT_MERMAID_CONFIG, theme: 'default' });
+    runtime.initialize({ ...MERMAID_CONFIG, theme: 'default' });
     return runtime;
   });
 
@@ -689,31 +677,10 @@ async function ensureExcalidrawRuntime() {
   return excalidrawLoaderPromise;
 }
 
-function prepareMermaidSource(source) {
-  let text = prepareMermaidRenderSource(source);
-
-  if (!/%%\{[\s\S]*?\binit\s*:/m.test(text)) {
-    if (/^\s*stateDiagram(?:-v2)?\b/m.test(text) || /^\s*classDiagram\b/m.test(text) || /^\s*gantt\b/m.test(text)) {
-      text = `%%{init: ${JSON.stringify({ htmlLabels: false })}}%%\n${text}`;
-    }
-  }
-
-  if (/^\s*gantt\b/m.test(text) && !/\btodayMarker\b/.test(text)) {
-    const lines = text.split('\n');
-    const ganttLineIndex = lines.findIndex((line) => /^\s*gantt\b/.test(line));
-    if (ganttLineIndex !== -1) {
-      lines.splice(ganttLineIndex + 1, 0, '    todayMarker off');
-      text = lines.join('\n');
-    }
-  }
-
-  return text;
-}
-
 async function renderMermaidToSvgMarkup(source) {
   const mermaid = await ensureMermaidRuntime();
   mermaid.initialize({
-    ...EXPORT_MERMAID_CONFIG,
+    ...MERMAID_CONFIG,
     theme: document.documentElement.dataset.theme === 'dark' ? 'dark' : 'default',
   });
   const renderHost = document.createElement('div');
@@ -727,7 +694,7 @@ async function renderMermaidToSvgMarkup(source) {
     const diagram = document.createElement('div');
     diagram.className = 'mermaid';
     diagram.id = createAssetId('mermaid-render');
-    diagram.textContent = prepareMermaidSource(source);
+    diagram.textContent = prepareMermaidRenderSource(source);
     renderHost.appendChild(diagram);
     await mermaid.run({ nodes: [diagram] });
     const svg = diagram.querySelector('svg');

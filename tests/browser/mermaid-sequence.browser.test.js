@@ -70,8 +70,11 @@ it.each(renderCases)('renders $name in previews and exports while retaining the 
     expect(sourceNode.textContent).toBe(source);
     expect(hydrator.renderedSources.get(shell)).toBe(source);
     if (sequence) {
-      const noteLines = Array.from(svg.querySelectorAll('text')).map((node) => node.textContent);
-      expect(noteLines).toContain('\u00a0');
+      const label = Array.from(svg.querySelectorAll('text')).find((node) => node.textContent.includes(expectedLabel));
+      const lines = Array.from(label.querySelectorAll('tspan'), (node) => node.textContent.trim());
+      expect(lines).toEqual(expectedLabel === 'Alice'
+        ? ['', 'Alice', '', '']
+        : ['TBA', '', expectedLabel, 'if the process is already done']);
     } else {
       expect(svg.textContent).not.toContain('&nbsp;');
     }
@@ -80,6 +83,7 @@ it.each(renderCases)('renders $name in previews and exports while retaining the 
     expect(markup).toContain(expectedLabel);
     expect(markup).toContain('<svg');
     expect(markup).not.toContain('foreignObject');
+    expect(markup).not.toContain('var(--');
 
     const snapshot = { assets: {}, warnings: [] };
     await resolveExportAssets(snapshot, { container: previewElement });

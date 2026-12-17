@@ -4,7 +4,7 @@ import {
   stripVaultFileExtension,
 } from '../../domain/file-kind.js';
 import { getVaultPathLeaf } from '../domain/vault-paths.js';
-import { prepareMermaidRenderSource } from '../domain/mermaid-source.js';
+import { MERMAID_CONFIG, prepareMermaidRenderSource } from '../domain/mermaid-source.js';
 import {
   encodeSvgDataUrl,
   loadImage,
@@ -16,18 +16,7 @@ import {
 } from './preview-diagram-utils.js';
 
 const LIGHT_EXPORT_MERMAID_CONFIG = Object.freeze({
-  htmlLabels: false,
-  flowchart: {
-    defaultRenderer: 'dagre-wrapper',
-    htmlLabels: false,
-    useMaxWidth: true,
-  },
-  class: {
-    defaultRenderer: 'dagre-wrapper',
-    htmlLabels: false,
-    useMaxWidth: true,
-  },
-  startOnLoad: false,
+  ...MERMAID_CONFIG,
   theme: 'default',
 });
 const MERMAID_INIT_DIRECTIVE_PATTERN = /^\s*%%\{\s*(?:init|initialize)\s*:[\s\S]*?\}%%\s*\n?/gim;
@@ -165,20 +154,7 @@ export function exportTrimmedSvgMarkupFromElement(svgElement, options = {}) {
 }
 
 function prepareMermaidExportSource(source) {
-  let text = prepareMermaidRenderSource(String(source ?? '').replace(MERMAID_INIT_DIRECTIVE_PATTERN, ''));
-
-  text = `%%{init: ${JSON.stringify(LIGHT_EXPORT_MERMAID_CONFIG)}}%%\n${text}`;
-
-  if (/^\s*gantt\b/m.test(text) && !/\btodayMarker\b/.test(text)) {
-    const lines = text.split('\n');
-    const ganttLineIndex = lines.findIndex((line) => /^\s*gantt\b/.test(line));
-    if (ganttLineIndex !== -1) {
-      lines.splice(ganttLineIndex + 1, 0, '    todayMarker off');
-      text = lines.join('\n');
-    }
-  }
-
-  return text;
+  return prepareMermaidRenderSource(String(source ?? '').replace(MERMAID_INIT_DIRECTIVE_PATTERN, ''));
 }
 
 export async function renderMermaidExportSvgMarkup(mermaid, source) {
