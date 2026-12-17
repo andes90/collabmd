@@ -1,8 +1,8 @@
-import test from 'node:test';
+import test, { after, before, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFile as execFileCallback } from 'node:child_process';
 import { access, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
-import { dirname, relative, resolve } from 'node:path';
+import { dirname, relative, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
@@ -33,13 +33,9 @@ async function createPackWorkspace(tempRoot) {
 
   await cp(rootDir, workspaceRoot, {
     filter: (sourcePath) => {
-      const relativePath = relative(rootDir, sourcePath);
-      if (!relativePath || relativePath === '') {
-        return true;
-      }
-
-      const topLevelEntry = relativePath.split(/[\\/]/u, 1)[0];
-      return !['.git', 'dist', 'node_modules', 'test-results'].includes(topLevelEntry);
+      const [topLevel, child] = relative(rootDir, sourcePath).split(sep, 2);
+      if (topLevel === 'scripts' && child === 'landing-demo') return false;
+      return !['.git', '.tmp', 'dist', 'node_modules', 'test-results'].includes(topLevel);
     },
     recursive: true,
   });
@@ -48,8 +44,7 @@ async function createPackWorkspace(tempRoot) {
   return workspaceRoot;
 }
 
-async function packProject() {
-  const tempRoot = await mkdtemp(resolve(tmpdir(), 'collabmd-pack-'));
+async function packProject(tempRoot) {
   const packDir = resolve(tempRoot, 'pack');
   const unpackDir = resolve(tempRoot, 'unpack');
   const workspaceRoot = await createPackWorkspace(tempRoot);
@@ -91,19 +86,26 @@ async function packProject() {
 
   await execFile('tar', ['-xzf', tarballPath, '-C', unpackDir]);
 
-  return {
-    cleanup: () => rm(tempRoot, { force: true, recursive: true }),
-    packageRoot: resolve(unpackDir, 'package'),
-  };
+  return resolve(unpackDir, 'package');
 }
 
-test('npm pack includes built public assets and runtime helper scripts required by the packaged install', async () => {
-  const artifact = await packProject();
+describe('packed installation', () => {
+  let tempRoot;
+  let packageRoot;
 
-  try {
-    const packagedPaths = new Set(await listRelativeFiles(artifact.packageRoot));
-    const indexHtml = await readFile(resolve(artifact.packageRoot, 'dist/client/index.html'), 'utf8');
-    const excalidrawHtml = await readFile(resolve(artifact.packageRoot, 'dist/client/excalidraw-editor.html'), 'utf8');
+  before(async () => {
+    tempRoot = await mkdtemp(resolve(tmpdir(), 'collabmd-pack-'));
+    packageRoot = await packProject(tempRoot);
+  });
+
+  after(async () => {
+    if (tempRoot) await rm(tempRoot, { force: true, recursive: true });
+  });
+
+  test('npm pack includes built public assets and runtime helper scripts required by the packaged install', async () => {
+    const packagedPaths = new Set(await listRelativeFiles(packageRoot));
+    const indexHtml = await readFile(resolve(packageRoot, 'dist/client/index.html'), 'utf8');
+    const excalidrawHtml = await readFile(resolve(packageRoot, 'dist/client/excalidraw-editor.html'), 'utf8');
     const mainAssetPath = extractAssetPath(indexHtml, /src="\.\/(assets\/[^"]+\.js)"/, 'main asset');
     const mainCssPath = extractAssetPath(indexHtml, /href="\.\/(assets\/[^"]+-[A-Za-z0-9_-]{8,}\.css)"/, 'main stylesheet');
     const excalidrawJsPath = extractAssetPath(excalidrawHtml, /src="\.\/(assets\/[^"]+\.js)"/, 'Excalidraw script');
@@ -130,16 +132,9 @@ test('npm pack includes built public assets and runtime helper scripts required 
     assert.ok(packagedPaths.has('docker-compose.yml'));
     assert.ok(packagedPaths.has('scripts/cloudflare-tunnel.mjs'));
     assert.ok(packagedPaths.has('scripts/local-compose.mjs'));
-  } finally {
-    await artifact.cleanup();
-  }
-});
+  });
 
-test('packed tarball can run the CLI help path and includes valid runtime helper scripts', async () => {
-  const artifact = await packProject();
-
-  try {
-    const { packageRoot } = artifact;
+  test('packed tarball can run the CLI help path and includes valid runtime helper scripts', async () => {
     const packagedCliPath = resolve(packageRoot, 'bin/collabmd.js');
     const dockerComposePath = resolve(packageRoot, 'docker-compose.yml');
     const localComposeScriptPath = resolve(packageRoot, 'scripts/local-compose.mjs');
@@ -166,9 +161,7 @@ test('packed tarball can run the CLI help path and includes valid runtime helper
     await execFile(process.execPath, ['--check', cloudflareTunnelScriptPath], {
       cwd: packageRoot,
     });
-  } finally {
-    await artifact.cleanup();
-  }
+  });
 });
 
 test('Dockerfile and README document ripgrep for global text search', async () => {
