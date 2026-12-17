@@ -1,4 +1,5 @@
 import { getVaultFileKind } from '../../domain/file-kind.js';
+import { literalPattern } from '../../domain/search-keywords.js';
 import { isWholeWordMatch } from '../../domain/literal-text-search.js';
 
 export const DEFAULT_MAX_FILES = 50;
@@ -57,21 +58,90 @@ function createSnippet(lineText = '', matchStart = 0, matchEnd = matchStart) {
   };
 }
 
-export function parseRipgrepJson(stdout, {
-  excludedPaths = [],
-  kinds = [],
-  maxFiles = DEFAULT_MAX_FILES,
-  maxSnippetsPerFile = DEFAULT_MAX_SNIPPETS_PER_FILE,
-  prefix = '',
-  query = '',
-} = {}) {
-  const excluded = new Set(excludedPaths);
-  const kindFilter = new Set(Array.isArray(kinds) ? kinds : []);
-  const files = [];
-  const filesByPath = new Map();
-  let matchCount = 0;
-  let truncated = false;
+// Advance the leftmost match until the window cannot shrink any further.
+function closestHits(text, hits) {
+  let best;
+  while (true) {
+    let first = hits[0];
+    let last = first.match.index;
+    for (const hit of hits) {
+      if (hit.match.index < first.match.index) first = hit;
+      last = Math.max(last, hit.match.index);
+    }
+    const start = first.match.index;
+    const span = last - start;
+    if (!best || span < best.span) best = { start, end: start + first.match[0].length, span };
+    if (!span) break;
+    first.match = first.pattern.exec(text);
+    if (!first.match) break;
+  }
+  return best;
+}
 
+function matchKeywordLines(file, lines, { caseSensitive, query, words, maxSnippetsPerFile }) {
+  const patterns = words.map((word) => literalPattern(word, caseSensitive));
+  const missing = new Set(patterns.filter((pattern) => !pattern.test(file)));
+  const phrase = literalPattern(query, caseSensitive);
+  const snippets = [];
+  let matchCount = 0;
+  for (const { text, line } of lines) {
+    phrase.lastIndex = 0;
+    const exact = phrase.exec(text);
+    let best;
+    let score;
+    if (exact) {
+      missing.clear();
+      best = { start: exact.index, end: exact.index + exact[0].length };
+      score = words.length + 1;
+    } else {
+      const hits = [];
+      for (const pattern of patterns) {
+        pattern.lastIndex = 0;
+        const match = pattern.exec(text);
+        if (!match) continue;
+        missing.delete(pattern);
+        hits.push({ pattern, match });
+      }
+      if (!hits.length) continue;
+      best = closestHits(text, hits);
+      score = hits.length + 1 / (2 + best.span);
+    }
+    matchCount++;
+    if (snippets.length === maxSnippetsPerFile && snippets.at(-1).score >= score) continue;
+    const snippet = createSnippet(text, best.start, best.end);
+    // Detach the short excerpt from the file before retaining it.
+    snippet.text = Buffer.from(snippet.text, 'utf16le').toString('utf16le');
+    snippets.push({ ...snippet, column: best.start + 1, line, score });
+    snippets.sort((a, b) => b.score - a.score);
+    if (snippets.length > maxSnippetsPerFile) snippets.pop();
+  }
+  if (missing.size || !snippets.length) return null;
+  return { matchCount, snippets, truncated: matchCount > snippets.length };
+}
+
+function* fileLines(content) {
+  let line = 1;
+  for (const [text] of content.matchAll(/[^\n]+|\n/gu)) {
+    if (text === '\n') line++;
+    else yield { text, line };
+  }
+}
+
+export function matchKeywordFile(file, content, options) {
+  const group = matchKeywordLines(file, fileLines(content), options);
+  return group && { file, kind: getVaultFileKind(file), ...group };
+}
+
+function readMatchLine({ lines, line_number: number, submatches, column }, query) {
+  const start = Math.max((Number(column) || 1) - 1, 0);
+  return {
+    lineText: String(lines?.text ?? ''),
+    lineNumber: Number(number) || 1,
+    submatches: submatches?.length ? submatches : [{ start, end: start + query.length }],
+  };
+}
+
+function* ripgrepMatches(stdout) {
   const lines = String(stdout ?? '').split(/\r?\n/u);
   for (const line of lines) {
     if (!line.trim()) {
@@ -89,7 +159,27 @@ export function parseRipgrepJson(stdout, {
       continue;
     }
 
-    const filePath = String(event?.data?.path?.text ?? '').replace(/^\.\//u, '');
+    yield event.data;
+  }
+}
+
+export function parseRipgrepJson(stdout, {
+  excludedPaths = [],
+  kinds = [],
+  maxFiles = DEFAULT_MAX_FILES,
+  maxSnippetsPerFile = DEFAULT_MAX_SNIPPETS_PER_FILE,
+  prefix = '',
+  query = '',
+} = {}) {
+  const excluded = new Set(excludedPaths);
+  const kindFilter = new Set(Array.isArray(kinds) ? kinds : []);
+  const files = [];
+  const filesByPath = new Map();
+  let matchCount = 0;
+  let truncated = false;
+
+  for (const data of ripgrepMatches(stdout)) {
+    const filePath = String(data?.path?.text ?? '').replace(/^\.\//u, '');
     const kind = getVaultFileKind(filePath) ?? 'text';
     if (
       !filePath
@@ -118,12 +208,7 @@ export function parseRipgrepJson(stdout, {
       files.push(fileGroup);
     }
 
-    const lineText = String(event?.data?.lines?.text ?? '');
-    const lineNumber = Number(event?.data?.line_number) || 1;
-    const submatches = Array.isArray(event?.data?.submatches) && event.data.submatches.length > 0
-      ? event.data.submatches
-      : [{ start: Math.max((Number(event?.data?.column) || 1) - 1, 0), end: Math.max((Number(event?.data?.column) || 1) - 1, 0) + String(query).length }];
-
+    const { lineText, lineNumber, submatches } = readMatchLine(data, query);
     for (const submatch of submatches) {
       fileGroup.matchCount += 1;
       matchCount += 1;
@@ -155,32 +240,34 @@ export function parseRipgrepJson(stdout, {
   };
 }
 
-export function searchExcalidrawSceneText(scene, { query, maxSnippetsPerFile = 5, wholeWord = false }) {
-  const normalizedQuery = query.toLocaleLowerCase();
-  const snippets = [];
-  let matchCount = 0;
+function* visibleLabels(scene) {
   for (const element of Array.isArray(scene?.elements) ? scene.elements : []) {
     if (element?.isDeleted || element?.type !== 'text' || typeof element.text !== 'string') continue;
-    const text = element.text;
-    const normalizedText = text.toLocaleLowerCase();
-    let matchStart = normalizedText.indexOf(normalizedQuery);
-    while (matchStart >= 0) {
-      if (!wholeWord || isWholeWordMatch(normalizedText, matchStart, matchStart + normalizedQuery.length)) {
-        matchCount += 1;
-        if (snippets.length < maxSnippetsPerFile) {
-          const snippet = createSnippet(text, matchStart, matchStart + query.length);
-          snippets.push({
-            column: matchStart + 1,
-            line: 1,
-            matchEnd: snippet.matchEnd,
-            matchStart: snippet.matchStart,
-            text: snippet.text,
-          });
-        }
+    yield { text: element.text, line: 1 };
+  }
+}
+
+export function searchExcalidrawSceneText(scene, {
+  caseSensitive = false, file = '', query, maxSnippetsPerFile = 5, wholeWord = false, words = [],
+}) {
+  const labels = visibleLabels(scene);
+  if (words.length > 1) {
+    return matchKeywordLines(file, labels, { caseSensitive, query, words, maxSnippetsPerFile })
+      ?? { matchCount: 0, snippets: [], truncated: false };
+  }
+  const pattern = literalPattern(query, caseSensitive);
+  const snippets = [];
+  let matchCount = 0;
+  for (const { text, line } of labels) {
+    for (const match of text.matchAll(pattern)) {
+      const start = match.index;
+      const end = start + match[0].length;
+      if (wholeWord && !isWholeWordMatch(text, start, end)) continue;
+      matchCount++;
+      if (snippets.length < maxSnippetsPerFile) {
+        snippets.push({ ...createSnippet(text, start, end), column: start + 1, line });
       }
-      matchStart = normalizedText.indexOf(normalizedQuery, matchStart + Math.max(query.length, 1));
     }
   }
-
   return { matchCount, snippets, truncated: matchCount > snippets.length };
 }
