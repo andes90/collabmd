@@ -3,6 +3,7 @@ import { access } from 'node:fs/promises';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
 
+import { mapWithConcurrency } from '../../shared/async-utils.js';
 import { REQUEST_BODY_LIMIT_BYTES } from '../http/request-body.js';
 import { createRequestError as createGitRequestError } from '../../shared/http-errors.js';
 import { normalizeRelativeGitPath } from './path-utils.js';
@@ -63,7 +64,9 @@ export class GitStatusService {
           deletions: localSummary.deletions,
         },
       };
-      this.statusCache = { expiresAt: Date.now() + this.statusCacheTtlMs, value: response };
+      if (this.pendingStatusPromise === statusPromise) {
+        this.statusCache = { expiresAt: Date.now() + this.statusCacheTtlMs, value: response };
+      }
       return response;
     })();
 
@@ -119,6 +122,13 @@ export class GitService {
     vaultDir,
   }) {
     const gitExecFile = execFileImpl ?? execFile;
+    const runGit = (args, env, encoding, maxBuffer) => gitExecFile('git', ['-c', 'core.quotepath=false', ...args], {
+      cwd: vaultDir,
+      encoding,
+      env: { ...process.env, ...commandEnv, ...env, GIT_LITERAL_PATHSPECS: '1' },
+      maxBuffer,
+      timeout: 10_000,
+    });
     this.commandRunner = {
       async isGitRepo({ requireRoot = false } = {}) {
         if (!enabled) {
@@ -133,35 +143,11 @@ export class GitService {
         }
       },
       async execGit(args, { env = null } = {}) {
-        const result = await gitExecFile('git', ['-c', 'core.quotepath=false', ...args], {
-          cwd: vaultDir,
-          encoding: 'utf8',
-          env: {
-            ...process.env,
-            ...(commandEnv ?? {}),
-            ...(env ?? {}),
-            GIT_LITERAL_PATHSPECS: '1',
-          },
-          maxBuffer: 5 * 1024 * 1024,
-          timeout: 10_000,
-        });
-
+        const result = await runGit(args, env, 'utf8', 5 * 1024 * 1024);
         return String(result.stdout ?? '');
       },
       async execGitBuffer(args, { env = null } = {}) {
-        const result = await gitExecFile('git', ['-c', 'core.quotepath=false', ...args], {
-          cwd: vaultDir,
-          encoding: null,
-          env: {
-            ...process.env,
-            ...(commandEnv ?? {}),
-            ...(env ?? {}),
-            GIT_LITERAL_PATHSPECS: '1',
-          },
-          maxBuffer: REQUEST_BODY_LIMIT_BYTES,
-          timeout: 10_000,
-        });
-
+        const result = await runGit(args, env, null, REQUEST_BODY_LIMIT_BYTES);
         return Buffer.isBuffer(result.stdout)
           ? result.stdout
           : Buffer.from(result.stdout ?? '');
@@ -422,12 +408,9 @@ export class GitService {
   }
 
   async pathExistsAtRef(ref, path) {
-    try {
-      await this.commandRunner.execGit(['cat-file', '-e', `${ref}:${path}`]);
-      return true;
-    } catch {
-      return false;
-    }
+    // A missing entry produces empty output. A failed lookup must abort the reset.
+    const output = await this.commandRunner.execGit(['ls-tree', '-z', '--name-only', ref, '--', path]);
+    return output.length > 0;
   }
 
   async resolveRef(ref) {
@@ -537,7 +520,7 @@ export class GitService {
     entries = [],
     targetRef = null,
   } = {}) {
-    const backupEntries = await Promise.all(entries.map(async (entry) => ({
+    const backupEntries = await mapWithConcurrency(entries, 4, async (entry) => ({
       ...entry,
       stagedPatchContent: entry.hasStagedChanges
         ? await this.createPatchForEntry(entry, { cached: true })
@@ -545,7 +528,7 @@ export class GitService {
       worktreePatchContent: entry.hasWorkingTreeChanges
         ? await this.createPatchForEntry(entry, { cached: false })
         : null,
-    })));
+    }));
 
     const pullBackup = await this.pullBackupStore.createBackup({
       branch: branchName,
