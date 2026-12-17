@@ -2,15 +2,19 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { glob, readFile, stat } from 'node:fs/promises';
 import { promisify } from 'node:util';
 
+import { getVaultFileKind } from '../../../domain/file-kind.js';
+import { searchKeywords, searchTextCase } from '../../../domain/search-keywords.js';
 import { logPerfEvent } from '../../config/perf-logging.js';
 import {
   createEmptySearchResult,
   DEFAULT_MAX_FILES,
   DEFAULT_MAX_SNIPPETS_PER_FILE,
+  matchKeywordFile,
   parseRipgrepJson,
   searchExcalidrawSceneText,
 } from '../../domain/search-text.js';
 import { sanitizeVaultPath } from '../persistence/path-utils.js';
+import { withSearchCapacity } from './search-capacity.js';
 
 export { parseRipgrepJson, searchExcalidrawSceneText } from '../../domain/search-text.js';
 
@@ -52,20 +56,20 @@ function normalizePositiveInt(value, fallback, { min = 1, max = Number.MAX_SAFE_
 }
 
 function createRipgrepArgs(query, {
+  caseSensitive = false,
   maxFileSize = DEFAULT_MAX_FILE_SIZE,
   maxSnippetsPerFile = DEFAULT_MAX_SNIPPETS_PER_FILE,
   wholeWord = false,
+  pathsOnly = false,
 } = {}) {
   const args = [
-    '--json',
+    ...(pathsOnly
+      ? ['--files-with-matches', '--null']
+      : ['--json', '--line-number', '--column', '--max-count', String(maxSnippetsPerFile + 1)]),
     '--fixed-strings',
-    '--ignore-case',
-    '--line-number',
-    '--column',
+    caseSensitive ? '--case-sensitive' : '--ignore-case',
     '--max-filesize',
     String(maxFileSize || DEFAULT_MAX_FILE_SIZE),
-    '--max-count',
-    String(Math.max(Number(maxSnippetsPerFile) || DEFAULT_MAX_SNIPPETS_PER_FILE, 1) + 1),
     '--glob',
     '!.git/**',
     '--glob',
@@ -83,11 +87,17 @@ function createRipgrepArgs(query, {
     args.push('--iglob', glob);
   });
 
-  args.push('--', String(query ?? ''), '.');
+  if (pathsOnly) {
+    for (const word of query) args.push('-e', word);
+    args.push('--', '.');
+  } else {
+    args.push('--', query, '.');
+  }
   return args;
 }
 
 async function searchExcalidrawText({
+  caseSensitive,
   excludedPaths = [],
   kinds = [],
   maxFileSize,
@@ -98,6 +108,7 @@ async function searchExcalidrawText({
   wholeWord = false,
   signal,
   vaultDir,
+  words,
 }) {
   const excluded = new Set(excludedPaths);
   const kindFilter = new Set(Array.isArray(kinds) ? kinds : []);
@@ -131,7 +142,9 @@ async function searchExcalidrawText({
       throw error;
     }
 
-    const result = searchExcalidrawSceneText(scene, { query, maxSnippetsPerFile, wholeWord });
+    const result = searchExcalidrawSceneText(scene, {
+      caseSensitive, file: normalizedPath, query, maxSnippetsPerFile, wholeWord, words,
+    });
     const { matchCount: fileMatchCount, snippets } = result;
     matchCount += fileMatchCount;
     truncated ||= result.truncated;
@@ -215,9 +228,127 @@ export class RipgrepSearchService {
     };
   }
 
-  async search({
+  search(options = {}) {
+    return withSearchCapacity(options.signal, () => this.#runSearch(options));
+  }
+
+  async #keywordPaths(words, signal, caseSensitive) {
+    const args = createRipgrepArgs(words, { caseSensitive, pathsOnly: true, maxFileSize: this.maxFileSize });
+    let output;
+    let truncated = false;
+    try {
+      const { stdout } = await this.execFileImpl('rg', args, {
+        cwd: this.vaultDir, encoding: 'utf8', maxBuffer: this.maxBufferBytes, signal,
+      });
+      output = stdout;
+    } catch (error) {
+      if (error.code === 1) return { files: new Set(), truncated };
+      if (error.code !== 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER') throw error;
+      truncated = true;
+      output = error.stdout ?? '';
+    }
+    // Never use a partial path when the output limit cuts through a record.
+    const files = new Set();
+    for (const [record] of output.matchAll(/[^\0]+\0/gu)) {
+      files.add(record.slice(0, -1).replace(/^\.\//u, ''));
+    }
+    return { files, truncated };
+  }
+
+  async #searchKeywords({ caseSensitive, words, query, maxFiles, maxSnippetsPerFile, excludedPaths, prefix, kinds, signal }) {
+    const result = createEmptySearchResult({ query });
+    const excluded = new Set(excludedPaths);
+    // OR across terms also finds files where the other terms occur only in the path.
+    const { files: candidates, truncated } = await this.#keywordPaths(words, signal, caseSensitive);
+    result.truncated = truncated;
+    const limit = maxFiles * 2;
+    let narrowed = false;
+    const maxBytes = parseByteLimit(this.maxFileSize);
+    let inspected = 0;
+    for (const file of candidates) {
+      if (excluded.has(file) || (prefix && file !== prefix && !file.startsWith(`${prefix}/`))) continue;
+      if (kinds.length && !kinds.includes(getVaultFileKind(file))) continue;
+      if (++inspected > limit) {
+        result.truncated = true;
+        break;
+      }
+      signal.throwIfAborted();
+      const absolute = sanitizeVaultPath(this.vaultDir, file, { preservePath: true });
+      if (!absolute) continue;
+      try {
+        const info = await stat(absolute);
+        if (!info.isFile() || info.size > maxBytes) continue;
+        const content = await readFile(absolute, { encoding: 'utf8', signal });
+        const group = matchKeywordFile(file, content, { caseSensitive, query, words, maxSnippetsPerFile });
+        if (group) {
+          result.files.push(group);
+        } else if (!narrowed && candidates.size > limit) {
+          // A very common term can fill the sample before a rare hit. Use at
+          // most one follow-up scan for a missing term, preserving path hits.
+          const missing = words.find((word) => !searchTextCase(file, caseSensitive).includes(word)
+            && !searchTextCase(content, caseSensitive).includes(word));
+          if (!missing) continue;
+          narrowed = true;
+          const next = await this.#keywordPaths([missing], signal, caseSensitive);
+          if (next.truncated) continue;
+          for (const path of candidates) {
+            if (!next.files.has(path) && !searchTextCase(path, caseSensitive).includes(missing)) candidates.delete(path);
+          }
+        }
+      } catch (error) {
+        if (!['ENOENT', 'ENOTDIR', 'EISDIR'].includes(error.code)) throw error;
+      }
+    }
+    result.files.sort((a, b) => b.snippets[0].score - a.snippets[0].score);
+    result.truncated ||= result.files.length > maxFiles;
+    result.files = result.files.slice(0, maxFiles);
+    result.matchCount = result.files.reduce((sum, file) => sum + file.matchCount, 0);
+    return result;
+  }
+
+  async #searchLiteral({ caseSensitive, signal, wholeWord, ...options }) {
+    const args = createRipgrepArgs(options.query, {
+      caseSensitive,
+      maxFileSize: this.maxFileSize,
+      maxSnippetsPerFile: options.maxSnippetsPerFile,
+      wholeWord,
+    });
+    let parsed;
+    try {
+      const result = await this.execFileImpl('rg', args, {
+        cwd: this.vaultDir,
+        encoding: 'utf8',
+        maxBuffer: this.maxBufferBytes,
+        ...(signal ? { signal } : {}),
+        timeout: this.timeoutMs,
+      });
+      parsed = parseRipgrepJson(result.stdout, options);
+    } catch (error) {
+      if (error?.code === 1) {
+        parsed = createEmptySearchResult({
+          query: options.query,
+          searchAvailable: this.available,
+        });
+      } else {
+        const isMaxBuffer = error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
+        parsed = parseRipgrepJson(error?.stdout, options);
+        if (isMaxBuffer && parsed.files.length > 0) {
+          parsed.truncated = true;
+        } else {
+          error.statusCode = error?.signal === 'SIGTERM' ? 504 : 500;
+          throw error;
+        }
+      }
+    }
+
+    return parsed;
+  }
+
+  async #runSearch({
+    caseSensitive = false,
     excludedPaths = [],
     kinds = [],
+    keywords = false,
     limit = DEFAULT_MAX_FILES,
     maxSnippetsPerFile = DEFAULT_MAX_SNIPPETS_PER_FILE,
     prefix = '',
@@ -250,55 +381,21 @@ export class RipgrepSearchService {
     }
 
     const startedAt = Date.now();
-    const args = createRipgrepArgs(normalizedQuery, {
-      maxFileSize: this.maxFileSize,
-      maxSnippetsPerFile: snippetLimit,
-      wholeWord,
-    });
+    const keywordQuery = searchTextCase(normalizedQuery, caseSensitive);
+    const words = keywords ? searchKeywords(keywordQuery) : [];
+    const options = { caseSensitive, excludedPaths, kinds, maxFiles, maxSnippetsPerFile: snippetLimit, prefix, query: normalizedQuery, signal };
     let parsed;
-    try {
-      const result = await this.execFileImpl('rg', args, {
-        cwd: this.vaultDir,
-        encoding: 'utf8',
-        maxBuffer: this.maxBufferBytes,
-        ...(signal ? { signal } : {}),
-        timeout: this.timeoutMs,
-      });
-      parsed = parseRipgrepJson(result.stdout, {
-        excludedPaths,
-        kinds,
-        maxFiles,
-        maxSnippetsPerFile: snippetLimit,
-        prefix,
-        query: normalizedQuery,
-      });
-    } catch (error) {
-      if (error?.code === 1) {
-        parsed = createEmptySearchResult({
-          query: normalizedQuery,
-          searchAvailable: this.available,
-        });
-      } else {
-        const isMaxBuffer = error?.code === 'ERR_CHILD_PROCESS_STDIO_MAXBUFFER';
-        parsed = parseRipgrepJson(error?.stdout ?? '', {
-          excludedPaths,
-          kinds,
-          maxFiles,
-          maxSnippetsPerFile: snippetLimit,
-          prefix,
-          query: normalizedQuery,
-        });
-        if (isMaxBuffer && parsed.files.length > 0) {
-          parsed.truncated = true;
-        } else {
-          error.statusCode = error?.signal === 'SIGTERM' ? 504 : 500;
-          throw error;
-        }
-      }
+    if (words.length > 1) {
+      const timeout = AbortSignal.timeout(this.timeoutMs);
+      signal = signal ? AbortSignal.any([signal, timeout]) : timeout;
+      parsed = await this.#searchKeywords({ ...options, query: keywordQuery, signal, words });
+    } else {
+      parsed = await this.#searchLiteral({ ...options, query: words[0] ?? normalizedQuery, wholeWord });
     }
 
     if (parsed.files.length < maxFiles) {
       const excalidraw = await searchExcalidrawText({
+        caseSensitive,
         excludedPaths,
         kinds,
         maxFileSize: this.maxFileSize,
@@ -309,6 +406,7 @@ export class RipgrepSearchService {
         wholeWord,
         signal,
         vaultDir: this.vaultDir,
+        words,
       });
       parsed.files.push(...excalidraw.files);
       parsed.matchCount += excalidraw.matchCount;
