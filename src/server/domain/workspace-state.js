@@ -1,7 +1,7 @@
 import { basename, dirname } from 'node:path';
 
 import { getVaultTreeNodeType, isMarkdownFilePath, isVaultFilePath } from '../../domain/file-kind.js';
-import { createWorkspaceChange, createEmptyWorkspaceChange } from '../../domain/workspace-change.js';
+import { createWorkspaceChange, createEmptyWorkspaceChange, uniquePaths } from '../../domain/workspace-change.js';
 import { mapWithConcurrency } from '../shared/async-utils.js';
 
 const WORKSPACE_SCAN_CONCURRENCY = 8;
@@ -632,10 +632,6 @@ export function isIncrementalWorkspaceMutationAction(action) {
     || action === 'write-file';
 }
 
-function normalizePaths(paths = []) {
-  return Array.from(new Set((paths ?? []).filter(Boolean)));
-}
-
 function isDirectoryWorkspaceEntry(entry = {}) {
   return entry?.type === 'directory' || entry?.nodeType === 'directory';
 }
@@ -682,7 +678,7 @@ export async function deriveNextWorkspaceStateForApiMutation(adapter, {
     nextMetadata.set(entry.newPath, nextPathState.metadata);
   }
 
-  const changedPaths = normalizePaths(workspaceChange.changedPaths ?? []);
+  const changedPaths = uniquePaths(workspaceChange.changedPaths ?? []);
   for (const pathValue of changedPaths) {
     const expectsDirectory = action === 'create-directory';
     if (expectsDirectory) {

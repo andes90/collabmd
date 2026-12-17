@@ -1,4 +1,4 @@
-function uniquePaths(values = []) {
+export function uniquePaths(values = []) {
   return Array.from(new Set((values ?? []).filter(Boolean)));
 }
 

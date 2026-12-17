@@ -3,6 +3,7 @@ import {
   createEmptyWorkspaceChange,
   createWorkspaceChange,
   normalizeWorkspaceEvent,
+  uniquePaths,
 } from '../../domain/workspace-change.js';
 import { WORKSPACE_ROOM_NAME } from '../../domain/workspace-room.js';
 import {
@@ -50,10 +51,6 @@ function countBacklinkAffectedPaths(workspaceChange = {}) {
   });
 
   return affectedPaths.size;
-}
-
-function normalizePaths(paths = []) {
-  return Array.from(new Set((paths ?? []).filter(Boolean)));
 }
 
 function normalizeMutationPath(path) {
@@ -144,7 +141,7 @@ export class WorkspaceReconciliation {
   runManagedWrite(paths = [], operation, expectedContent) {
     return this.trackManagedWrite(async () => {
       const result = await operation();
-      await Promise.all(normalizePaths(paths).map(async (path) => {
+      await Promise.all(uniquePaths(paths).map(async (path) => {
         const state = await readWorkspacePathState(this.workspaceStateAdapter, path);
         if (expectedContent !== undefined && await this.vaultFileStore.readEditableVaultContent(path) !== expectedContent) {
           this.managedPathMetadata.delete(path);
@@ -282,10 +279,10 @@ export class WorkspaceReconciliation {
     });
 
     const roomEffects = await this.roomRegistry?.reconcileWorkspaceChange?.(normalizedChange) ?? {};
-    const highlightRanges = normalizePaths(
+    const highlightRanges = uniquePaths(
       (roomEffects.highlightRanges ?? []).map((entry) => entry?.path),
     ).map((pathValue) => roomEffects.highlightRanges.find((entry) => entry.path === pathValue));
-    const reloadRequiredPaths = normalizePaths(roomEffects.reloadRequiredPaths ?? []);
+    const reloadRequiredPaths = uniquePaths(roomEffects.reloadRequiredPaths ?? []);
 
     this.syncWorkspaceEntries(resolvedState, {
       previousState,
