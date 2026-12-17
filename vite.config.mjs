@@ -11,6 +11,7 @@ export default defineConfig(({ command }) => ({
   base: command === 'build' ? './' : '/',
   build: {
     emptyOutDir: true,
+    reportCompressedSize: false,
     modulePreload: {
       polyfill: false,
       resolveDependencies: (filename, deps) => {
