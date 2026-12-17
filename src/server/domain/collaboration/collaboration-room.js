@@ -443,6 +443,11 @@ export class CollaborationRoom {
         }
       })().catch((error) => {
         this.hydratePromise = null;
+        // All joiners share this failed load. Release the registered room without saving it.
+        if (this.onEmpty && this.clients.size === 0) {
+          this.onEmpty(this.name);
+          void this.destroy();
+        }
         console.error(`[room:${this.name}] Failed to hydrate from disk: ${error.message}`);
         throw error;
       });
@@ -665,6 +670,7 @@ export class CollaborationRoom {
       console.warn(`[room:${this.name}] Skipping persist because the document is invalid`);
       return;
     }
+    let canvasDiskContent;
     if (isCanvasFilePath(this.name) && content !== this.persistedContentBaseline && !this.doc.getMap(CANVAS_META_KEY).has('externalConflict')) {
       const externalContent = await (this.vaultFileStore?.readEditableVaultContent(this.name) ?? null);
       if (this.deleted || this.destroyed) return;
@@ -672,6 +678,7 @@ export class CollaborationRoom {
         this.markDeleted();
         return;
       }
+      canvasDiskContent = externalContent;
       let externalBaseline = null;
       let invalid = false;
       try { externalBaseline = serializeCanvasDocument(parseCanvasJson(externalContent)); } catch { invalid = true; }
@@ -700,7 +707,7 @@ export class CollaborationRoom {
     const result = await this.persistState({
       commentThreads,
       content,
-      expectedContent: includeContent && isExcalidraw ? this.excalidrawDiskContent : undefined,
+      expectedContent: includeContent ? (isExcalidraw ? this.excalidrawDiskContent : canvasDiskContent) : undefined,
       expectedText: includeContent && isTextRoom ? this.persistedContentBaseline : undefined,
       includeContent,
       snapshot: Y.encodeStateAsUpdate(this.doc),
@@ -710,7 +717,8 @@ export class CollaborationRoom {
         this.markDeleted();
         return;
       }
-      await this.applyExternalContent(result.currentContent);
+      // Canvas rechecks disk on the next attempt. Its reload path would await this save.
+      if (!isCanvasFilePath(this.name)) await this.applyExternalContent(result.currentContent);
       return true;
     }
     if (includeContent) {
@@ -806,7 +814,7 @@ export class CollaborationRoom {
       const externalScene = scene && normalizeExcalidrawRoomScene(scene, { includeDeleted: false });
       const unchanged = isDeepStrictEqual(externalScene, tryParseExcalidrawSceneJson(this.persistedContentBaseline));
       const matchesLocal = isDeepStrictEqual(externalScene, tryParseExcalidrawSceneJson(localContent));
-      if (meta.has('externalConflict') || (localDirty && !unchanged && !matchesLocal)) {
+      if (!scene || meta.has('externalConflict') || (localDirty && !unchanged && !matchesLocal)) {
         this.doc.transact(() => {
           meta.set('externalConflict', { content, invalid: !scene });
         }, 'workspace-reconcile');
@@ -814,7 +822,6 @@ export class CollaborationRoom {
         this.schedulePersist();
         return { ok: true, highlightRange: null, conflict: true };
       }
-      if (!scene) return { ok: false, reason: 'invalid-excalidraw' };
       if (unchanged) return { ok: true, skipped: true };
       if (matchesLocal) {
         this.resetContentBaseline();

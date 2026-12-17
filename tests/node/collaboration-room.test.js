@@ -17,6 +17,7 @@ import {
   applySceneDiffToExcalidrawRoom,
   buildExcalidrawRoomScene,
   replaceExcalidrawRoomScene,
+  resolveExcalidrawExternalConflict,
 } from '../../src/domain/excalidraw-room-codec.js';
 
 function createSocket({ bufferedAmount = 0 } = {}) {
@@ -1533,4 +1534,48 @@ test('disconnecting again during a failed final save still retries the latest ed
   await firstSave;
   await room.finalizePromise;
   assert.equal(store.content, 'second first old');
+});
+
+test('Excalidraw requires explicit resolution after a clean room observes invalid disk content', async (t) => {
+  const scene = { type: 'excalidraw', version: 2, elements: [], files: {}, appState: {} };
+  let disk = JSON.stringify(scene);
+  const room = new CollaborationRoom({
+    name: 'board.excalidraw',
+    vaultFileStore: {
+      async readEditableVaultContent() { return disk; },
+      async persistCollaborationState(_path, { content, includeContent }) {
+        if (includeContent) disk = content;
+      },
+    },
+  });
+  t.after(() => room.destroy());
+  await room.hydrate();
+  disk = '{unfinished';
+  await room.reloadFromDisk();
+  replaceExcalidrawRoomScene(room.doc, { ...scene, elements: [{ id: 'a', type: 'ellipse' }] });
+  await room.persist();
+  assert.equal(disk, '{unfinished');
+  assert.equal(resolveExcalidrawExternalConflict(room.doc, 'external'), false);
+  assert.equal(resolveExcalidrawExternalConflict(room.doc, 'local'), true);
+  await room.persist();
+  assert.equal(JSON.parse(disk).elements[0].id, 'a');
+});
+
+test('failed concurrent joins release the room and allow a fresh load', async (t) => {
+  let reads = 0;
+  const vaultFileStore = {
+    async readEditableVaultContent() {
+      if (++reads === 1) throw new Error('temporary failure');
+      return 'recovered';
+    },
+  };
+  const registry = new RoomRegistry({ createRoom: (options) => new CollaborationRoom({ ...options, vaultFileStore }) });
+  t.after(() => registry.reset());
+  const room = registry.getOrCreate('note.md');
+  await Promise.all([createSocket(), createSocket()].map((ws) => assert.rejects(room.addClient(ws), /temporary failure/)));
+  assert.equal(registry.get('note.md'), undefined);
+  assert.equal(room.destroyed, true);
+  const next = registry.getOrCreate('note.md');
+  await next.addClient(createSocket());
+  assert.equal(next.getPersistedContent(), 'recovered');
 });

@@ -298,3 +298,24 @@ test('Canvas filesystem persistence validates all writes and follows rename and 
   assert.equal((await store.deleteFile('renamed.canvas')).ok, true);
   assert.equal(await store.readCollaborationSnapshot('renamed.canvas'), null);
 });
+
+test('Canvas preserves a disk edit made between the initial read and the save transaction', async (t) => {
+  const vaultDir = await mkdtemp(join(tmpdir(), 'collabmd-canvas-'));
+  t.after(() => rm(vaultDir, { force: true, recursive: true }));
+  const store = new VaultFileStore({ vaultDir });
+  const room = new CollaborationRoom({ name: 'board.canvas', vaultFileStore: store });
+  t.after(() => room.destroy());
+  await store.createFile(room.name, JSON.stringify(CANVAS));
+  await room.hydrate();
+  room.doc.transact(() => updateCanvasNode(room.doc, 'a', { text: 'Local' }), 'client');
+  const external = JSON.stringify(CANVAS).replace('Hello', 'External');
+  const persist = store.persistCollaborationState.bind(store);
+  t.mock.method(store, 'persistCollaborationState', async (...args) => {
+    await writeFile(join(vaultDir, room.name), external);
+    return persist(...args);
+  }, { times: 1 });
+  await room.persist();
+  assert.equal(await store.readEditableVaultContent(room.name), external);
+  assert.equal(room.doc.getMap(CANVAS_META_KEY).get('externalConflict').content, external);
+  assert.equal(buildCanvasRoomDocument(room.doc).nodes[0].text, 'Local');
+});
