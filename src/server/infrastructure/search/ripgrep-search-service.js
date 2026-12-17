@@ -139,7 +139,7 @@ async function searchExcalidrawText({
     if (fileMatchCount > 0) {
       if (files.length >= maxFiles) {
         truncated = true;
-        continue;
+        break;
       }
       files.push({
         file: normalizedPath,

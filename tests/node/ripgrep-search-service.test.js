@@ -305,3 +305,16 @@ test('ripgrep exclusions suppress stale live documents before filling the result
   assert.deepEqual(result.files.map(({ file }) => file), ['closed.md']);
   assert.equal(result.truncated, false);
 });
+
+test('diagram search stops counting after the first match beyond the page', async (t) => {
+  const vaultDir = await mkdtemp(join(tmpdir(), 'collabmd-search-'));
+  t.after(() => rm(vaultDir, { force: true, recursive: true }));
+  const scene = JSON.stringify({ elements: [{ type: 'text', text: 'needle' }] });
+  for (const name of ['a', 'b', 'c']) await writeFile(join(vaultDir, name + '.excalidraw'), scene);
+  const service = new RipgrepSearchService({ vaultDir, execFileImpl: async () => ({ stdout: '' }) });
+  await service.initialize();
+  const result = await service.search({ query: 'needle', limit: 1 });
+  assert.equal(result.files.length, 1);
+  assert.equal(result.truncated, true);
+  assert.equal(result.matchCount, 2);
+});
