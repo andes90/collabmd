@@ -130,4 +130,97 @@ describe('QuickSwitcherController file results', () => {
     expect(onFileSelect).toHaveBeenCalledWith('docs/guide.md');
     expect(controller.overlay.open).toBe(false);
   });
+
+  it('deduplicates suggestions and keeps the selected file when content arrives', async () => {
+    document.querySelector('[data-qs-mode="files"]').insertAdjacentHTML('beforebegin', '<button data-qs-mode="all">All</button>');
+    const onFileSelect = vi.fn();
+    const pending = Promise.withResolvers();
+    const controller = new QuickSwitcherController({
+      getFileList: () => ['alpha.md', 'alphabet.md', 'linked.md'],
+      getRecentFiles: () => ['alpha.md'],
+      getRelatedFiles: () => ['alpha.md', 'linked.md', 'deleted.md'],
+      getSearchConfig: () => ({ available: true }),
+      onFileSelect,
+      searchDebounceMs: 0,
+      searchText: () => pending.promise,
+    });
+    controller.open();
+    expect(controller.rows.map(({ file }) => file)).toEqual(['alpha.md', 'linked.md', 'alphabet.md']);
+    expect(controller.rows[1].section).toBe('Related to this document');
+    controller.input.value = 'alpha';
+    controller.input.dispatchEvent(new Event('input'));
+    controller.moveSelection(1);
+    const selected = controller.input.getAttribute('aria-activedescendant');
+    pending.resolve({ headings: [{ file: 'linked.md', text: 'Alpha', line: 5 }] });
+    await vi.waitFor(() => expect(controller.rows).toHaveLength(3));
+    expect(controller.input).toHaveAttribute('aria-activedescendant', selected);
+    controller.confirmSelection();
+    expect(onFileSelect).toHaveBeenCalledWith('alphabet.md');
+  });
+
+  it('keeps a ninth heading as a content result and highlights the original Unicode text', async () => {
+    const headings = Array.from({ length: 9 }, (_, i) => ({ file: `file-${i}.md`, line: 1, text: 'İ API Guide' }));
+    const controller = new QuickSwitcherController({
+      getFileList: () => [],
+      searchDebounceMs: 0,
+      searchText: async () => ({
+        headings,
+        files: headings.map(({ file, line, text }) => ({
+          file, snippets: [{ line, text, matchStart: 2, matchEnd: 5 }],
+        })),
+      }),
+    });
+    controller.open();
+    controller.setMode('all');
+    controller.input.value = 'api guide';
+    controller.handleInput();
+    await vi.waitFor(() => expect(controller.rows).toHaveLength(9));
+    expect(controller.rows[8]).toMatchObject({ file: 'file-8.md', section: 'Content' });
+    expect(document.querySelectorAll('.qs-text-snippet mark')).toHaveLength(18);
+    expect(document.querySelector('.qs-text-snippet mark')).toHaveTextContent('API');
+    controller.close();
+  });
+
+  it('explains the switch to phrase search only above eight distinct keywords', () => {
+    const controller = new QuickSwitcherController({ getFileList: () => [] });
+    controller.open();
+    controller.input.value = 'one two three four five six seven eight eight';
+    controller.handleInput();
+    expect(controller.scope).toHaveAttribute('aria-hidden', 'true');
+    controller.input.value += ' nine';
+    controller.handleInput();
+    expect(controller.scope).toHaveAttribute('aria-hidden', 'false');
+    expect(controller.scope.textContent).toBe('Searching as a phrase. Use up to 8 distinct words to match in any order.');
+    controller.input.value = 'one two';
+    controller.handleInput();
+    expect(controller.scope).toHaveAttribute('aria-hidden', 'true');
+    controller.close();
+  });
+
+  it('replays the mode and case setting of a recent exact search', async () => {
+    document.querySelector('#quickSwitcherInput').insertAdjacentHTML('afterend', '<button id="quickSwitcherMatchCase">Aa</button>');
+    const searchText = vi.fn(async () => ({
+      files: [{ file: 'notes.md', snippets: [{ text: 'Payment Timeout', line: 1, matchStart: 0, matchEnd: 15 }] }],
+    }));
+    const controller = new QuickSwitcherController({
+      getFileList: () => ['notes.md'], getSearchConfig: () => ({ available: true }),
+      searchDebounceMs: 0, searchText,
+    });
+    controller.open();
+    controller.setMode('text');
+    controller.input.value = 'Payment Timeout';
+    controller.caseButton.click();
+    await vi.waitFor(() => expect(controller.textResultItems).toHaveLength(1));
+    controller.confirmSelection();
+    expect(controller.overlay.open).toBe(false);
+    controller.open();
+    controller.setMode('all');
+    controller.caseButton.click();
+    controller.resultsList.querySelector('.qs-result-item').click();
+    expect(controller.mode).toBe('text');
+    expect(controller.caseButton).toHaveAttribute('aria-pressed', 'true');
+    await vi.waitFor(() => expect(searchText).toHaveBeenCalledTimes(2));
+    expect(searchText).toHaveBeenLastCalledWith(expect.objectContaining({ caseSensitive: true, query: 'Payment Timeout' }));
+    controller.close();
+  });
 });

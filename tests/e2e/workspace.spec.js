@@ -1607,3 +1607,64 @@ test('redundant hashchange events do not reopen the same markdown file into over
   expect((persistedContent.match(/hashchange marker/g) || []).length).toBe(1);
   expect((persistedContent.match(/CollabMD — Technical Design Document/g) || []).length).toBe(1);
 });
+
+test('quick switcher combines headings and content and recalls a successful query', async ({ page }) => {
+  await openHome(page);
+  for (const file of [
+    { path: 'checkout.md', content: '# Checkout\n\n## Zebra retries\n\n[[Postmortem]]\n' },
+    { path: 'Postmortem.md', content: '# Incident\n\nRetries for the zebra job.\nAnother zebra.\n' },
+  ]) {
+    expect((await page.request.put('/api/file', { data: file })).ok()).toBe(true);
+  }
+  expect((await page.request.post('/api/test/reset-state')).ok()).toBe(true);
+  const shortcut = process.platform === 'darwin' ? 'Meta+K' : 'Control+K';
+  await page.keyboard.press(shortcut);
+  const input = page.locator('#quickSwitcherInput');
+  const results = page.locator('#quickSwitcherResults');
+  await input.fill('retries zebra');
+  await expect(results.locator('.qs-section')).toHaveText(['Headings', 'Content']);
+  await expect(results.locator('.qs-with-excerpt')).toHaveCount(2);
+  await expect(results.locator('.qs-text-snippet mark')).toHaveText(['Zebra', 'retries', 'Retries', 'zebra']);
+  await input.press('Enter');
+  await waitForEditor(page);
+  await expect(page.locator('#activeFileName')).toContainText('checkout');
+  await expect(page.locator('#lineInfo')).toContainText('Ln 3');
+  await page.keyboard.press(shortcut);
+  await results.getByText('↶  retries zebra').click();
+  await expect(input).toHaveValue('retries zebra');
+  await expect(results.locator('.qs-with-excerpt')).toHaveCount(2);
+  await input.press('ArrowDown');
+  await input.press('Enter');
+  await expect(page.locator('#activeFileName')).toContainText('Postmortem');
+});
+
+test('quick switcher toggles case sensitivity across All, Files and Text', async ({ page }) => {
+  await openHome(page);
+  for (const word of ['Zephyr', 'zephyr']) {
+    const file = { path: `${word}-${word === 'Zephyr' ? 'one' : 'two'}.md`, content: `# ${word} Guide\n\nFind ${word} here.\n` };
+    expect((await page.request.put('/api/file', { data: file })).ok()).toBe(true);
+  }
+  expect((await page.request.post('/api/test/reset-state')).ok()).toBe(true);
+  await page.reload();
+  await page.locator('#toolbarSearchBtn').click();
+  const input = page.locator('#quickSwitcherInput');
+  const toggle = page.getByRole('button', { name: 'Match case', exact: true });
+  const results = page.locator('#quickSwitcherResults');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await input.fill('Zephyr');
+  await expect(results.locator('.qs-with-excerpt')).toHaveCount(4);
+  await toggle.click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue('Zephyr');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'true');
+  await expect(results.locator('.qs-with-excerpt')).toHaveCount(2);
+  await expect(results.locator('.qs-text-snippet mark')).toHaveText(['Zephyr', 'Zephyr']);
+  await input.press('Tab');
+  await expect(results.locator('.qs-result-name')).toHaveText(['Zephyr-one.md']);
+  await input.press('Tab');
+  await expect(results.locator('.qs-text-group')).toHaveCount(1);
+  await expect(results.locator('.qs-text-item mark')).toHaveText(['Zephyr', 'Zephyr']);
+  await input.press('Alt+c');
+  await expect(toggle).toHaveAttribute('aria-pressed', 'false');
+  await expect(results.locator('.qs-text-group')).toHaveCount(2);
+});
