@@ -195,12 +195,23 @@ See [Multi-vault](#multi-vault) below for the `COLLABMD_VAULTS` format and per-v
 | Variable | Description | Default | Required |
 |----------|-------------|---------|----------|
 | `COLLABMD_SEARCH_MAX_FILE_SIZE` | Maximum size of each file considered by global text search; supports bytes or `K`, `M`, and `G` suffixes | `1M` | No |
-| `COLLABMD_SEARCH_MAX_BUFFER_BYTES` | Maximum ripgrep output buffer for one global text search | `2097152` | No |
+| `COLLABMD_SEARCH_MAX_BUFFER_BYTES` | Maximum output buffer per ripgrep invocation | `2097152` | No |
 | `COLLABMD_MAX_PDF_UPLOAD_BYTES` | Maximum size of a PDF upload in bytes; other uploads remain limited to the default 8 MiB request-body limit | `52428800` | No |
 | `COLLABMD_MAX_ARCHIVE_ENTRIES` | Maximum number of files/directories allowed in a single ZIP directory download | `10000` | No |
 | `COLLABMD_MAX_BASE_QUERY_ROWS` | Maximum rows returned by a single Base query | `5000` | No |
 | `COLLABMD_MAX_DOWNLOAD_FILE_BYTES` | Maximum file size in bytes for single-file downloads and image attachments | `268435456` | No |
 | `COLLABMD_MAX_INITIAL_SYNC_BYTES` | Maximum initial Yjs sync payload size in bytes | `16777216` | No |
+
+The server runs up to two content searches at once across all vaults and queues
+up to eight more. Cancelling a queued search frees its place. When the queue
+is full, exact text search returns HTTP 429. The quick switcher’s All tab
+continues showing filename and heading matches and flags unavailable content.
+
+Multi-keyword search collects paths in one combined scan. When a common word
+fills the candidate list, one additional scan can narrow it by a missing word.
+Each file must match all terms across its path and content. The server ranks
+up to twice the requested file limit (100 candidates by default) and reports
+partial results if the candidate or output limit is reached.
 
 ### Realtime and timeouts
 

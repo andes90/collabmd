@@ -46,12 +46,13 @@ export const vaultApiClient = {
     return apiRequest('/file', { config, fallback: 'Failed to read file', query: { path } });
   },
 
-  async readBacklinks(filePath, { signal } = {}) {
+  async readBacklinks(filePath, { signal, onOutgoing } = {}) {
     const data = await apiRequest('/backlinks', {
       fallback: 'Failed to load backlinks',
       query: { file: filePath },
       signal,
     });
+    onOutgoing?.(data.outgoing ?? []);
     return Array.isArray(data.backlinks) ? data.backlinks : [];
   },
 
@@ -75,10 +76,10 @@ export const vaultApiClient = {
     return data.svg;
   },
 
-  searchText({ limit = 50, query = '', signal = null } = {}) {
+  searchText({ caseSensitive = false, limit = 50, mode, query = '', signal = null } = {}) {
     return apiRequest('/search', {
       fallback: 'Failed to search files',
-      query: { limit, q: String(query ?? '') },
+      query: { caseSensitive: caseSensitive || undefined, limit, mode, q: String(query ?? '') },
       signal,
     });
   },

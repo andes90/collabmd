@@ -23,6 +23,7 @@ export async function ensureQuickSwitcherInstance(host) {
     host.quickSwitcher = new QuickSwitcherController({
       getFileList: () => host.fileExplorer.flatFiles,
       getFileMetadata: () => host.fileExplorer.fileEntries,
+      getRelatedFiles: () => host.backlinksPanel?.relatedFiles?.(host.currentFilePath) ?? [],
       getRecentFiles: () => host.preferences?.getRecentFiles?.() ?? [],
       getSearchConfig: () => host.runtimeConfig.search ?? {},
       onFileSelect: (filePath) => host.workspaceRouteController.handleFileSelection(filePath, {

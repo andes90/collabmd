@@ -118,11 +118,18 @@ export class BacklinksPanel {
     this.documentRef?.addEventListener?.('keydown', this.handleDocumentKeyDown);
   }
 
+  relatedFiles(filePath) {
+    if (!filePath || this._currentFile !== filePath) return [];
+    return [...this._outgoing, ...this._backlinks.map(({ file }) => file)];
+  }
+
   async load(filePath) {
     const fileChanged = filePath !== this._currentFile;
     this._currentFile = filePath;
 
     if (fileChanged) {
+      this._outgoing = [];
+      this._backlinks = [];
       this._expanded = false;
     }
 
@@ -138,6 +145,9 @@ export class BacklinksPanel {
     try {
       const backlinks = await this.loadBacklinks(filePath, {
         signal: this._fetchController.signal,
+        onOutgoing: (files) => {
+          if (this._currentFile === filePath) this._outgoing = files;
+        },
       });
       if (this._currentFile !== filePath) return;
       this._backlinks = backlinks;

@@ -332,6 +332,7 @@ async function handleBacklinks(req, res, requestUrl, { backlinkIndex }) {
   try {
     jsonResponse(req, res, 200, {
       backlinks: backlinkIndex ? await backlinkIndex.getBacklinks(filePath) : [],
+      outgoing: [...(backlinkIndex?.forward?.get(filePath) ?? [])],
       file: filePath,
     });
   } catch (error) {
@@ -340,7 +341,7 @@ async function handleBacklinks(req, res, requestUrl, { backlinkIndex }) {
   }
 }
 
-async function handleSearch(req, res, requestUrl, { searchService }) {
+async function handleSearch(req, res, requestUrl, { searchService, backlinkIndex }) {
   if (!searchService?.search) {
     jsonResponse(req, res, 503, {
       error: 'Global text search is unavailable',
@@ -354,18 +355,30 @@ async function handleSearch(req, res, requestUrl, { searchService }) {
   }
 
   const cancellation = createSearchCancellation(req, res);
+  let headings;
 
   try {
+    const query = requestUrl.searchParams.get('q')?.trim() ?? '';
+    const caseSensitive = requestUrl.searchParams.get('caseSensitive') === 'true';
+    const unified = requestUrl.searchParams.get('mode') === 'all';
+    if (unified) headings = backlinkIndex ? await backlinkIndex.searchHeadings(query, { caseSensitive }) : [];
+    if (cancellation.signal.aborted) return;
+    if (unified && !searchService.available) {
+      jsonResponse(req, res, 200, { files: [], headings });
+      return;
+    }
     const result = await searchService.search({
       limit: requestUrl.searchParams.get('limit') || '',
-      query: requestUrl.searchParams.get('q') || '',
+      query,
+      caseSensitive,
+      keywords: unified,
       signal: cancellation.signal,
     });
     if (cancellation.signal.aborted || res.destroyed || res.writableEnded) {
       return;
     }
 
-    jsonResponse(req, res, 200, result);
+    jsonResponse(req, res, 200, unified ? { ...result, headings } : result);
   } catch (error) {
     if (
       cancellation.signal.aborted
@@ -375,6 +388,10 @@ async function handleSearch(req, res, requestUrl, { searchService }) {
       return;
     }
 
+    if (headings) {
+      jsonResponse(req, res, 200, { files: [], headings, contentUnavailable: true });
+      return;
+    }
     const statusCode = Number(error?.statusCode) || 500;
     console.error('[api] Failed to search vault:', error.message);
     jsonResponse(req, res, statusCode, {
