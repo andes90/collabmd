@@ -425,7 +425,8 @@ test('QuickSwitcherController confirms text search matches with navigation paylo
   });
 });
 
-test('QuickSwitcherController debounces file filtering on input events', async (t) => {
+test('QuickSwitcherController debounces file filtering on input events', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   const elements = installDocumentStub(t);
   const controller = new QuickSwitcherController({
     getFileList: () => ['docs/guide.md', 'notes/todo.md'],
@@ -439,9 +440,12 @@ test('QuickSwitcherController debounces file filtering on input events', async (
   elements.get('quickSwitcherInput').dispatchEvent({ type: 'input' });
   assert.deepEqual(controller.filteredFiles, []);
 
+  t.mock.timers.tick(FILE_FILTER_DEBOUNCE_MS - 1);
   controller.input.value = 'guide';
   elements.get('quickSwitcherInput').dispatchEvent({ type: 'input' });
-  await new Promise((resolve) => setTimeout(resolve, FILE_FILTER_DEBOUNCE_MS + 100));
+  t.mock.timers.tick(FILE_FILTER_DEBOUNCE_MS - 1);
+  assert.deepEqual(controller.filteredFiles, []);
+  t.mock.timers.tick(1);
 
   assert.deepEqual(controller.filteredFiles, ['docs/guide.md']);
 });

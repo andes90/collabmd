@@ -31,16 +31,20 @@ function createView({ onSearchChange } = {}) {
   return view;
 }
 
-test('FileExplorerView debounces search commits to the last value', async (t) => {
+test('FileExplorerView debounces search commits to the last value', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   installDocumentStub(t);
   const committed = [];
   const view = createView({ onSearchChange: (value) => committed.push(value) });
 
   view.handleSearchInput('a');
+  t.mock.timers.tick(FILE_TREE_SEARCH_DEBOUNCE_MS - 1);
   view.handleSearchInput('ab');
   assert.deepEqual(committed, []);
 
-  await new Promise((resolve) => setTimeout(resolve, FILE_TREE_SEARCH_DEBOUNCE_MS + 100));
+  t.mock.timers.tick(FILE_TREE_SEARCH_DEBOUNCE_MS - 1);
+  assert.deepEqual(committed, []);
+  t.mock.timers.tick(1);
   assert.deepEqual(committed, ['ab']);
 });
 
@@ -58,7 +62,8 @@ test('FileExplorerView preserves uncommitted keystrokes across external renders'
   assert.equal(view.searchInput.value, '');
 });
 
-test('FileExplorerView drops a cancelled search instead of committing it', async (t) => {
+test('FileExplorerView drops a cancelled search instead of committing it', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
   installDocumentStub(t);
   const committed = [];
   const view = createView({ onSearchChange: (value) => committed.push(value) });
@@ -66,6 +71,6 @@ test('FileExplorerView drops a cancelled search instead of committing it', async
   view.handleSearchInput('ab');
   view.cancelPendingSearch();
 
-  await new Promise((resolve) => setTimeout(resolve, FILE_TREE_SEARCH_DEBOUNCE_MS + 100));
+  t.mock.timers.tick(FILE_TREE_SEARCH_DEBOUNCE_MS);
   assert.deepEqual(committed, []);
 });
