@@ -71,7 +71,7 @@ Prefer Homebrew or source install? Jump to [Installation options](docs/installat
 - **File upload** — import multiple supported Markdown, HTML, Base, diagram, image, and PDF files into the vault from the file explorer
 - **Markdown with context** — switch between Write, Split, and Read views with live preview, emoji shortcodes, wiki-links, backlinks, quick switcher, and scroll sync
 - **Outline and Comments** — pin and resize either panel without losing your reading position. Filter headings or collapse nested sections in the outline.
-- **Global text search** — search text across supported vault files with ripgrep-backed results grouped by file
+- **Quick search** — press Cmd/Ctrl+K to search filenames, Markdown headings, and file text with up to eight distinct keywords in any order. Longer queries use phrase search. Use Tab to switch to filenames or exact text. Toggle **Aa** (Alt+C) to match case across all three modes. With an empty query, revisit recent files, successful searches with their mode and case settings from this page session, and linked documents.
 - **Source-anchored comments** — comment on lines or selected text with inline markers and preview bubbles, or pin threads to Excalidraw elements
 - **Collaboration built in** — collaborator presence, follow mode, and team chat
 - **Diagram-friendly** — Mermaid fences and standalone `.mmd` / `.mermaid`, PlantUML `.puml` / `.plantuml`, Structurizr `.dsl` C4 workspaces, `.excalidraw`, `.drawio`, readonly PDF previews, and public video embeds in Markdown

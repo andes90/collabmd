@@ -1,3 +1,4 @@
+import { keywordMatch } from '../../domain/search-keywords.js';
 import { stripVaultFileExtension } from '../../domain/file-kind.js';
 
 function createRangeIndices(start, length) {
@@ -44,6 +45,7 @@ export function createFileSearchEntry(filePath) {
     displayName,
     fileName,
     filePath,
+    rawFileName,
     lowerDisplayName: displayName.toLowerCase(),
     lowerFileName: fileName.toLowerCase(),
     lowerPath: String(filePath).toLowerCase(),
@@ -51,13 +53,14 @@ export function createFileSearchEntry(filePath) {
   };
 }
 
-export function findFileSearchMatch(entry, query) {
+export function findFileSearchMatch(entry, query, caseSensitive = false) {
   const fileNameStart = entry.displayName.length - entry.fileName.length;
+  const displayName = caseSensitive ? entry.displayName : entry.lowerDisplayName;
   const searches = [
-    [entry.lowerFileName, fileNameStart, 100],
-    [entry.lowerDisplayName, 0, 50],
-    [entry.lowerRawFileName, fileNameStart, 40],
-    [entry.lowerPath, 0, 25],
+    [caseSensitive ? entry.fileName : entry.lowerFileName, fileNameStart, 100],
+    [displayName, 0, 50],
+    [caseSensitive ? entry.rawFileName : entry.lowerRawFileName, fileNameStart, 40],
+    [caseSensitive ? entry.filePath : entry.lowerPath, 0, 25],
   ];
 
   for (const [text, offset, baseScore] of searches) {
@@ -70,5 +73,43 @@ export function findFileSearchMatch(entry, query) {
     }
   }
 
-  return findFuzzyMatch(entry.lowerDisplayName, query);
+  return findFuzzyMatch(displayName, query);
+}
+
+function withinOneEdit(word, query) {
+  if (Math.abs(word.length - query.length) > 1) return false;
+  let i = 0;
+  while (i < word.length && word[i] === query[i]) i++;
+  if (word.length !== query.length) {
+    return word.slice(i + Number(word.length > query.length)) === query.slice(i + Number(query.length > word.length));
+  }
+  return word.slice(i + 1) === query.slice(i + 1)
+    || (word[i] === query[i + 1] && word[i + 1] === query[i] && word.slice(i + 2) === query.slice(i + 2));
+}
+
+export function matchSwitcherFile(entry, query, words, caseSensitive = false) {
+  const direct = findFileSearchMatch(entry, query, caseSensitive);
+  const path = caseSensitive ? entry.filePath : entry.lowerPath;
+  if (direct && path.includes(query)) return direct;
+  if (words.length > 1) {
+    const rawName = caseSensitive ? entry.rawFileName : entry.lowerRawFileName;
+    const name = keywordMatch(rawName, words);
+    const match = name ?? keywordMatch(path, words);
+    if (match) {
+      const offset = name ? path.length - rawName.length : 0;
+      return {
+        indices: match.positions.flatMap((position, i) => createRangeIndices(offset + position, words[i].length)),
+        score: (name ? 85 : 45) + 1 / match.span,
+      };
+    }
+  }
+  if (!caseSensitive && query.length >= 5 && words.length === 1) {
+    for (const [word] of entry.lowerFileName.matchAll(/[\p{L}\p{N}]+/gu)) {
+      if (withinOneEdit(word, query)) {
+        const start = entry.displayName.length - entry.fileName.length + entry.lowerFileName.indexOf(word);
+        return { indices: createRangeIndices(start, word.length), score: 35 };
+      }
+    }
+  }
+  return direct && { ...direct, score: Math.min(30, direct.score) };
 }

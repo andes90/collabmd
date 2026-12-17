@@ -478,3 +478,38 @@ test('QuickSwitcherController indexes the corpus and caches metadata ranks until
   assert.equal(controller.cachedModifiedTimes, modifiedTimes);
   assert.equal(controller.cachedRecentRanks, recentRanks);
 });
+
+test('quick switcher tolerates swapped words and a single typo in a filename', (t) => {
+  installDocumentStub(t);
+  const controller = new QuickSwitcherController({
+    getFileList: () => ['Database Migration.md', 'Payment Guide.md', 'Notes.md'],
+  });
+  controller.renderResults = () => {};
+  for (const [query, path] of [['migration database', 'Database Migration.md'], ['payemnt', 'Payment Guide.md'], ['paymant', 'Payment Guide.md']]) {
+    controller.input.value = query;
+    controller.filterFiles();
+    assert.deepEqual(controller.filteredFiles, [path]);
+  }
+});
+
+test('All coalesces rapid typing and flushes the latest query before Enter', (t) => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  installDocumentStub(t);
+  const getFileList = t.mock.fn(() => ['old.md', 'guide.md']);
+  const selected = [];
+  const controller = new QuickSwitcherController({ getFileList, onFileSelect: (path) => selected.push(path) });
+  controller.renderResults = () => {};
+  controller.isOpen = true;
+  controller.mode = 'all';
+  for (const value of ['g', 'gu', 'gui']) {
+    controller.input.value = value;
+    controller.input.dispatchEvent({ type: 'input' });
+  }
+  assert.equal(getFileList.mock.callCount(), 0);
+  t.mock.timers.tick(50);
+  assert.equal(getFileList.mock.callCount(), 1);
+  controller.input.value = 'old';
+  controller.input.dispatchEvent({ type: 'input' });
+  controller.input.dispatchEvent({ type: 'keydown', key: 'Enter', preventDefault() {} });
+  assert.deepEqual(selected, ['old.md']);
+});

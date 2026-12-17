@@ -1,5 +1,6 @@
 import { getVaultFileKind } from '../../domain/file-kind.js';
-import { createFileSearchEntry, findFileSearchMatch } from '../domain/file-search.js';
+import { literalPattern, MAX_SEARCH_KEYWORDS, searchKeywords, searchTextCase } from '../../domain/search-keywords.js';
+import { createFileSearchEntry, matchSwitcherFile } from '../domain/file-search.js';
 import {
   DEFAULT_SEARCH_DEBOUNCE_MS,
   QuickSwitcherTextSearchRunner,
@@ -78,6 +79,7 @@ export class QuickSwitcherController {
   constructor({
     getFileList,
     getFileMetadata = () => [],
+    getRelatedFiles = () => [],
     getRecentFiles = () => [],
     getSearchConfig = () => ({}),
     onFileSelect,
@@ -87,6 +89,9 @@ export class QuickSwitcherController {
   }) {
     this.getFileList = getFileList;
     this.getFileMetadata = getFileMetadata;
+    this.getRelatedFiles = getRelatedFiles;
+    this.recentQueries = [];
+    this.rows = [];
     this.getRecentFiles = getRecentFiles;
     this.getSearchConfig = getSearchConfig;
     this.onFileSelect = onFileSelect;
@@ -99,6 +104,9 @@ export class QuickSwitcherController {
     this.resultsList = document.getElementById('quickSwitcherResults');
     this.hint = document.getElementById('quickSwitcherHint');
     this.scope = document.getElementById('quickSwitcherScope');
+    this.textScope = this.scope?.textContent;
+    this.caseSensitive = false;
+    this.caseButton = document.getElementById('quickSwitcherMatchCase');
     this.modeTabs = Array.from(document.querySelectorAll?.('[data-qs-mode]') ?? []);
     const searchConfig = this.getSearchConfig?.() ?? {};
     const textTab = this.modeTabs.find((tab) => tab.dataset.qsMode === 'text');
@@ -135,11 +143,21 @@ export class QuickSwitcherController {
 
   bindEvents() {
     document.addEventListener?.('collabmd:close-custom-modals', this.blockingModalHandler);
-    this.overlay?.addEventListener('close', () => this.handleClose());
+    this.overlay?.addEventListener('close', () => {
+      // A queued close event can arrive after the dialog has reopened.
+      if (!this.overlay.open && this.isOpen) this.handleClose();
+    });
 
-    this.modeTabs.forEach((tab, index) => {
+    this.caseButton?.addEventListener('click', () => {
+      this.setCaseSensitive(!this.caseSensitive);
+      this.handleInput();
+      this.input.focus();
+    });
+
+    const enabledTabs = this.modeTabs.filter((tab) => !tab.disabled);
+    enabledTabs.forEach((tab, index) => {
       tab.addEventListener('click', () => {
-        this.setMode(tab.dataset.qsMode === 'text' ? 'text' : 'files', { preserveInput: true });
+        this.setMode(tab.dataset.qsMode, { preserveInput: true });
         this.input?.focus?.();
       });
       tab.addEventListener('keydown', (event) => {
@@ -148,13 +166,10 @@ export class QuickSwitcherController {
         }
 
         event.preventDefault();
-        const nextIndex = (index + (event.key === 'ArrowRight' ? 1 : -1) + this.modeTabs.length)
-          % this.modeTabs.length;
-        const nextTab = this.modeTabs[nextIndex];
-        if (nextTab.disabled) {
-          return;
-        }
-        this.setMode(nextTab.dataset.qsMode === 'text' ? 'text' : 'files', { preserveInput: true });
+        const nextIndex = (index + (event.key === 'ArrowRight' ? 1 : -1) + enabledTabs.length)
+          % enabledTabs.length;
+        const nextTab = enabledTabs[nextIndex];
+        this.setMode(nextTab.dataset.qsMode, { preserveInput: true });
         nextTab.focus();
       });
     });
@@ -170,7 +185,12 @@ export class QuickSwitcherController {
     });
 
     this.input?.addEventListener('keydown', (e) => {
-      if (this.fileFilterTimer !== null && this.mode === 'files'
+      if (e.altKey && !e.ctrlKey && !e.metaKey && e.code === 'KeyC') {
+        e.preventDefault();
+        this.caseButton?.click();
+        return;
+      }
+      if (this.fileFilterTimer !== null && this.mode !== 'text'
         && ['ArrowDown', 'ArrowUp', 'Enter', 'Tab'].includes(e.key)) {
         this.filterFiles();
       }
@@ -189,8 +209,9 @@ export class QuickSwitcherController {
           break;
         case 'Tab':
           e.preventDefault();
-          if (this.modeTabs.filter((tab) => !tab.disabled).length > 1 && !e.shiftKey) {
-            this.setMode(this.mode === 'files' ? 'text' : 'files', { preserveInput: true });
+          if (enabledTabs.length > 1 && !e.shiftKey) {
+            const current = enabledTabs.findIndex((tab) => tab.dataset.qsMode === this.mode);
+            this.setMode(enabledTabs[(current + 1) % enabledTabs.length].dataset.qsMode, { preserveInput: true });
           } else {
             this.moveSelection(e.shiftKey ? -1 : 1);
           }
@@ -217,7 +238,7 @@ export class QuickSwitcherController {
     this.input.value = '';
     this.selectedIndex = 0;
     this.selectedTextIndex = 0;
-    this.setMode('files', { preserveInput: true });
+    this.setMode(this.modeTabs[0]?.dataset.qsMode ?? 'files', { preserveInput: true });
     this.overlay.showModal();
     this.input?.setAttribute('aria-expanded', 'true');
   }
@@ -237,9 +258,14 @@ export class QuickSwitcherController {
     }
   }
 
+  setCaseSensitive(enabled) {
+    this.caseSensitive = enabled;
+    this.caseButton?.setAttribute('aria-pressed', String(enabled));
+  }
+
   setMode(mode = 'files', { preserveInput = false } = {}) {
     const textTab = this.modeTabs.find((tab) => tab.dataset.qsMode === 'text');
-    const normalizedMode = mode === 'text' && !textTab?.disabled ? 'text' : 'files';
+    const normalizedMode = mode === 'all' || (mode === 'text' && !textTab?.disabled) ? mode : 'files';
     this.mode = normalizedMode;
     this.selectedIndex = 0;
     this.selectedTextIndex = 0;
@@ -255,17 +281,20 @@ export class QuickSwitcherController {
       tab.setAttribute('tabindex', isActive ? '0' : '-1');
     });
 
-    this.scope?.classList.toggle('hidden', normalizedMode !== 'text');
-    this.scope?.setAttribute('aria-hidden', normalizedMode === 'text' ? 'false' : 'true');
+    if (this.scope && normalizedMode === 'text') {
+      this.scope.textContent = this.textScope;
+      this.scope.classList.remove('hidden');
+      this.scope.setAttribute('aria-hidden', 'false');
+    }
 
     if (this.input) {
-      this.input.placeholder = normalizedMode === 'text'
-        ? 'Search text in files...'
-        : 'Search files...';
-      this.input.setAttribute(
-        'aria-label',
-        normalizedMode === 'text' ? 'Search text in files' : 'Search files',
-      );
+      const label = {
+        all: this.getSearchConfig().available ? 'Search files, headings and text' : 'Search files and headings',
+        files: 'Search files',
+        text: 'Search text in files',
+      }[normalizedMode];
+      this.input.placeholder = `${label}...`;
+      this.input.setAttribute('aria-label', label);
     }
 
     this.handleInput();
@@ -285,17 +314,24 @@ export class QuickSwitcherController {
     clearTimeout(this.fileFilterTimer);
     this.fileFilterTimer = setTimeout(() => {
       this.fileFilterTimer = null;
-      if (this.isOpen && this.mode === 'files') {
+      if (this.isOpen && this.mode !== 'text') {
         this.filterFiles();
       }
-    }, FILE_FILTER_DEBOUNCE_MS);
+    }, this.mode === 'all' ? 40 : FILE_FILTER_DEBOUNCE_MS);
   }
 
   filterFiles() {
     clearTimeout(this.fileFilterTimer);
     this.fileFilterTimer = null;
     this.resultsList?.setAttribute('aria-busy', 'false');
-    const query = this.input?.value.trim().toLowerCase().replace(/\s+/gu, ' ') ?? '';
+    const query = searchTextCase(this.input?.value.trim() ?? '', this.caseSensitive).replace(/\s+/gu, ' ');
+    const words = searchKeywords(query);
+    const phrase = words.length === 1 && query.includes(' ');
+    if (this.scope) {
+      this.scope.classList.toggle('hidden', !phrase);
+      this.scope.setAttribute('aria-hidden', String(!phrase));
+      if (phrase) this.scope.textContent = `Searching as a phrase. Use up to ${MAX_SEARCH_KEYWORDS} distinct words to match in any order.`;
+    }
     const allFiles = this.getFileList?.() ?? [];
     if (allFiles !== this.lastFileListRef) {
       this.lastFileListRef = allFiles;
@@ -340,7 +376,7 @@ export class QuickSwitcherController {
     } else {
       const ranked = [];
       for (const entry of this.fileCorpus) {
-        const match = findFileSearchMatch(entry, query);
+        const match = matchSwitcherFile(entry, query, words, this.caseSensitive);
         if (!match) continue;
         this.fileMatches.set(entry.filePath, match);
         ranked.push({
@@ -353,6 +389,7 @@ export class QuickSwitcherController {
       ranked.sort((left, right) => (
         right.score - left.score
         || left.recentRank - right.recentRank
+        || (modifiedTimes.get(right.filePath) ?? 0) - (modifiedTimes.get(left.filePath) ?? 0)
         || (left.lowerPath < right.lowerPath ? -1 : left.lowerPath > right.lowerPath ? 1 : 0)
       ));
 
@@ -362,35 +399,116 @@ export class QuickSwitcherController {
 
     this.fileResultsTruncated = this.fileMatchCount > MAX_VISIBLE_RESULTS;
     this.selectedIndex = 0;
+    this.rows = this.filteredFiles.map((file) => ({ file }));
+    if (this.mode === 'all') {
+      if (query) {
+        this.rows = this.rows.slice(0, 8).map((row) => ({ ...row, section: 'Files' }));
+      } else {
+        this.rows = this.suggestions();
+      }
+    }
     this.renderResults(query);
+    if (this.mode === 'all' && query.length >= 2) this.searchAll(query);
+  }
+
+  suggestions() {
+    const rows = [];
+    const seen = new Set();
+    const addFiles = (paths, section, limit) => {
+      for (const file of paths) {
+        if (seen.has(file) || !this.fileCorpusByPath.has(file)) continue;
+        seen.add(file);
+        rows.push({ file, section });
+        if (--limit === 0) break;
+      }
+    };
+    addFiles(this.cachedRecentRanks.keys(), 'Recently opened', 4);
+    for (const recent of this.recentQueries) rows.push({ ...recent, section: 'Recent searches' });
+    addFiles(this.getRelatedFiles(), 'Related to this document', 4);
+    addFiles(this.filteredFiles, 'Recently modified', MAX_VISIBLE_RESULTS - rows.length);
+    return rows;
+  }
+
+  searchAll(query) {
+    this.textSearchRunner.schedule({
+      query,
+      searchConfig: { available: true },
+      isActive: () => this.isOpen && this.mode === 'all',
+      searchText: (payload) => this.searchText({ ...payload, mode: 'all', caseSensitive: this.caseSensitive }),
+      onState: (message) => {
+        this.resultsList.setAttribute('aria-busy', String(message === 'Searching...'));
+        this.hint.textContent = message;
+        this.hint.classList.remove('hidden');
+      },
+      onResults: (result) => {
+        this.resultsList.setAttribute('aria-busy', 'false');
+        const headings = result.headings ?? [];
+        const byRank = (a, b) => (b.score ?? 0) - (a.score ?? 0)
+          || (this.cachedRecentRanks.get(a.file) ?? NO_RECENT_FILE_RANK) - (this.cachedRecentRanks.get(b.file) ?? NO_RECENT_FILE_RANK)
+          || (this.cachedModifiedTimes.get(b.file) ?? 0) - (this.cachedModifiedTimes.get(a.file) ?? 0)
+          || a.file.localeCompare(b.file);
+        const headingLimit = result.files?.length ? 8 : MAX_VISIBLE_RESULTS - this.rows.length;
+        const visible = headings.toSorted(byRank).slice(0, headingLimit);
+        this.rows.push(...visible.map((match) => ({ ...match, section: 'Headings' })));
+        const headingLines = new Set(visible.map((match) => JSON.stringify([match.file, match.line])));
+        const content = [];
+        for (const group of result.files ?? []) {
+          const snippet = group.snippets.find((item) => !headingLines.has(JSON.stringify([group.file, item.line])));
+          if (!snippet) continue;
+          content.push({
+            ...snippet, file: group.file, kind: group.kind, section: 'Content',
+            matchLength: snippet.matchEnd - snippet.matchStart,
+          });
+        }
+        const remaining = MAX_VISIBLE_RESULTS - this.rows.length;
+        this.rows.push(...content.sort(byRank).slice(0, remaining));
+        this.renderResults(query);
+        if (result.contentUnavailable || result.truncated || headings.length > headingLimit || content.length > remaining) {
+          this.hint.textContent = result.contentUnavailable
+            ? 'Content search unavailable. Showing files and headings.'
+            : 'Showing top results. Add a keyword to narrow your search.';
+          this.hint.classList.remove('hidden');
+        }
+      },
+    });
   }
 
   renderResults(query) {
     if (!this.resultsList) return;
     this.resultsList.innerHTML = '';
 
-    if (this.filteredFiles.length === 0) {
+    if (this.rows.length === 0) {
       this.setActiveDescendant('');
       if (this.hint) {
-        this.hint.textContent = query ? 'No files found' : 'No files in vault';
+        this.hint.textContent = query ? 'No matches found' : 'No files in vault';
         this.hint.classList.remove('hidden');
       }
       return;
     }
 
     if (this.hint) {
-      const hint = this.fileResultsTruncated
-        ? query
+      let hint = '';
+      if (this.mode === 'all') {
+        if (query && this.filteredFiles.length > 8) hint = 'More filename matches in Files';
+      } else if (this.fileResultsTruncated) {
+        hint = query
           ? `Showing the top ${MAX_VISIBLE_RESULTS} of ${this.fileMatchCount} matches. Refine the query to narrow results.`
-          : `Showing the first ${MAX_VISIBLE_RESULTS} of ${this.fileMatchCount} files.`
-        : '';
+          : `Showing the first ${MAX_VISIBLE_RESULTS} of ${this.fileMatchCount} files.`;
+      }
       this.hint.textContent = hint;
       this.hint.classList.toggle('hidden', !hint);
     }
 
     const fragment = document.createDocumentFragment();
 
-    this.filteredFiles.forEach((filePath, index) => {
+    this.rows.forEach(({ file: filePath, section, text, line, query: recent }, index) => {
+      if (section && section !== this.rows[index - 1]?.section) {
+        const label = document.createElement('div');
+        label.className = 'qs-section';
+        label.setAttribute('role', 'presentation');
+        label.textContent = section;
+        fragment.append(label);
+      }
       const item = document.createElement('button');
       item.type = 'button';
       item.className = 'qs-result-item';
@@ -402,25 +520,17 @@ export class QuickSwitcherController {
       item.setAttribute('aria-selected', index === this.selectedIndex ? 'true' : 'false');
       item.dataset.index = String(index);
 
-      const corpusEntry = this.fileCorpusByPath.get(filePath);
-      const fileName = getRawFileName(filePath);
-      const dirPath = corpusEntry ? corpusEntry.dirPath : getDirPath(filePath);
-      const match = this.fileMatches.get(filePath);
-      const matchIndices = corpusEntry ? splitMatchIndices(corpusEntry, match?.indices) : { dirPath: [], fileName: [] };
-
-      const svg = getVaultFileIconSvg(filePath, { className: 'qs-result-icon' });
-      item.append(document.createRange().createContextualFragment(svg));
-      const name = document.createElement('span');
-      name.className = 'qs-result-name';
-      appendHighlightedText(name, fileName, matchIndices.fileName);
-      item.append(name);
-
-      if (dirPath) {
-        const path = document.createElement('span');
-        path.className = 'qs-result-path';
-        path.title = dirPath;
-        appendHighlightedText(path, dirPath, matchIndices.dirPath);
-        item.append(path);
+      if (recent) {
+        const { mode, caseSensitive } = this.rows[index];
+        const name = document.createElement('span');
+        name.className = 'qs-result-name';
+        name.textContent = `↶  ${recent}`;
+        const detail = document.createElement('span');
+        detail.className = 'qs-text-count';
+        detail.textContent = `${mode === 'all' ? 'All' : mode === 'files' ? 'Files' : 'Text'}${caseSensitive ? ' · Aa' : ''}`;
+        item.append(name, detail);
+      } else {
+        this.appendFile(item, filePath, line ? text : null, query, line);
       }
 
       item.addEventListener('click', () => {
@@ -428,16 +538,63 @@ export class QuickSwitcherController {
         this.confirmSelection();
       });
 
-      item.addEventListener('mouseenter', () => {
+      item.addEventListener('mousemove', () => {
+        if (this.selectedIndex === index) return;
         this.selectedIndex = index;
         this.updateSelection();
       });
-
-      fragment.appendChild(item);
+      fragment.append(item);
     });
 
     this.resultsList.appendChild(fragment);
     this.updateSelection();
+  }
+
+  appendFile(item, filePath, text, query, line) {
+    const corpusEntry = this.fileCorpusByPath.get(filePath);
+    const fileName = getRawFileName(filePath);
+    const dirPath = corpusEntry ? corpusEntry.dirPath : getDirPath(filePath);
+    const match = this.fileMatches.get(filePath);
+    const matchIndices = corpusEntry ? splitMatchIndices(corpusEntry, match?.indices) : { dirPath: [], fileName: [] };
+
+    const svg = getVaultFileIconSvg(filePath, { className: 'qs-result-icon' });
+    item.append(document.createRange().createContextualFragment(svg));
+    const name = document.createElement('span');
+    name.className = 'qs-result-name';
+    appendHighlightedText(name, fileName, matchIndices.fileName);
+    item.append(name);
+
+    if (dirPath) {
+      const path = document.createElement('span');
+      path.className = 'qs-result-path';
+      path.title = dirPath;
+      appendHighlightedText(path, dirPath, matchIndices.dirPath);
+      item.append(path);
+    }
+
+    const modified = this.cachedModifiedTimes.get(filePath);
+    if (modified && this.mode === 'all' && !text) {
+      const date = document.createElement('span');
+      date.className = 'qs-text-count';
+      date.textContent = new Date(modified).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+      date.title = `Modified ${new Date(modified).toLocaleString()}`;
+      item.append(date);
+    }
+
+    if (text) {
+      item.classList.add('qs-with-excerpt');
+      const excerpt = document.createElement('span');
+      excerpt.className = 'qs-text-snippet';
+      const indices = [];
+      for (const word of searchKeywords(query)) {
+        for (const match of text.matchAll(literalPattern(word, this.caseSensitive))) {
+          for (let i = 0; i < match[0].length; i++) indices.push(match.index + i);
+        }
+      }
+      excerpt.append(`L${line} · `);
+      appendHighlightedText(excerpt, text, indices);
+      item.append(excerpt);
+    }
   }
 
   abortTextSearch({ invalidate = true } = {}) {
@@ -461,7 +618,7 @@ export class QuickSwitcherController {
       onState: (message) => this.renderTextState(message),
       query,
       searchConfig,
-      searchText: this.searchText,
+      searchText: this.searchText && ((payload) => this.searchText({ ...payload, caseSensitive: this.caseSensitive })),
     });
   }
 
@@ -567,6 +724,7 @@ export class QuickSwitcherController {
   }
 
   moveSelection(delta) {
+    if (this.fileFilterTimer !== null && this.mode !== 'text') this.filterFiles();
     if (this.mode === 'text') {
       if (this.textResultItems.length === 0) return;
       this.selectedTextIndex = (this.selectedTextIndex + delta + this.textResultItems.length) % this.textResultItems.length;
@@ -574,8 +732,8 @@ export class QuickSwitcherController {
       return;
     }
 
-    if (this.filteredFiles.length === 0) return;
-    this.selectedIndex = (this.selectedIndex + delta + this.filteredFiles.length) % this.filteredFiles.length;
+    if (this.rows.length === 0) return;
+    this.selectedIndex = (this.selectedIndex + delta + this.rows.length) % this.rows.length;
     this.updateSelection();
   }
 
@@ -599,20 +757,39 @@ export class QuickSwitcherController {
     this.input?.setAttribute('aria-activedescendant', id);
   }
 
+  rememberQuery() {
+    const query = this.input.value.trim();
+    if (!query || query.length > 120) return;
+    const { mode, caseSensitive } = this;
+    const others = this.recentQueries.filter((item) => (
+      item.query !== query || item.mode !== mode || item.caseSensitive !== caseSensitive
+    ));
+    this.recentQueries = [{ query, mode, caseSensitive }, ...others].slice(0, 3);
+  }
+
   confirmSelection() {
     if (this.mode === 'text') {
       const match = this.textResultItems[this.selectedTextIndex];
       if (match) {
+        this.rememberQuery();
         this.close({ restoreFocus: false });
         this.onTextMatchSelect?.(match);
       }
       return;
     }
 
-    const filePath = this.filteredFiles[this.selectedIndex];
-    if (filePath) {
-      this.close({ restoreFocus: false });
-      this.onFileSelect?.(filePath);
+    const row = this.rows[this.selectedIndex];
+    if (!row) return;
+    if (row.query) {
+      this.input.value = row.query;
+      this.setCaseSensitive(row.caseSensitive);
+      this.setMode(row.mode, { preserveInput: true });
+      this.input.focus();
+      return;
     }
+    this.rememberQuery();
+    this.close();
+    if (row.line) this.onTextMatchSelect?.(row);
+    else this.onFileSelect?.(row.file);
   }
 }
