@@ -1,5 +1,7 @@
 import { defineConfig } from '@playwright/test';
 
+const recordFailures = process.env.CI || process.env.COLLABMD_E2E_RECORD === '1';
+
 const crossBrowserExcalidrawReliabilityProjects = process.env.PLAYWRIGHT_EXCALIDRAW_RELIABILITY_CROSS_BROWSER === '1'
   ? [
     {
@@ -32,8 +34,8 @@ export default defineConfig({
   use: {
     headless: true,
     screenshot: 'only-on-failure',
-    trace: 'retain-on-failure',
-    video: 'retain-on-failure',
+    trace: recordFailures ? 'retain-on-failure' : 'off',
+    video: recordFailures ? 'retain-on-failure' : 'off',
   },
   fullyParallel: false,
   workers: '50%',

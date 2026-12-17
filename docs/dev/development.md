@@ -87,12 +87,14 @@ and is useful after `check`, not as standalone clean-checkout verification.
 `test:e2e:prebuilt` remains a compatibility alias for `test:e2e`; every Playwright
 run builds its own temporary client bundle before starting workers.
 
-Playwright's app fixture starts isolated servers with temporary copies of
-`test-vault/` and that completed client bundle; it does not edit the committed
-fixture vault or read `dist/client/`. In-process test servers use the same private
-build, so concurrent development builds cannot remove assets under running tests.
-Playwright removes the private build after the run.
-Inspect `test-results/` traces, screenshots, and error context before retrying.
+Each Playwright worker starts an isolated server with its own temporary copy of
+`test-vault/`. Workers and in-process test servers share the run's private client
+bundle as read-only assets. Concurrent development builds can replace `dist/client/`
+without affecting tests. Playwright removes the bundle after the run.
+
+Local Playwright runs save screenshots on failure. To also retain failure traces
+and video, run `COLLABMD_E2E_RECORD=1 npm run test:e2e`. CI enables both by default.
+Inspect the available artifacts in `test-results/` before retrying.
 If Chromium fails before launch with an OS/sandbox permission error, resolve the
 execution permission rather than modifying tests or disabling coverage.
 
