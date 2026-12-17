@@ -1,6 +1,7 @@
 export class ClientSocketSession {
   constructor({
     expiresAt = null,
+    maxPendingBytes = 16_777_216,
     onDisconnected = null,
     onFailed = null,
     room,
@@ -18,10 +19,17 @@ export class ClientSocketSession {
     this.initialized = false;
     this.closedBeforeReady = false;
     this.pendingMessages = [];
+    this.pendingBytes = 0;
 
     this.handleMessage = (payload) => {
-      if (this.expireAuthentication()) return;
+      if (this.closedBeforeReady || this.expireAuthentication()) return;
       if (!this.initialized) {
+        this.pendingBytes += payload.byteLength;
+        if (this.pendingBytes > maxPendingBytes || this.pendingMessages.length >= 1024) {
+          this.handleClose();
+          this.ws.close(1009, 'Too much data before room initialization');
+          return;
+        }
         this.pendingMessages.push(payload);
         return;
       }
@@ -33,6 +41,7 @@ export class ClientSocketSession {
       if (!this.initialized) {
         this.closedBeforeReady = true;
         this.pendingMessages.length = 0;
+        this.pendingBytes = 0;
         return;
       }
 
@@ -85,9 +94,9 @@ export class ClientSocketSession {
   }
 
   flushPendingMessages() {
-    while (this.pendingMessages.length > 0) {
-      this.room.handleMessage(this.ws, this.pendingMessages.shift());
-    }
+    for (const payload of this.pendingMessages) this.room.handleMessage(this.ws, payload);
+    this.pendingMessages.length = 0;
+    this.pendingBytes = 0;
   }
 
   disconnect() {

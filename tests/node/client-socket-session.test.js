@@ -146,3 +146,24 @@ test('long-lived sessions expire without overflowing the timer or accepting late
   assert.equal(room.clients.size, 0);
   assert.deepEqual(handled, []);
 });
+
+test('a slow join closes on cumulative queue overflow and skips stale messages', async () => {
+  const ws = createSocket();
+  const room = {
+    clients: new Set([ws]),
+    async addClient() {},
+    removeClient(socket) { this.clients.delete(socket); },
+    handleMessage: () => assert.fail('queued messages must be discarded'),
+    requestClientSync: () => assert.fail('closed socket must not sync'),
+  };
+  const session = new ClientSocketSession({ room, ws, maxPendingBytes: 4 });
+  const joining = session.initialize();
+  ws.emit('message', Buffer.alloc(4));
+  assert.equal(ws.closed.length, 0);
+  ws.emit('message', Buffer.alloc(1));
+  ws.emit('message', Buffer.alloc(1));
+  await joining;
+  assert.deepEqual(ws.closed.map(({ code }) => code), [1009]);
+  assert.equal(session.pendingMessages.length, 0);
+  assert.equal(room.clients.size, 0);
+});

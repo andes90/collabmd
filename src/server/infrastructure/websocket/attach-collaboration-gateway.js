@@ -128,6 +128,7 @@ export function attachCollaborationGateway({
   websocketServer.on('connection', (ws, _req, { expiresAt, room, roomName, targetRegistry, user }) => {
     const session = new ClientSocketSession({
       expiresAt,
+      maxPendingBytes: maxPayload,
       onDisconnected: (disconnectedRoomName) => {
         socketSessions.delete(ws);
         const remaining = targetRegistry.getClientCount(disconnectedRoomName);
