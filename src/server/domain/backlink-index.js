@@ -10,6 +10,8 @@
  * incrementally whenever a file is persisted, created, deleted, or renamed.
  */
 
+import { collectMarkdownOutline } from '../../domain/markdown-outline.js';
+import { keywordMatch, searchKeywords, searchTextCase } from '../../domain/search-keywords.js';
 import { createWikiTargetIndex } from '../../domain/wiki-link-resolver.js';
 import { isMarkdownFilePath } from '../../domain/file-kind.js';
 import {
@@ -33,6 +35,7 @@ export class BacklinkIndex {
     this.setTimeoutFn = setTimeoutFn;
     this.clearTimeoutFn = clearTimeoutFn;
     /** @type {Map<string, Set<string>>} sourcePath → set of resolved target paths */
+    this.headings = new Map();
     this.forward = new Map();
     /** @type {Map<string, Set<string>>} targetPath → set of source paths */
     this.reverse = new Map();
@@ -131,6 +134,7 @@ export class BacklinkIndex {
   }
 
   async _performBuild(workspaceState = null) {
+    this.headings.clear();
     this.forward.clear();
     this.reverse.clear();
     this.contextsBySource.clear();
@@ -234,6 +238,10 @@ export class BacklinkIndex {
    * Handle file rename — re-map all index entries from oldPath to newPath.
    */
   onFileRenamed(oldPath, newPath, { refreshIndex = true } = {}) {
+    if (this.headings.has(oldPath)) {
+      this.headings.set(newPath, this.headings.get(oldPath));
+      this.headings.delete(oldPath);
+    }
     // Move cached contexts for the renamed source file.
     if (this.contextsBySource.has(oldPath)) {
       const sourceContexts = this.contextsBySource.get(oldPath);
@@ -437,9 +445,39 @@ export class BacklinkIndex {
     return results;
   }
 
+  async searchHeadings(query, { caseSensitive = false } = {}) {
+    if (query.trim().length < 2) return [];
+    await this.flushScheduledBuild();
+    const normalized = searchTextCase(query, caseSensitive);
+    const words = searchKeywords(normalized);
+    const matches = [];
+    const compare = (a, b) => b.score - a.score || a.text.length - b.text.length;
+    for (const [file, headings] of this.headings) {
+      const path = searchTextCase(file, caseSensitive);
+      const missing = words.filter((word) => !path.includes(word));
+      for (const { text, line } of headings) {
+        const heading = searchTextCase(text, caseSensitive);
+        const full = keywordMatch(heading, words);
+        if (!full && (!missing.length || !keywordMatch(heading, missing))) continue;
+        const score = heading === normalized ? 4 : full ? 2 + 1 / full.span : 1;
+        const match = { file, kind: 'markdown', line, score, text };
+        if (matches.length === 30 && compare(match, matches.at(-1)) >= 0) continue;
+        matches.push(match);
+        matches.sort(compare);
+        if (matches.length > 30) matches.pop();
+      }
+    }
+    return matches;
+  }
+
   // --- Private methods ---
 
   _indexFile(filePath, content, { targetPathAliases = new Map() } = {}) {
+    const headings = collectMarkdownOutline(content);
+    // V8 slices can otherwise keep the entire source document alive in the index.
+    for (const heading of headings) heading.text = Buffer.from(heading.text, 'utf16le').toString('utf16le');
+    if (headings.length) this.headings.set(filePath, headings);
+    else this.headings.delete(filePath);
     const resolvedTargets = new Set();
     const contextsByTarget = new Map();
     const rawTargetKeys = new Set();
@@ -484,6 +522,7 @@ export class BacklinkIndex {
   }
 
   _removeForwardLinks(filePath) {
+    this.headings.delete(filePath);
     this.contextsBySource.delete(filePath);
     this._rawTargets.remove(filePath);
 

@@ -432,3 +432,32 @@ test('BacklinkIndex batches workspace changes behind a single wiki-target refres
 
   assert.equal(refreshCount, 1);
 });
+
+test('heading search follows edits, renames and deletions without reading files again', async () => {
+  const vaultFileStore = new StubVaultStore([
+    ['Checkout.md', '---\nowner: team\n---\n## Retry policy\n~~~\n# Hidden\n~~~'],
+  ]);
+  const index = new BacklinkIndex({ vaultFileStore });
+  await index.build();
+  assert.deepEqual(await index.searchHeadings('hidden'), []);
+  assert.equal((await index.searchHeadings('retry checkout'))[0].line, 4);
+  index.onFileRenamed('Checkout.md', 'Orders.md');
+  assert.equal((await index.searchHeadings('policy retry'))[0].file, 'Orders.md');
+  index.updateFile('Orders.md', 'New policy\n==========');
+  assert.deepEqual(await index.searchHeadings('retry'), []);
+  assert.equal((await index.searchHeadings('new'))[0].line, 1);
+  index.onFileDeleted('Orders.md');
+  assert.deepEqual(await index.searchHeadings('policy'), []);
+  assert.equal(vaultFileStore.readCount, 1);
+});
+
+test('bounded heading search keeps late exact matches and preserves Unicode', async () => {
+  const index = new BacklinkIndex({ vaultFileStore: new StubVaultStore([]) });
+  const title = '🔍 Décisions financières';
+  index.updateFile('notes.md', '# Décisions for next year\n'.repeat(50) + '# ' + title);
+  const matches = await index.searchHeadings('décisions');
+  assert.equal(matches.length, 30);
+  assert.equal((await index.searchHeadings(title))[0].text, title);
+  index.updateFile('notes.md', '# Décisions for next year\n'.repeat(50) + '# Décisions');
+  assert.equal((await index.searchHeadings('décisions'))[0].line, 51);
+});
