@@ -48,7 +48,7 @@
     "test:excalidraw:stress": "node scripts/run-excalidraw-reliability-stress.mjs",
     "test:guardrails": "node --test tests/node/guardrails/*.test.js",
     "test:integration": "npm run build && npm run test:integration:prebuilt",
-    "test:integration:prebuilt": "node --test --test-force-exit --test-concurrency=2 tests/node/integration/*.test.js",
+    "test:integration:prebuilt": "node --test --test-force-exit --test-concurrency=2 --test-global-setup=./tests/node/helpers/integration-setup.js tests/node/integration/*.test.js",
     "test:unit": "npm run build && node --test --test-force-exit tests/node/*.test.js",
     "tunnel": "node scripts/cloudflare-tunnel.mjs"
   },
