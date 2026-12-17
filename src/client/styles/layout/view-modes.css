@@ -66,21 +66,22 @@
 }
 
 @media (min-width: 769px) {
-  .editor-layout[data-view="preview"]:has(.markdown-toolbar:not(.hidden)) .preview-width-toggle {
-    display: inline-flex;
-  }
+  .editor-layout:is([data-view="preview"], [data-view="split"]):has(.markdown-toolbar:not(.hidden)) {
+    .preview-width-toggle {
+      display: inline-flex;
+    }
 
-  .editor-layout[data-view="preview"][data-preview-width="wide"]:has(.markdown-toolbar:not(.hidden)) .preview-body {
-    --preview-content-max-width: 1200px;
-  }
+    &[data-preview-width="wide"] .preview-body {
+      --preview-content-max-width: 1200px;
+    }
 
-  .editor-layout[data-view="preview"][data-preview-width="full"]:has(.markdown-toolbar:not(.hidden)) .preview-body {
-    --preview-content-max-width: 100%;
-  }
+    &[data-preview-width="full"] .preview-body {
+      --preview-content-max-width: 100%;
+    }
 
-  .editor-layout[data-view="preview"]:is([data-preview-width="wide"], [data-preview-width="full"]):has(.markdown-toolbar:not(.hidden))
-    .preview-content :is(li, figcaption, .frontmatter-block) {
-    max-width: none;
+    &:is([data-preview-width="wide"], [data-preview-width="full"]) .preview-content :is(p, li, figcaption, .frontmatter-block) {
+      max-width: none;
+    }
   }
 
   .editor-layout[data-view="split"] .editor-pane {
@@ -90,6 +91,24 @@
 
   .editor-layout[data-view="split"] {
     --preview-floating-outline-width: clamp(260px, 50%, var(--panel-outline-width));
+  }
+
+  .editor-layout[data-view="split"]:has(.markdown-toolbar:not(.hidden)) .preview-pane > .pane-header {
+    container: preview-header / inline-size;
+  }
+
+  @container preview-header (max-width: 260px) {
+    .pane-label {
+      display: none;
+    }
+
+    .pane-header-actions {
+      margin-inline-start: auto;
+    }
+
+    .ui-button--compact {
+      padding-inline: var(--space-1);
+    }
   }
 
   .editor-pane:has(.markdown-toolbar:not(.hidden)) {

@@ -547,8 +547,8 @@ test('pins and resizes Outline without covering Split, and restores preferences 
   await expect(panel).toBeHidden();
 });
 
-test('remembers content width only for desktop Markdown Read mode', async ({ page }) => {
-  await page.setViewportSize({ width: 1920, height: 900 });
+test('shares Markdown content width between desktop Read and Split modes', async ({ page }) => {
+  await page.setViewportSize({ width: 2200, height: 900 });
   const text = 'Long lines should fill the selected reading width. '.repeat(16);
   await writeVaultFileAndResetCollab(page, {
     path: 'reading-width.md',
@@ -587,9 +587,26 @@ test('remembers content width only for desktop Markdown Read mode', async ({ pag
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await page.locator('.view-btn[data-view="split"]').click();
-  await expect(toggle).toBeHidden();
+  await expect(toggle).toBeVisible();
+  await expect(content).toHaveCSS('max-width', '100%');
+  await page.locator('#resizer').press('Home');
+  await expect.poll(async () => (await content.boundingBox()).width).toBeGreaterThan(1200);
+  await expectTextToFillWidth();
+  await toggle.click();
+  await menu.getByRole('button', { name: 'Default' }).click();
   await expect(content).toHaveCSS('max-width', '700px');
+  await toggle.click();
+  await menu.getByRole('button', { name: 'Wide' }).click();
+  await expect(content).toHaveCSS('width', '1200px');
+  await expectTextToFillWidth();
+  await page.locator('#resizer').press('End');
+  await expect.poll(async () => (await content.boundingBox()).width).toBeLessThan(700);
+  await page.setViewportSize({ width: 1000, height: 900 });
+  await expect(toggle).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('#outlineToggle')).toBeInViewport({ ratio: 1 });
+  await page.setViewportSize({ width: 2200, height: 900 });
   await page.locator('.view-btn[data-view="preview"]').click();
+  await expect(content).toHaveCSS('width', '1200px');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(toggle).toBeHidden();
   await expect(content).toHaveCSS('max-width', '768px');
