@@ -701,12 +701,24 @@ test('can reverse scroll direction in both panes of a narrow split view', async 
     await expect.poll(() => page.locator('#previewContent').getAttribute('data-render-phase')).toBe('ready');
     const bounds = await pane.boundingBox();
     await page.mouse.move(bounds.x + 8, bounds.y + bounds.height / 2);
-    const beforeUp = await pane.evaluate((element) => element.scrollTop);
+    // Pending sync and diagram layout can still move the pane after render readiness.
+    const settledTop = () => pane.evaluate(async (element) => {
+      let top = element.scrollTop;
+      let stableFrames = 0;
+      for (let frame = 0; frame < 120; frame += 1) {
+        await new Promise(requestAnimationFrame);
+        stableFrames = element.scrollTop === top ? stableFrames + 1 : 0;
+        top = element.scrollTop;
+        if (stableFrames === 3) return top;
+      }
+      throw new Error(`Scroll did not settle in 120 frames. Last scrollTop was ${top}.`);
+    });
+    const beforeUp = await settledTop();
     await page.mouse.wheel(0, -700);
-    await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeLessThan(beforeUp - 100);
-    const beforeDown = await pane.evaluate((element) => element.scrollTop);
+    await expect.poll(settledTop).toBeLessThan(beforeUp - 100);
+    const beforeDown = await settledTop();
     await page.mouse.wheel(0, 350);
-    await expect.poll(() => pane.evaluate((element) => element.scrollTop)).toBeGreaterThan(beforeDown + 100);
+    await expect.poll(settledTop).toBeGreaterThan(beforeDown + 100);
   }
 });
 

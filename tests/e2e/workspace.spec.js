@@ -18,6 +18,9 @@ import {
   stubPlantUmlRender,
 } from './helpers/app-fixture.js';
 
+// Each worker has its own server and vault, reset before every test.
+test.describe.configure({ mode: 'parallel' });
+
 function createPdfFixture({ pageCount = 1, text = 'EmbedPDF preview', outline = [] } = {}) {
   const contentStream = `BT /F1 18 Tf 48 180 Td (${text}) Tj ET`;
   const pageReferences = Array.from({ length: pageCount }, (_, index) => `${index + 3} 0 R`);
@@ -1337,47 +1340,16 @@ test('moves files between folders by drag and drop in the sidebar', async ({ pag
   await expect(page.locator(`#fileTree .file-tree-file[data-path="${sourceFilePath}"]`)).toBeVisible();
   await expect(page.locator('#fileTree .file-tree-dir[data-path="notes"]')).toBeVisible();
 
-  let moved = false;
-  for (let attempt = 0; attempt < 4; attempt += 1) {
-    await dragFileTreeFileToDirectory(page, {
-      sourceFilePath,
-      targetDirectoryPath: 'notes',
-    });
-
-    moved = await page.evaluate(async (pathValue) => {
-      const response = await fetch(`/api/file?path=${encodeURIComponent(pathValue)}`);
-      return response.ok;
-    }, movedFilePath);
-    if (moved) {
-      break;
-    }
-
-    try {
-      await expect.poll(async () => page.evaluate(async (pathValue) => {
-        const response = await fetch(`/api/file?path=${encodeURIComponent(pathValue)}`);
-        return response.ok;
-      }, movedFilePath), { timeout: 1250 }).toBeTruthy();
-      moved = true;
-      break;
-    } catch {
-      // Retry the drag; WebKit/Chromium can occasionally miss the first drop event.
-    }
-  }
-
-  expect(moved).toBe(true);
+  await dragFileTreeFileToDirectory(page, { sourceFilePath, targetDirectoryPath: 'notes' });
+  await expect.poll(async () => {
+    const response = await page.request.get(`/api/file?path=${encodeURIComponent(movedFilePath)}`);
+    return response.ok();
+  }, { timeout: 20000 }).toBe(true);
 
   await expect(page.locator('#activeFileName')).toContainText(fileName);
   await expect(page.locator('#fileTree')).toContainText('notes');
   await expect(page.locator('#fileTree')).toContainText(fileName);
   await expect(page.locator('#fileTree .file-tree-file').filter({ hasText: fileName })).toHaveCount(1);
-  await expect.poll(async () => (
-    page.evaluate(async (pathValue) => {
-      const response = await fetch(`/api/file?path=${encodeURIComponent(pathValue)}`);
-      return response.ok;
-    }, movedFilePath)
-  ), {
-    timeout: 20000,
-  }).toBe(true);
 });
 
 test('moves files back to the vault root through the root drop target', async ({ page }) => {
@@ -1409,44 +1381,17 @@ test('moves files back to the vault root through the root drop target', async ({
   }, nestedFilePath);
   await expect(rootDropZone).toBeHidden();
 
-  for (let attempt = 0; attempt < 2; attempt += 1) {
-    await dragFileTreeFileToRoot(page, { sourceFilePath: nestedFilePath });
-
-    const movedToRoot = await page.evaluate(async (pathValue) => {
-      const response = await fetch(`/api/file?path=${encodeURIComponent(pathValue)}`);
-      return response.ok;
-    }, rootFilePath);
-    if (movedToRoot) {
-      break;
-    }
-
-    await page.waitForTimeout(200);
-  }
+  await dragFileTreeFileToRoot(page, { sourceFilePath: nestedFilePath });
 
   await expect(page.locator('#activeFileName')).toContainText(fileName);
-  await expect.poll(async () => (
-    page.evaluate(async ({ nestedPath, rootPath }) => {
-      const rootResponse = await fetch(`/api/file?path=${encodeURIComponent(rootPath)}`);
-      const nestedResponse = await fetch(`/api/file?path=${encodeURIComponent(nestedPath)}`);
-      return JSON.stringify({
-        nestedExists: nestedResponse.ok,
-        rootExists: rootResponse.ok,
-      });
-    }, {
-      nestedPath: nestedFilePath,
-      rootPath: rootFilePath,
-    })
-  ), {
-    timeout: 20000,
-  }).toContain('"rootExists":true');
-  await expect.poll(async () => (
-    page.evaluate(async (pathValue) => {
-      const nestedResponse = await fetch(`/api/file?path=${encodeURIComponent(pathValue)}`);
-      return nestedResponse.status;
-    }, nestedFilePath)
-  ), {
-    timeout: 20000,
-  }).toBe(404);
+  await expect.poll(async () => {
+    const response = await page.request.get(`/api/file?path=${encodeURIComponent(rootFilePath)}`);
+    return response.ok();
+  }, { timeout: 20000 }).toBe(true);
+  await expect.poll(async () => {
+    const response = await page.request.get(`/api/file?path=${encodeURIComponent(nestedFilePath)}`);
+    return response.status();
+  }, { timeout: 20000 }).toBe(404);
 });
 
 test('rejects dragging a folder into one of its descendants', async ({ page }) => {
