@@ -1,14 +1,18 @@
-import { expect, it } from 'vitest';
+import { beforeAll, expect, it } from 'vitest';
+import { page } from 'vitest/browser';
 import * as Y from 'yjs';
 
 import '../../src/client/styles/style.css';
 import { EditorViewAdapter } from '../../src/client/infrastructure/editor-view-adapter.js';
 import sample from '../../test-vault/sample-full.md?raw';
 
-it.each(['provisional', 'collaborative'])('keeps diagram syntax colored while scrolling a %s editor', async (mode) => {
+beforeAll(() => page.viewport(1100, 800));
+
+it.concurrent.each(['provisional', 'collaborative'])('keeps diagram syntax colored while scrolling a %s editor', async (mode) => {
   const host = document.createElement('div');
   host.className = 'editor-container';
-  host.style.cssText = 'width:540px;height:700px';
+  host.style.cssText = 'position:absolute;top:0;width:540px;height:700px';
+  host.style.left = mode === 'provisional' ? '0' : '540px';
   document.body.append(host);
   const adapter = new EditorViewAdapter({ editorContainer: host, initialTheme: 'dark' });
   const ydoc = new Y.Doc();
@@ -24,6 +28,10 @@ it.each(['provisional', 'collaborative'])('keeps diagram syntax colored while sc
     }
     await document.fonts.ready;
     const scroller = adapter.getScrollContainer();
+    const rect = scroller.getBoundingClientRect();
+    expect(rect.left).toBeGreaterThanOrEqual(0);
+    expect(rect.right).toBeLessThanOrEqual(window.innerWidth);
+    expect(adapter.editorView.inView).toBe(true);
     const uncoloredLines = new Set();
     let diagramLinesSeen = 0;
 
