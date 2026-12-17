@@ -18,9 +18,32 @@ export function captureReadingPosition(container) {
   return null;
 }
 
+function initializePreviewWidth(layout, container, preferences, mobile) {
+  const menu = layout.querySelector('#previewWidth');
+  const buttons = menu.querySelectorAll('button');
+  const apply = (width) => {
+    layout.dataset.previewWidth = width;
+    for (const button of buttons) {
+      button.setAttribute('aria-pressed', String(button.value === width));
+    }
+  };
+  apply(preferences.getPreviewWidth());
+  for (const button of buttons) {
+    button.addEventListener('click', () => {
+      const restore = captureReadingPosition(container);
+      apply(button.value);
+      restore?.();
+      preferences.setPreviewWidth(button.value);
+      menu.hidePopover();
+    });
+  }
+  mobile.addEventListener('change', () => menu.hidePopover());
+}
+
 export function initializePreviewPanels(layout, preferences, mobile) {
   const preview = layout.querySelector('.preview-pane');
   const container = preview.querySelector('.preview-container');
+  initializePreviewWidth(layout, container, preferences, mobile);
   const panels = Array.from(layout.querySelectorAll('[data-preview-panel]'), (panel) => {
     const name = panel.dataset.previewPanel;
     const pin = panel.querySelector('.preview-panel-pin');

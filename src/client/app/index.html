@@ -570,6 +570,28 @@
                       <div class="backlinks-list"></div>
                     </div>
                   </div>
+                  <button type="button" class="ui-button ui-button--ghost ui-button--compact preview-width-toggle" popovertarget="previewWidth" aria-label="Content width" title="Content width">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M2 4v16M22 4v16M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"></path>
+                    </svg>
+                  </button>
+                  <div id="previewWidth" class="preview-width-menu" popover="auto" role="group" aria-labelledby="previewWidthLabel">
+                    <span id="previewWidthLabel">Content width</span>
+                    <div class="ui-segmented-control">
+                      <button type="button" class="ui-segmented-btn" value="default">
+                        <svg width="36" height="18" aria-hidden="true"><path d="M11 4h14M11 9h14M11 14h14"></path></svg>
+                        Default
+                      </button>
+                      <button type="button" class="ui-segmented-btn" value="wide">
+                        <svg width="36" height="18" aria-hidden="true"><path d="M6 4h24M6 9h24M6 14h24"></path></svg>
+                        Wide
+                      </button>
+                      <button type="button" class="ui-segmented-btn" value="full">
+                        <svg width="36" height="18" aria-hidden="true"><path d="M1 4h34M1 9h34M1 14h34"></path></svg>
+                        Full
+                      </button>
+                    </div>
+                  </div>
                   <button class="ui-button ui-button--ghost ui-button--compact ui-button--toggle hidden" id="commentsToggle" aria-controls="commentsDrawer" aria-expanded="false" title="Toggle comments">
                     <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>

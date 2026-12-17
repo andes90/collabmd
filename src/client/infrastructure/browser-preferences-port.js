@@ -1,9 +1,11 @@
 const MAX_RECENT_FILES = 20;
 const VIEW_MODES = new Set(['editor', 'preview', 'split']);
+const PREVIEW_WIDTHS = new Set(['default', 'wide', 'full']);
 const KEYS = {
   cursorNames: 'collabmd-editor-cursor-names',
   fileTreeShowExtensions: 'collabmd-file-tree-show-extensions',
   lineWrapping: 'collabmd-editor-line-wrap',
+  previewWidth: 'collabmd-preview-width',
   recentFiles: 'collabmd-recent-files',
   sidebarVisible: 'collabmd-sidebar-visible',
   userName: 'collabmd-user-name',
@@ -36,6 +38,15 @@ export class BrowserPreferencesPort {
 
   setViewMode(view) {
     if (VIEW_MODES.has(view)) this._write(KEYS.viewMode, view);
+  }
+
+  getPreviewWidth() {
+    const width = this._read(KEYS.previewWidth);
+    return PREVIEW_WIDTHS.has(width) ? width : 'default';
+  }
+
+  setPreviewWidth(width) {
+    if (PREVIEW_WIDTHS.has(width)) this._write(KEYS.previewWidth, width);
   }
 
   getPreviewPanel(name) {

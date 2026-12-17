@@ -27,6 +27,17 @@ test('BrowserPreferencesPort defaults Vim mode to disabled and persists the opt-
   assert.equal(storage.getItem('collabmd-editor-vim-mode'), 'true');
 });
 
+test('preview width defaults safely and only persists known presets', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+  assert.equal(preferences.getPreviewWidth(), 'default');
+  preferences.setPreviewWidth('wide');
+  preferences.setPreviewWidth('invalid');
+  assert.equal(preferences.getPreviewWidth(), 'wide');
+  storage.setItem('collabmd-preview-width', 'invalid');
+  assert.equal(preferences.getPreviewWidth(), 'default');
+});
+
 test('preview panels store independent pins and widths and ignore malformed widths', () => {
   const storage = createStorage();
   const preferences = new BrowserPreferencesPort({ storage });

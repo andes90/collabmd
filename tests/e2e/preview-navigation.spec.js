@@ -547,6 +547,54 @@ test('pins and resizes Outline without covering Split, and restores preferences 
   await expect(panel).toBeHidden();
 });
 
+test('remembers content width only for desktop Markdown Read mode', async ({ page }) => {
+  await page.setViewportSize({ width: 1920, height: 900 });
+  const text = 'Long lines should fill the selected reading width. '.repeat(16);
+  await writeVaultFileAndResetCollab(page, {
+    path: 'reading-width.md',
+    content: `---\ntitle: Reading width\n---\n\n${text}\n\n- ${text}\n\n1. ${text}`,
+  });
+  await openFile(page, 'reading-width.md');
+  const toggle = page.getByRole('button', { name: 'Content width' });
+  const menu = page.getByRole('group', { name: 'Content width' });
+  const content = page.locator('#previewContent');
+  const expectTextToFillWidth = async () => {
+    const paragraph = await content.locator('p').first().boundingBox();
+    expect(paragraph.width).toBeGreaterThan(1100);
+    for (const selector of ['ul > li', 'ol > li', '.frontmatter-block']) {
+      const block = await content.locator(selector).first().boundingBox();
+      expect(block.x + block.width, selector).toBeCloseTo(paragraph.x + paragraph.width, 0);
+    }
+  };
+  await page.locator('.view-btn[data-view="preview"]').click();
+  await expect(content).toHaveCSS('max-width', '768px');
+  await toggle.click();
+  await expect(menu.getByRole('button', { name: 'Default' })).toHaveAttribute('aria-pressed', 'true');
+  await menu.getByRole('button', { name: 'Wide' }).press('Enter');
+  await expect(menu).toBeHidden();
+  await expect(toggle).toBeFocused();
+  await expect(content).toHaveCSS('width', '1200px');
+  await expectTextToFillWidth();
+  await toggle.click();
+  await menu.getByRole('button', { name: 'Full' }).click();
+  await expect.poll(async () => (await content.boundingBox()).width).toBeGreaterThan(1200);
+  await expectTextToFillWidth();
+  await page.reload();
+  await expect(toggle).toBeVisible();
+  await expect(content).toHaveCSS('max-width', '100%');
+  await toggle.click();
+  await expect(menu.getByRole('button', { name: 'Full' })).toHaveAttribute('aria-pressed', 'true');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await page.locator('.view-btn[data-view="split"]').click();
+  await expect(toggle).toBeHidden();
+  await expect(content).toHaveCSS('max-width', '700px');
+  await page.locator('.view-btn[data-view="preview"]').click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(toggle).toBeHidden();
+  await expect(content).toHaveCSS('max-width', '768px');
+});
+
 test('preserves the reading position when text wraps beside the outline', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' });
   await page.setViewportSize({ width: 1100, height: 640 });
@@ -574,6 +622,9 @@ test('preserves the reading position when text wraps beside the outline', async 
   await page.getByRole('separator', { name: 'Resize outline' }).press('End');
   expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
   await page.locator('#outlineClose').click();
+  expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
+  await page.getByRole('button', { name: 'Content width' }).click();
+  await page.locator('#previewWidth').getByRole('button', { name: 'Full' }).click();
   expect(Math.abs(await offset() - 8)).toBeLessThanOrEqual(2);
 });
 

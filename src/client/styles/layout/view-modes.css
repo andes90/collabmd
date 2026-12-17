@@ -21,7 +21,68 @@
   --backlinks-dock-width: min(320px, calc(100% - var(--space-12)));
 }
 
+.preview-width-toggle {
+  display: none;
+  anchor-name: --preview-width-toggle;
+}
+
+.preview-width-menu {
+  position: fixed;
+  inset: 6rem 1rem auto auto;
+  top: calc(anchor(--preview-width-toggle bottom, 6rem) + var(--space-1));
+  right: anchor(--preview-width-toggle right, 1rem);
+  margin: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface-raised);
+  color: var(--color-text);
+  box-shadow: var(--shadow-lg);
+  font-size: var(--text-ui-sm);
+  font-weight: 600;
+}
+
+.preview-width-menu:popover-open {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.preview-width-menu .ui-segmented-btn {
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  min-width: 4.5rem;
+}
+
+.preview-width-menu svg {
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+}
+
+.preview-width-menu [aria-pressed="true"] svg {
+  color: var(--color-primary);
+}
+
 @media (min-width: 769px) {
+  .editor-layout[data-view="preview"]:has(.markdown-toolbar:not(.hidden)) .preview-width-toggle {
+    display: inline-flex;
+  }
+
+  .editor-layout[data-view="preview"][data-preview-width="wide"]:has(.markdown-toolbar:not(.hidden)) .preview-body {
+    --preview-content-max-width: 1200px;
+  }
+
+  .editor-layout[data-view="preview"][data-preview-width="full"]:has(.markdown-toolbar:not(.hidden)) .preview-body {
+    --preview-content-max-width: 100%;
+  }
+
+  .editor-layout[data-view="preview"]:is([data-preview-width="wide"], [data-preview-width="full"]):has(.markdown-toolbar:not(.hidden))
+    .preview-content :is(li, figcaption, .frontmatter-block) {
+    max-width: none;
+  }
+
   .editor-layout[data-view="split"] .editor-pane {
     --split-editor-flex: 1;
     flex: var(--split-editor-flex);
