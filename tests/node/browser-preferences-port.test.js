@@ -78,3 +78,23 @@ test('BrowserPreferencesPort keeps recent files newest-first and bounded', () =>
   assert.equal(preferences.getRecentFiles().length, 20);
   assert.equal(preferences.getRecentFiles()[0], 'file-24.md');
 });
+
+test('table widths keep the 100 most recently customized tables and discard resets', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+  for (let i = 0; i < 100; i += 1) {
+    preferences.setTableWidths(String(i), [100, null]);
+  }
+  assert.equal(preferences.getTableWidths().size, 100);
+  preferences.setTableWidths('0', [200, null]);
+  preferences.setTableWidths('100', [null, 140]);
+  const saved = new BrowserPreferencesPort({ storage }).getTableWidths();
+  assert.equal(saved.size, 100);
+  assert.deepEqual(saved.get('0'), [200, null]);
+  assert.equal(saved.has('1'), false);
+  assert.deepEqual(saved.get('100'), [null, 140]);
+  preferences.setTableWidths('0', [null, null]);
+  assert.equal(preferences.getTableWidths().has('0'), false);
+  storage.setItem('collabmd-table-widths', 'invalid');
+  assert.equal(preferences.getTableWidths().size, 0);
+});

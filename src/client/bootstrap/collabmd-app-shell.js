@@ -61,6 +61,7 @@ import { GitDiffViewController } from '../presentation/git-diff-view-controller.
 import { GitPanelController } from '../presentation/git-panel-controller.js';
 import { LayoutController } from '../presentation/layout-controller.js';
 import { OutlineController } from '../presentation/outline-controller.js';
+import { attachTableResizers } from '../presentation/preview-table-resizers.js';
 import { ScrollSyncController } from '../presentation/scroll-sync-controller.js';
 import { ThemeController } from '../presentation/theme-controller.js';
 import { ToastController } from '../presentation/toast-controller.js';
@@ -362,6 +363,13 @@ export class CollabMdAppShell {
     this.imageLightbox = new ImageLightboxController({
       previewElement: this.elements.previewContent,
     });
+    const onPreviewLayoutChange = () => {
+      this.scrollSyncController.invalidatePreviewBlocks();
+      this.applyPendingPreviewRouteAnchor({ behavior: 'auto', clearMissing: false });
+      this.schedulePreviewLayoutSync({ delayMs: 0 });
+      this.refreshCommentUiLayout();
+    };
+    let detachTableResizers;
     this.previewRenderer = new PreviewRenderer({
       setActionIcon: setDiagramActionButtonIcon,
       getContent: () => this.getPreviewSource(),
@@ -384,22 +392,24 @@ export class CollabMdAppShell {
         this.excalidrawEmbed.reconcileEmbeds(this.elements.previewContent, { isLargeDocument: stats.isLargeDocument });
         this.scrollSyncController.setLargeDocumentMode(stats.isLargeDocument);
         this.syncPreviewControls();
+        detachTableResizers = attachTableResizers(this.elements.previewContent, {
+          documentKey: [getActiveVaultId(this.runtimeConfig), this.currentFilePath],
+          preferences: this.preferences,
+          onChange: onPreviewLayoutChange,
+        });
         this.applyPendingPreviewRouteAnchor({ behavior: 'auto', clearMissing: true });
 
         this.schedulePreviewLayoutSync({ delayMs: 0 });
         this.refreshCommentUiLayout();
       },
       onBeforeRenderCommit: () => {
+        detachTableResizers?.();
+        detachTableResizers = null;
         this.videoEmbed.detachForCommit();
         this.drawioEmbed.detachForCommit();
         this.excalidrawEmbed.detachForCommit();
       },
-      onPreviewLayoutChange: () => {
-        this.scrollSyncController.invalidatePreviewBlocks();
-        this.applyPendingPreviewRouteAnchor({ behavior: 'auto', clearMissing: false });
-        this.schedulePreviewLayoutSync({ delayMs: 0 });
-        this.refreshCommentUiLayout();
-      },
+      onPreviewLayoutChange,
       outlineController: this.outlineController,
       plantUmlRenderClient: this.vaultApiClient,
       previewContainer: this.elements.previewContainer,

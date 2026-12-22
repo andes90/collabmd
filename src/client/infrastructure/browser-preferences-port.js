@@ -1,4 +1,5 @@
 const MAX_RECENT_FILES = 20;
+const MAX_CUSTOM_TABLES = 100;
 const VIEW_MODES = new Set(['editor', 'preview', 'split']);
 const PREVIEW_WIDTHS = new Set(['default', 'wide', 'full']);
 const KEYS = {
@@ -8,6 +9,7 @@ const KEYS = {
   previewWidth: 'collabmd-preview-width',
   recentFiles: 'collabmd-recent-files',
   sidebarVisible: 'collabmd-sidebar-visible',
+  tableWidths: 'collabmd-table-widths',
   userName: 'collabmd-user-name',
   viewMode: 'collabmd-editor-view-mode',
   vimMode: 'collabmd-editor-vim-mode',
@@ -47,6 +49,25 @@ export class BrowserPreferencesPort {
 
   setPreviewWidth(width) {
     if (PREVIEW_WIDTHS.has(width)) this._write(KEYS.previewWidth, width);
+  }
+
+  getTableWidths() {
+    try {
+      const entries = JSON.parse(this._read(KEYS.tableWidths, '[]'));
+      return new Map(entries.filter((entry) => (
+        Array.isArray(entry) && typeof entry[0] === 'string' && Array.isArray(entry[1])
+      )));
+    } catch {
+      return new Map();
+    }
+  }
+
+  setTableWidths(key, widths, previousKey) {
+    const tables = this.getTableWidths();
+    tables.delete(previousKey);
+    tables.delete(key);
+    if (widths.some(Number.isFinite)) tables.set(key, widths);
+    this._write(KEYS.tableWidths, JSON.stringify([...tables].slice(-MAX_CUSTOM_TABLES)));
   }
 
   getPreviewPanel(name) {

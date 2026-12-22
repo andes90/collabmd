@@ -12,6 +12,7 @@ import {
 } from '../../domain/wiki-link-resolver.js';
 import { classifyPublicVideoEmbed } from '../../domain/video-embed.js';
 import { assignHeadingIds, findMarkdownSection } from '../domain/markdown-headings.js';
+import { hashString } from '../domain/preview-hash.js';
 import { highlightFence } from '../domain/highlight-runtime.js';
 import { escapeHtml } from '../domain/vault-utils.js';
 import { extractYamlFrontmatter } from '../../domain/yaml-frontmatter.js';
@@ -22,16 +23,6 @@ const WIKI_TEXT_PATTERN = /!\[\[([^\]|#]+\.(?:base|excalidraw|drawio|mmd|mermaid
 
 function renderToken(renderer, tokens, index, options, env, self) {
   return renderer?.(tokens, index, options, env, self) ?? self.renderToken(tokens, index, options);
-}
-
-function hashString(source = '') {
-  let hash = 2166136261;
-  for (let index = 0; index < source.length; index += 1) {
-    hash ^= source.charCodeAt(index);
-    hash = Math.imul(hash, 16777619);
-  }
-
-  return (hash >>> 0).toString(36);
 }
 
 function normalizePreviewTypography(content = '') {
