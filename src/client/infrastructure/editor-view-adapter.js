@@ -223,6 +223,41 @@ const remoteUpdateFlashField = StateField.define({
   provide: (field) => EditorView.decorations.from(field),
 });
 
+const commentHighlightDecorateEffect = StateEffect.define();
+const COMMENT_HIGHLIGHT_COLOR_RE = /^#[\da-f]{3,8}$/iu;
+
+function commentHighlightMark(color) {
+  return Decoration.mark({
+    class: 'cm-comment-highlight',
+    ...(COMMENT_HIGHLIGHT_COLOR_RE.test(String(color ?? ''))
+      ? { attributes: { style: `--comment-highlight-color: ${color};` } }
+      : {}),
+  });
+}
+
+const commentHighlightField = StateField.define({
+  create: () => Decoration.none,
+  update(decorations, transaction) {
+    let nextDecorations = decorations.map(transaction.changes);
+
+    for (const effect of transaction.effects) {
+      if (!effect.is(commentHighlightDecorateEffect)) {
+        continue;
+      }
+      const ranges = [];
+      for (const { color, from, to } of effect.value) {
+        if (Number.isSafeInteger(from) && Number.isSafeInteger(to) && to > from) {
+          ranges.push(commentHighlightMark(color).range(from, to));
+        }
+      }
+      nextDecorations = ranges.length > 0 ? Decoration.set(ranges, true) : Decoration.none;
+    }
+
+    return nextDecorations;
+  },
+  provide: (field) => EditorView.decorations.from(field),
+});
+
 function isBracketBeforeCaret(range, state) {
   return state.selection.ranges.some((selectionRange) =>
     selectionRange.empty && range.to === selectionRange.head
@@ -564,6 +599,7 @@ export class EditorViewAdapter {
       this.syntaxThemeCompartment.of(this.initialTheme === 'dark' ? oneDark : lightSyntaxTheme),
       this.lineWrappingCompartment.of(this.lineWrappingEnabled ? EditorView.lineWrapping : []),
       remoteUpdateFlashField,
+      commentHighlightField,
       this.createUpdateListener(),
     ];
 
@@ -1013,6 +1049,46 @@ export class EditorViewAdapter {
       Math.min(Math.max(Math.round(anchor.startLine ?? 1), 1), state.doc.lines),
     );
     return getEditorLineClientRect(editorView, targetLine.from);
+  }
+
+  /**
+   * Draws one CodeMirror mark decoration per commented anchor (optionally
+   * tinted with the thread creator's color). Anchors use the same shapes as
+   * getAnchorClientRect: text anchors carry document positions, line anchors
+   * highlight their whole line.
+   */
+  setCommentHighlights(entries = []) {
+    const editorView = this.editorView;
+    const state = editorView?.state;
+    if (!editorView || !state) {
+      return;
+    }
+
+    const value = [];
+    for (const { anchor, color } of entries) {
+      if (!anchor) {
+        continue;
+      }
+      const kind = anchor.anchorKind || anchor.kind || 'line';
+      let from = null;
+      let to = null;
+      if (kind === 'text') {
+        from = Math.min(Math.max(Math.round(anchor.startIndex ?? 0), 0), state.doc.length);
+        to = Math.min(Math.max(Math.round(anchor.endIndex ?? from), from), state.doc.length);
+      }
+      if (from === null || to === null || to <= from) {
+        const line = state.doc.line(
+          Math.min(Math.max(Math.round(anchor.startLine ?? 1), 1), state.doc.lines),
+        );
+        from = line.from;
+        to = line.to;
+      }
+      if (to > from) {
+        value.push({ color, from, to });
+      }
+    }
+
+    editorView.dispatch({ effects: commentHighlightDecorateEffect.of(value) });
   }
 
   getSelectionChipClientRect(anchor) {

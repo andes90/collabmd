@@ -636,6 +636,85 @@ describe('CommentUiController browser behavior', () => {
     expect(chip).not.toBeNull();
     expect(Number.parseFloat(chip.style.top)).toBeLessThan(96);
   });
+  it('shows a fallback anchor highlight for line anchors only in author mode', () => {
+    const setup = createController();
+    controller = setup.controller;
+
+    const sourceLine = document.createElement('p');
+    sourceLine.dataset.sourceLine = '1';
+    sourceLine.dataset.sourceLineEnd = '1';
+    sourceLine.textContent = 'Line 1';
+    sourceLine.getBoundingClientRect = () => createRect({ left: 40, top: 40, width: 180, height: 24 });
+    setup.previewElement.appendChild(sourceLine);
+    controller.setThreads([{
+      anchor: { endLine: 1, quote: 'Line 1', startLine: 1 },
+      createdAt: 1,
+      createdByColor: '#22c55e',
+      createdByName: 'Alice',
+      id: 'thread-1',
+      messages: [{ body: 'First comment', createdAt: 2, id: 'message-1', reactions: [], userColor: '#22c55e', userName: 'Alice' }],
+    }]);
+
+    document.documentElement.dataset.commentHighlight = 'author';
+    try {
+      controller.renderPreviewLayer();
+      const highlight = setup.previewElement.querySelector('.comment-preview-highlight');
+      expect(highlight).not.toBeNull();
+      expect(highlight.style.getPropertyValue('--comment-highlight-color')).toBe('#22c55e');
+
+      document.documentElement.dataset.commentHighlight = 'subtle';
+      controller.renderPreviewLayer();
+      expect(setup.previewElement.querySelector('.comment-preview-highlight')).toBeNull();
+    } finally {
+      delete document.documentElement.dataset.commentHighlight;
+    }
+  });
+
+  it('tints preview highlights and editor badges with the thread creator color', () => {
+    const setup = createController();
+    controller = setup.controller;
+
+    const sourceLine = document.createElement('p');
+    sourceLine.dataset.sourceLine = '1';
+    sourceLine.dataset.sourceLineEnd = '1';
+    sourceLine.textContent = 'Line 1';
+    sourceLine.getBoundingClientRect = () => createRect({ left: 40, top: 40, width: 180, height: 24 });
+    setup.previewElement.appendChild(sourceLine);
+    controller.setThreads([{
+      anchor: {
+        anchorKind: 'text',
+        endIndex: 6,
+        endLine: 1,
+        kind: 'text',
+        quote: 'Line 1',
+        startIndex: 0,
+        startLine: 1,
+      },
+      createdAt: 1,
+      createdByColor: '#22c55e',
+      createdByName: 'Alice',
+      id: 'thread-1',
+      messages: [{ body: 'First comment', createdAt: 2, id: 'message-1', reactions: [], userColor: '#22c55e', userName: 'Alice' }],
+    }]);
+
+    const highlightEntries = [];
+    controller.session.setCommentHighlights = (entries) => highlightEntries.push(...entries);
+
+    controller.refreshLayout();
+
+    expect(highlightEntries).toHaveLength(1);
+    expect(highlightEntries[0]).toMatchObject({
+      anchor: { endIndex: 6, startIndex: 0 },
+      color: '#22c55e',
+    });
+
+    const highlight = setup.previewElement.querySelector('.comment-preview-highlight');
+    expect(highlight).not.toBeNull();
+    expect(highlight.style.getPropertyValue('--comment-highlight-color')).toBe('#22c55e');
+    const badge = controller.editorLayer.querySelector('.comment-editor-badge');
+    expect(badge).not.toBeNull();
+    expect(badge.style.getPropertyValue('--comment-highlight-color')).toBe('#22c55e');
+  });
 });
 
 describe('CommentUiController preview creation', () => {

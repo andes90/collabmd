@@ -1188,6 +1188,10 @@
   overflow-wrap: anywhere;
 }
 
+[data-table-wrap="off"] .preview-content .table-wrapper :is(th, td) {
+  white-space: nowrap;
+}
+
 .preview-content .table-wrapper th {
   position: relative;
 }

@@ -1,4 +1,4 @@
-import { expect, openFile, replaceEditorContent, test } from './helpers/app-fixture.js';
+import { expect, openFile, replaceEditorContent, test, waitForPreview } from './helpers/app-fixture.js';
 
 test('wraps long Markdown table cells within the preview', async ({ page }) => {
   await openFile(page, 'sample-full.md', { waitFor: 'preview' });
@@ -124,4 +124,33 @@ test('preserves a drag interrupted by a collaborator editing the document', asyn
   } finally {
     await peer.close();
   }
+});
+
+test('keeps cells on one line when table wrapping is disabled in settings', async ({ page }) => {
+  await page.addInitScript(() => window.localStorage.setItem('collabmd-table-wrap', 'false'));
+  await openFile(page, 'sample-full.md', { waitFor: 'preview' });
+
+  const wrapper = page.locator('#previewContent .table-wrapper').first();
+  await wrapper.scrollIntoViewIfNeeded();
+  expect(await wrapper.locator('td').first().evaluate((cell) => getComputedStyle(cell).whiteSpace)).toBe('nowrap');
+  expect(await page.evaluate(() => document.documentElement.dataset.tableWrap)).toBe('off');
+});
+
+test('table wrapping can be toggled from the settings dialog', async ({ page }) => {
+  await openFile(page, 'sample-full.md', { waitFor: 'preview' });
+
+  const cell = page.locator('#previewContent .table-wrapper').first().locator('td').first();
+  await cell.scrollIntoViewIfNeeded();
+  await expect(cell).not.toHaveCSS('white-space', 'nowrap');
+
+  await page.locator('#toolbarOverflowToggle').click();
+  await page.locator('#userSettingsBtn').click();
+  await expect(page.locator('#userSettingsDialog')).toBeVisible();
+  await page.locator('#settingsTableWrap').uncheck();
+  await expect(page.locator('#previewContent .table-wrapper').first().locator('td').first()).toHaveCSS('white-space', 'nowrap');
+  await page.locator('[data-user-settings-close]').click();
+
+  await page.reload();
+  await waitForPreview(page);
+  await expect(page.locator('#previewContent .table-wrapper').first().locator('td').first()).toHaveCSS('white-space', 'nowrap');
 });
