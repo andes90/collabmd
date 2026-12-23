@@ -112,6 +112,43 @@ test('keeps preview and outline aligned when scrolling list-heavy editor content
   expect(targetPreviewOffset).toBeLessThan(220);
 });
 
+for (const mobile of [false, true]) {
+  test(`keeps the selected Read heading in Write on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }) => {
+    if (mobile) await page.setViewportSize({ width: 390, height: 844 });
+    await writeVaultFileAndResetCollab(page, {
+      path: 'read-to-write.md',
+      content: '# Start\n\n' + 'Paragraph\n\n'.repeat(240) + '## Middle\n\nResume here\n\n' + 'Body\n\n'.repeat(200) + '## Last\n\nEnd',
+    });
+    await openFile(page, 'read-to-write.md', { waitFor: 'preview' });
+    const read = page.locator(mobile ? '#mobileViewToggle' : '.view-btn[data-view="preview"]');
+    const write = page.locator(mobile ? '#mobileViewToggle' : '.view-btn[data-view="editor"]');
+    if (!mobile) await read.click();
+    for (const title of ['Middle', 'Last']) {
+      if (title === 'Last') await read.click();
+      await page.locator('#outlineToggle').click();
+      await page.locator('#outlineNav').getByRole('button', { name: title, exact: true }).click();
+      await expect(page.locator('#previewContent h2', { hasText: title })).toBeInViewport();
+      await write.click();
+      const line = page.locator('.cm-line', { hasText: '## ' + title });
+      await expect(line).toBeInViewport();
+      if (title === 'Middle') {
+        await expect.poll(() => line.evaluate((el) => (
+          Math.abs(el.getBoundingClientRect().top - el.closest('.cm-scroller').getBoundingClientRect().top)
+        ))).toBeLessThan(20);
+      }
+    }
+
+    await read.click();
+    await page.locator('#outlineToggle').click();
+    await page.locator('#outlineNav').getByRole('button', { name: 'Last', exact: true }).click();
+    await page.locator('#previewContent p', { hasText: 'Resume here' }).evaluate((el) => {
+      el.scrollIntoView({ block: 'start', behavior: 'instant' });
+    });
+    await write.click();
+    await expect(page.locator('.cm-line', { hasText: 'Resume here' })).toBeInViewport();
+  });
+}
+
 test('scrolls the editor to the selected heading when navigating from the outline', async ({ page }) => {
   await openFile(page, 'README.md');
 

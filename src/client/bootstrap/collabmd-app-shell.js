@@ -339,8 +339,8 @@ export class CollabMdAppShell {
           this.unfoldPreviewHeading(heading);
         }
         if (!Number.isFinite(sourceLine)) return;
-        this.scrollSyncController.notePreviewNavigation(250);
-        this.session?.scrollToLine(sourceLine, 0);
+        this.scrollSyncController.notePreviewNavigation(250, headingId);
+        if (this.layoutController.currentView !== 'preview') this.session?.scrollToLine(sourceLine, 0);
       },
       onWillOpen: () => this.commentUi?.closeDrawer(),
     });
@@ -417,6 +417,7 @@ export class CollabMdAppShell {
       toastController: this.toastController,
     });
     this.themeController = new ThemeController({ onChange: (theme) => this.handleThemeChange(theme) });
+    let readingLine = null;
     this.layoutController = new LayoutController({
       panelPreferences: this.preferences,
       preferredView: this.preferences.getViewMode() || 'split',
@@ -424,12 +425,22 @@ export class CollabMdAppShell {
       onMeasureEditor: () => this.session?.requestMeasure(),
       onPreferredViewChange: (view) => this.preferences.setViewMode(view),
       onViewChange: () => {
+        if (Number.isFinite(readingLine)) {
+          this.session?.scrollToLine(readingLine, 0);
+          readingLine = null;
+        }
         if (!this.currentFilePath && !this._staticPreviewDocument) {
           return;
         }
         this.previewRenderer.queueRender();
       },
-      onViewRequest: (view) => this.handleLayoutViewRequest(view),
+      onViewRequest: (view) => {
+        if (this.handleLayoutViewRequest(view) === false) return false;
+        if (this.layoutController.currentView === 'preview' && view !== 'preview' && isMarkdownFilePath(this.currentFilePath)) {
+          readingLine = this.scrollSyncController.getReadingLine();
+        }
+        return true;
+      },
     });
     this.scrollSyncController = new ScrollSyncController({
       getEditorLineNumber: () => this.session?.getTopVisibleLineNumber(0.35) ?? 1,

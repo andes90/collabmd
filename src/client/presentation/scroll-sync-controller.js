@@ -59,6 +59,7 @@ export class ScrollSyncController {
     this.previewBlocksReadyCallbacks = [];
     this.largeDocumentMode = false;
     this.lastInteractionSource = 'editor';
+    this.previewHeadingId = null;
     this.scrollInputSource = null;
     this.suspendedUntil = 0;
     this.listenerController = null;
@@ -69,6 +70,7 @@ export class ScrollSyncController {
       // Layout and hydration can emit scroll events long after a frame lock expires.
       // Only input in the other pane transfers control of scroll synchronization.
       this.scrollInputSource = source;
+      this.previewHeadingId = null;
       this.lastInteractionSource = source === this.editorScroller ? 'editor' : 'preview';
       // A collaborator's input takes priority over pending programmatic scrolling.
       this.pendingSync = null;
@@ -133,6 +135,7 @@ export class ScrollSyncController {
 
     this.editorListenerController?.abort();
     this.editorScroller = editorScroller;
+    this.previewHeadingId = null;
     this.scrollInputSource = null;
     if (!this.editorScroller) {
       this.editorListenerController = null;
@@ -275,7 +278,8 @@ export class ScrollSyncController {
     runRealignment();
   }
 
-  notePreviewNavigation(durationMs = 250) {
+  notePreviewNavigation(durationMs = 250, headingId = null) {
+    this.previewHeadingId = headingId;
     this.lastInteractionSource = 'preview';
     this.scrollInputSource = null;
     this.pendingSync = null;
@@ -324,7 +328,7 @@ export class ScrollSyncController {
   }
 
   sync(source, target, { preferApproximateMapping = false } = {}) {
-    if (!source || !target || this.scrollUnlockFrames.has(source) || this.isSuspended()) {
+    if (!source?.clientHeight || !target?.clientHeight || this.scrollUnlockFrames.has(source) || this.isSuspended()) {
       return;
     }
 
@@ -394,7 +398,16 @@ export class ScrollSyncController {
     return clamp(block.top + (previewSpan * progress) - focusOffset, 0, maxScrollTop);
   }
 
-  getEditorLineNumberForPreviewScroll() {
+  getReadingLine() {
+    const heading = this.previewHeadingId && document.getElementById(this.previewHeadingId);
+    if (heading && this.previewElement.contains(heading)) {
+      const offset = heading.getBoundingClientRect().top - this.previewContainer.getBoundingClientRect().top;
+      if (offset >= -1 && offset < this.previewContainer.clientHeight) return Number(heading.dataset.sourceLine);
+    }
+    return this.getEditorLineNumberForPreviewScroll(1);
+  }
+
+  getEditorLineNumberForPreviewScroll(focusOffset = null) {
     if (!this.previewContainer) {
       return null;
     }
@@ -404,7 +417,7 @@ export class ScrollSyncController {
       return null;
     }
 
-    const previewTop = this.previewContainer.scrollTop + getViewportFocusOffset(this.previewContainer);
+    const previewTop = this.previewContainer.scrollTop + (focusOffset ?? getViewportFocusOffset(this.previewContainer));
     const { block, index } = this.findBlockForScrollTop(blocks, previewTop);
     const previewSpan = this.getPreviewSpan(blocks, index);
     const sourceSpan = Math.max(block.end - block.start, 1);

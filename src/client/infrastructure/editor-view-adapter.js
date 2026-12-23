@@ -1040,6 +1040,12 @@ export class EditorViewAdapter {
     );
 
     scroller.scrollTo({ top: nextScrollTop });
+    if (viewportRatio === 0 && scroller.clientHeight > viewportOffset) {
+      // Keep the immediate jump, then correct estimated heights as CodeMirror measures distant lines.
+      this.editorView.dispatch({
+        effects: EditorView.scrollIntoView(line.from, { y: 'start', yMargin: viewportOffset }),
+      });
+    }
     return true;
   }
 
