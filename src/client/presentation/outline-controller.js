@@ -148,6 +148,7 @@ export class OutlineController {
     const headings = previewContent?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [];
 
     const focusedId = this.navigation.contains(document.activeElement) ? document.activeElement.dataset.target : null;
+    const ancestors = [];
     const rows = Array.from(headings, (heading, index) => {
       if (!heading.id) {
         heading.id = `heading-${index}-${heading.textContent.trim().toLowerCase()
@@ -173,9 +174,12 @@ export class OutlineController {
       });
       const row = document.createElement('div');
       row.className = 'outline-row';
-      row.dataset.level = button.dataset.level;
+      const level = Number(button.dataset.level);
+      while (ancestors.at(-1) >= level) ancestors.pop();
+      row.style.setProperty('--outline-depth', ancestors.length);
+      ancestors.push(level);
       const next = headings[index + 1];
-      if (next && Number(next.tagName[1]) > Number(button.dataset.level)) {
+      if (next && Number(next.tagName[1]) > level) {
         const fold = document.createElement('button');
         fold.type = 'button';
         fold.className = 'outline-fold';

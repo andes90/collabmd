@@ -31,6 +31,8 @@
 }
 
 .outline-nav {
+  --outline-indent: var(--space-4);
+  --outline-gutter: var(--space-6);
   min-height: 0;
   overflow-x: hidden;
   overflow-y: auto;
@@ -40,15 +42,23 @@
 }
 
 .outline-row {
+  --outline-depth: 0;
   position: relative;
-  padding-left: var(--space-6);
+  margin-left: calc(var(--outline-depth) * var(--outline-indent));
+  padding-left: var(--outline-gutter);
+  border-radius: var(--radius-sm);
 }
 
-.outline-row[data-level='2'] { margin-left: 6px; }
-.outline-row[data-level='3'] { margin-left: 12px; }
-.outline-row[data-level='4'] { margin-left: 18px; }
-.outline-row[data-level='5'] { margin-left: 24px; }
-.outline-row[data-level='6'] { margin-left: 30px; }
+/* Draw one guide per ancestor, aligned with its disclosure button. */
+.outline-row::before {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  right: calc(100% - var(--outline-gutter) / 2);
+  width: calc(var(--outline-depth) * var(--outline-indent));
+  background: repeating-linear-gradient(to right, var(--color-divider) 0 1px, transparent 1px var(--outline-indent));
+  pointer-events: none;
+}
 
 .outline-fold {
   position: absolute;
@@ -56,8 +66,8 @@
   left: 0;
   display: grid;
   place-items: center;
-  width: var(--space-6);
-  height: var(--control-h-sm);
+  width: var(--outline-gutter);
+  height: 27px;
   border: 0;
   border-radius: var(--radius-sm);
   background: transparent;
@@ -79,11 +89,9 @@
 }
 
 .outline-item {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
+  display: block;
   width: 100%;
-  padding: 6px var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) 0;
   border: none;
   border-radius: var(--radius-sm);
   background: none;
@@ -93,26 +101,21 @@
   cursor: pointer;
   transition: color var(--transition-interactive), background var(--transition-interactive);
   font-size: var(--text-ui-sm);
-  line-height: 1.45;
+  line-height: 1.46;
 }
 
-.outline-item::before {
-  content: 'H' attr(data-level) / '';
-  flex: none;
-  font: 400 var(--text-caption) var(--font-mono);
-  color: var(--color-text-muted);
+.outline-row:hover {
+  background: var(--color-surface-2);
 }
 
-.outline-item[data-level='1'],
-.outline-item[data-level='2'] {
-  font-weight: 600;
-  color: var(--color-text);
+.outline-row:has(.outline-item.active) {
+  background: color-mix(in srgb, var(--color-text) 9%, transparent);
 }
 
 .outline-fold:hover,
-.outline-item:hover {
+.outline-item:hover,
+.outline-item.active {
   color: var(--color-text);
-  background: var(--color-surface-2);
 }
 
 .outline-fold:focus-visible,
@@ -120,29 +123,17 @@
   outline-offset: -2px;
 }
 
-.outline-item.active {
-  box-shadow: inset 3px 0 var(--color-primary);
-  background: var(--surface-accent-soft);
-  color: var(--color-primary);
-}
-
-.outline-item.active::before {
-  color: inherit;
-}
-
 @media (max-width: 768px), (any-pointer: coarse) {
-  .outline-row {
-    padding-left: var(--space-8);
+  .outline-nav {
+    --outline-gutter: var(--space-8);
   }
 
   .outline-fold {
-    width: var(--space-8);
-    height: var(--control-target-min);
+    height: var(--control-h-sm);
   }
 
   .outline-item {
-    padding-block: var(--space-3);
-    font-size: var(--text-ui-md);
+    min-height: var(--control-h-sm);
   }
 }
 

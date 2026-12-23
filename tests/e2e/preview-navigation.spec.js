@@ -527,6 +527,10 @@ test('folds nested outline sections without hiding search matches or changing th
   await page.locator('#outlineToggle').click();
   const fold = (name) => page.getByRole('button', { name: `Subheadings of ${name}`, exact: true });
   const items = page.locator('#outlineNav .outline-item:visible');
+  await expect(items).toHaveCount(6);
+  const positions = await items.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().x));
+  expect(positions[3] - positions[2]).toBe(positions[1] - positions[0]);
+  expect(positions[1]).toBeGreaterThan(positions[0]);
   await fold('Design').press('Enter');
   await expect(fold('Design')).toHaveAttribute('aria-expanded', 'false');
   await fold('Research').click();

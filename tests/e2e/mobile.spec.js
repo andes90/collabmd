@@ -177,6 +177,26 @@ test.describe('mobile outline', () => {
     await expect(error).toBeHidden();
   });
 
+  test('matches Files row density and keeps the fold button aligned with its heading', async ({ page }) => {
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    const sidebar = await ensureMobileSidebarVisible(page);
+    const file = sidebar.locator('.file-tree-item').first();
+    const { fontSize, minHeight } = await file.evaluate((item) => {
+      const style = getComputedStyle(item);
+      return { fontSize: style.fontSize, minHeight: style.minHeight };
+    });
+    await page.locator('#sidebarClose').click();
+    await page.locator('#outlineToggle').click();
+    const heading = page.locator('#outlineNav .outline-item').first();
+    await expect(heading).toHaveCSS('font-size', fontSize);
+    await expect(heading).toHaveCSS('height', minHeight);
+    const fold = page.locator('#outlineNav .outline-fold').first();
+    await expect(fold).toHaveCSS('height', minHeight);
+    await fold.click();
+    await expect(fold).toHaveAttribute('aria-expanded', 'false');
+    await expect(page.locator('#outlinePanel')).toBeVisible();
+  });
+
   test('keeps Outline in place and jumps to edited headings without leaving the editor', async ({ page }) => {
     await openFile(page, 'README.md', { waitFor: 'preview' });
     const buttons = page.locator('#mobileActions').getByRole('button');
