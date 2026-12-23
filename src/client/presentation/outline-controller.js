@@ -5,6 +5,7 @@ const PREVIEW_SCROLL_INPUT_EVENTS = ['wheel', 'touchstart', 'pointerdown', 'keyd
 
 export class OutlineController {
   constructor({
+    getEditorLine,
     mobileBreakpointQuery = window.matchMedia('(max-width: 768px)'),
     onNavigateToHeading,
     onWillOpen,
@@ -15,6 +16,7 @@ export class OutlineController {
     this.collapsedHeadings = new Set();
     this.pinnedHeadingId = null;
     this.userScrolledSincePin = false;
+    this.getEditorLine = getEditorLine;
     this.onNavigateToHeading = onNavigateToHeading;
     this.onWillOpen = onWillOpen;
     this.panel = document.getElementById('outlinePanel');
@@ -88,11 +90,11 @@ export class OutlineController {
   setOpenState(nextState) {
     if (nextState === this.outlineOpen) return;
     const restore = captureReadingPosition(this.previewContainer);
+    this.outlineOpen = nextState;
     if (nextState) {
       this.onWillOpen?.();
     }
 
-    this.outlineOpen = nextState;
     this.panel?.classList.toggle('hidden', !this.outlineOpen);
     this.toggleButton?.classList.toggle('active', this.outlineOpen);
     this.panel?.setAttribute('aria-hidden', String(!this.outlineOpen));
@@ -107,7 +109,7 @@ export class OutlineController {
 
     if (this.filter) this.filter.value = '';
     this.navigation?.replaceChildren();
-    this.cleanup();
+    this.cleanup({ preservePinnedHeading: this.pinnedHeadingId && this.getEditorLine?.() != null });
   }
 
   filterHeadings({ revealActive = true } = {}) {
@@ -140,10 +142,7 @@ export class OutlineController {
       return;
     }
 
-    if (!this.outlineOpen) {
-      this.cleanup();
-      return;
-    }
+    if (!this.outlineOpen) return;
 
     const previewContent = document.getElementById('previewContent');
     const headings = previewContent?.querySelectorAll('h1, h2, h3, h4, h5, h6') ?? [];
@@ -252,15 +251,6 @@ export class OutlineController {
       this.previewContainer.addEventListener(type, this.handlePreviewScrollInput, { passive: true });
     });
 
-    const pinnedHeading = this.getPinnedHeading();
-    if (pinnedHeading) {
-      this.setActiveItem(pinnedHeading.id, {
-        behavior: 'auto',
-        scrollIntoView: true,
-      });
-      return;
-    }
-
     this.updateActiveHeading();
   }
 
@@ -280,8 +270,9 @@ export class OutlineController {
       return;
     }
 
+    const editorLine = this.getEditorLine?.();
     const pinnedHeading = this.getPinnedHeading();
-    if (pinnedHeading && (!this.userScrolledSincePin || this.shouldKeepPinnedHeadingActive(pinnedHeading))) {
+    if (pinnedHeading && this.shouldKeepPinnedHeadingActive(pinnedHeading, editorLine)) {
       this.setActiveItem(pinnedHeading.id, {
         behavior: 'auto',
         scrollIntoView: true,
@@ -291,11 +282,11 @@ export class OutlineController {
 
     this.pinnedHeadingId = null;
     this.userScrolledSincePin = false;
-    const focusLine = this.previewContainer.scrollTop;
+    const focusLine = editorLine ?? this.previewContainer.scrollTop;
     let activeHeading = this.headings[0];
 
     for (const heading of this.headings) {
-      const headingOffset = this.getHeadingScrollTop(heading);
+      const headingOffset = editorLine == null ? this.getHeadingScrollTop(heading) : Number(heading.dataset.sourceLine);
       if (headingOffset > focusLine) {
         break;
       }
@@ -327,7 +318,12 @@ export class OutlineController {
     return this.headings.find((heading) => heading.id === this.pinnedHeadingId) ?? null;
   }
 
-  shouldKeepPinnedHeadingActive(heading) {
+  shouldKeepPinnedHeadingActive(heading, editorLine) {
+    if (editorLine != null) {
+      const line = Number(heading.dataset.sourceLine);
+      return line >= editorLine && line <= this.getEditorLine(1);
+    }
+    if (!this.userScrolledSincePin) return true;
     if (!this.previewContainer || !heading?.isConnected) {
       return false;
     }

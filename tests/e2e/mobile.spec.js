@@ -170,6 +170,55 @@ test.describe('mobile outline', () => {
     await expect(error).toBeHidden();
   });
 
+  test('keeps Outline in place and jumps to edited headings without leaving the editor', async ({ page }) => {
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    const buttons = page.locator('#mobileActions').getByRole('button');
+    const positions = () => buttons.evaluateAll((items) => items.map((item) => item.getBoundingClientRect().x));
+    const previewPositions = await positions();
+    await page.locator('#mobileViewToggle').click();
+    await waitForEditor(page);
+    expect(await positions()).toEqual(previewPositions);
+
+    const body = 'Paragraph\n\n'.repeat(60);
+    await replaceEditorContent(page, `# Start\n\n${body}## Next section\n\n${body}`);
+    const toggle = page.locator('#outlineToggle');
+    await toggle.click();
+    const panel = page.locator('#outlinePanel');
+    await expect(panel).toBeVisible();
+    const target = panel.getByRole('button', { name: 'Next section' });
+    await target.click();
+    await expect(panel).toBeHidden();
+    await expect(page.locator('#editorPane .cm-line', { hasText: 'Next section' })).toBeInViewport();
+    await expect(toggle).toBeFocused();
+    await toggle.click();
+    await expect(target).toHaveAttribute('aria-current', 'location');
+    await page.locator('#outlineClose').click();
+    await expect(page.locator('#editorPane')).toBeVisible();
+  });
+
+  test('jumps on the first tap and tracks the selected section through the end of a long note', async ({ page }) => {
+    await writeVaultFileAndResetCollab(page, {
+      path: 'long-outline.md',
+      content: '# Start\n\n' + 'Paragraph\n\n'.repeat(240) + '## Middle\n\n' + 'Body\n\n'.repeat(200) + '## Last\n\nEnd',
+    });
+    await openFile(page, 'long-outline.md', { waitFor: 'preview' });
+    await page.locator('#mobileViewToggle').click();
+    await waitForEditor(page);
+    const toggle = page.locator('#outlineToggle');
+    await toggle.click();
+    for (const title of ['Middle', 'Last']) {
+      const heading = page.locator('#outlineNav').getByRole('button', { name: title, exact: true });
+      await heading.click();
+      await expect(page.locator('.cm-line', { hasText: title })).toBeInViewport();
+      await toggle.click();
+      await expect(heading).toHaveAttribute('aria-current', 'location');
+    }
+    await page.locator('#outlineClose').click();
+    await page.locator('.cm-scroller').evaluate((el) => { el.scrollTop = 0; });
+    await toggle.click();
+    await expect(page.locator('#outlineNav [aria-current="location"]')).toHaveText('Start');
+  });
+
   test('closes the outline after selecting a section on mobile', async ({ page }) => {
     await openFile(page, 'README.md', { waitFor: 'preview' });
     await expect(page.locator('#editorLayout')).toHaveAttribute('data-view', 'preview');
@@ -750,6 +799,42 @@ test.describe('mobile sidebar', () => {
     viewport: { width: 390, height: 844 },
   });
 
+  test('keeps workspace actions within reach and restores them on wider screens', async ({ page }) => {
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    const actions = page.getByRole('navigation', { name: 'Workspace actions' });
+    const buttons = actions.getByRole('button');
+    await expect(buttons).toHaveText(['Files', /Search/, 'Edit', 'Outline']);
+    const bar = await actions.boundingBox();
+    expect(bar.y + bar.height).toBe(844);
+    expect(bar.height).toBeLessThanOrEqual(50);
+    for (const button of await buttons.all()) {
+      const bounds = await button.boundingBox();
+      expect(bounds.width).toBeGreaterThanOrEqual(44);
+      expect(bounds.height).toBeGreaterThanOrEqual(44);
+    }
+
+    await actions.getByRole('button', { name: 'Search' }).click();
+    await expect(page.locator('#quickSwitcherInput')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await actions.getByRole('button', { name: 'Files', exact: true }).click();
+    await expect(page.locator('#sidebarClose')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(actions.getByRole('button', { name: 'Files', exact: true })).toBeFocused();
+
+    await page.setViewportSize({ width: 820, height: 900 });
+    await expect(actions).toBeHidden();
+    await expect(page.locator('.toolbar #sidebarToggle')).toBeVisible();
+    await expect(page.locator('.toolbar #toolbarSearchBtn')).toBeVisible();
+    await expect(page.locator('#previewPane #outlineToggle')).toBeVisible();
+    await page.setViewportSize({ width: 320, height: 720 });
+    await expect(buttons).toHaveCount(4);
+    await page.locator('#mobileViewToggle').click();
+    await expect(page.locator('#mobileViewToggle')).toHaveText('Preview');
+    expect(await actions.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('#sidebar #toolbarSearchBtn')).toBeVisible();
+  });
+
   test('closes the sidebar when tapping close button on mobile', async ({ page }) => {
     await openHome(page);
 
@@ -875,6 +960,9 @@ test.describe('mobile sidebar', () => {
     await page.keyboard.insertText('First paragraph');
     await expect(page.locator('.cm-line')).toHaveText(['# mobile-note', '', 'First paragraph']);
     await expect(page.locator('#mobileViewToggle')).toHaveText('Preview');
+    await page.locator('#outlineToggle').click();
+    await expect(page.locator('#outlineNav .outline-item')).toHaveText('mobile-note');
+    await page.locator('#outlineClose').click();
 
     await ensureMobileSidebarVisible(page);
     await page.locator('#fileTree [data-path="README.md"]').click();

@@ -79,6 +79,7 @@ const ELEMENT_IDS = {
   lineInfo: 'lineInfo',
   mainContent: 'mainContent',
   markdownToolbar: 'markdownToolbar',
+  mobileActions: 'mobileActions',
   mobileViewToggle: 'mobileViewToggle',
   outlineToggle: 'outlineToggle',
   presencePanel: 'presencePanel',

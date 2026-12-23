@@ -846,6 +846,21 @@ function handlePreviewContentClick(event) {
   this.session?.toggleTaskListItem?.(sourceLine);
 }
 
+function placeMobileActions(elements, mobile) {
+  const { mobileActions, sidebarToggle, toolbarSearchButton, mobileViewToggle, outlineToggle } = elements;
+  if (!mobileActions || mobile === mobileActions.contains(sidebarToggle)) return;
+
+  if (mobile) {
+    mobileActions.append(sidebarToggle, toolbarSearchButton, mobileViewToggle, outlineToggle);
+  } else {
+    elements.activeFileName.parentElement.before(sidebarToggle);
+    elements.toolbarViewToggle.before(toolbarSearchButton);
+    elements.toolbarDiffBadge.parentElement.before(mobileViewToggle);
+    elements.commentsToggleButton.after(outlineToggle);
+  }
+  sidebarToggle.setAttribute('aria-label', mobile ? 'Files' : 'Toggle sidebar');
+}
+
 function syncToolbarOverflowVisibility() {
   const toggle = this.elements.toolbarOverflowToggle;
   if (!toggle) {
@@ -856,6 +871,7 @@ function syncToolbarOverflowVisibility() {
   toggle.hidden = false;
   toggle.setAttribute('aria-hidden', 'false');
 
+  placeMobileActions(this.elements, this.mobileBreakpointQuery.matches);
   const { reviewFileChangesButton, mobileViewToggle, toolbarOverflowMenu, shareButton } = this.elements;
   if (shareButton && toolbarOverflowMenu) {
     if (this.mobileBreakpointQuery.matches) {

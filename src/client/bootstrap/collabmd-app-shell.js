@@ -333,6 +333,9 @@ export class CollabMdAppShell {
     });
     this.outlineController = new OutlineController({
       mobileBreakpointQuery: this.mobileBreakpointQuery,
+      getEditorLine: (ratio) => !this.mobileBreakpointQuery.matches || this.layoutController.currentView === 'preview'
+        ? null
+        : this.session?.getTopVisibleLineNumber(ratio),
       onNavigateToHeading: ({ headingId, sourceLine }) => {
         const heading = document.getElementById(headingId);
         if (this.elements.previewContent?.contains(heading)) {
@@ -342,7 +345,12 @@ export class CollabMdAppShell {
         this.scrollSyncController.notePreviewNavigation(250, headingId);
         if (this.layoutController.currentView !== 'preview') this.session?.scrollToLine(sourceLine, 0);
       },
-      onWillOpen: () => this.commentUi?.closeDrawer(),
+      onWillOpen: () => {
+        this.commentUi?.closeDrawer();
+        if (this.mobileBreakpointQuery.matches && this.previewRenderer.previewRenderStale) {
+          this.previewRenderer.queueRender();
+        }
+      },
     });
     this.videoEmbed = new VideoEmbedController({
       previewElement: this.elements.previewContent,
@@ -377,6 +385,7 @@ export class CollabMdAppShell {
       getPreviewVisible: () => (
         Boolean(this._staticPreviewDocument)
         || this.layoutController?.currentView !== 'editor'
+        || (this.mobileBreakpointQuery.matches && this.outlineController.outlineOpen)
       ),
       getTheme: () => this.themeController?.getTheme?.() ?? 'dark',
       getWikiLinkAutoCreate: () => this.runtimeConfig.wikiLinkAutoCreate !== false,

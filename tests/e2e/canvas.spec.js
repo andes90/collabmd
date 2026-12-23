@@ -282,7 +282,7 @@ test('canvas pans by touch on mobile and restores Markdown controls for notes', 
   expect(palette.x + palette.width).toBeLessThanOrEqual(stage.x + stage.width);
   await frame.locator('.canvas-color-menu summary').click();
   expect(await readFile(join(e2eServer.vaultDir, path), 'utf8')).toBe(content);
-  await page.getByRole('button', { name: 'Toggle sidebar', exact: true }).click();
+  await page.locator('#mobileActions').getByRole('button', { name: 'Files', exact: true }).click();
   await page.locator('.file-tree-file[data-path="README.md"]').click();
   await expect(page.locator('.canvas-file-preview-frame')).toHaveCount(0);
   await expect(page.locator('#mobileViewToggle')).toBeVisible();

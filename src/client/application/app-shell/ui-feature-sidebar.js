@@ -98,10 +98,10 @@ function setSidebarVisibility(showSidebar) {
   this.applySidebarVisibility(showSidebar);
 }
 
-function placeSidebarControls(elements, docked) {
+function placeSidebarControls(elements, docked, mobile) {
   const { sidebarTabs, toolbarSearchButton, toolbarViewToggle } = elements;
   const searchAnchor = docked ? sidebarTabs : toolbarViewToggle;
-  if (toolbarSearchButton && searchAnchor && toolbarSearchButton.nextElementSibling !== searchAnchor) {
+  if (!mobile && toolbarSearchButton && searchAnchor && toolbarSearchButton.nextElementSibling !== searchAnchor) {
     searchAnchor.before(toolbarSearchButton);
   }
 
@@ -121,7 +121,7 @@ function applySidebarVisibility(showSidebar) {
   const wasDrawer = sidebar.getAttribute('aria-modal') === 'true';
   const hadFocus = sidebar.contains(document.activeElement) || document.activeElement === sidebarBackdrop;
 
-  placeSidebarControls(this.elements, showSidebar && !compact);
+  placeSidebarControls(this.elements, showSidebar && !compact, this.mobileBreakpointQuery?.matches);
   sidebar.classList.toggle('collapsed', !showSidebar);
   sidebar.toggleAttribute('hidden', compact && !showSidebar);
   sidebar.inert = !showSidebar;
