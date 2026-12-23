@@ -49,6 +49,7 @@ import {
 import { tags } from '@lezer/highlight';
 import { yCollab, yUndoManagerKeymap } from 'y-codemirror.next';
 
+import { LARGE_DOCUMENT_CHAR_THRESHOLD } from '../domain/document-size.js';
 import {
   isBaseFilePath,
   isHtmlFilePath,
@@ -416,7 +417,11 @@ function createEditorTheme(theme) {
 const MARKDOWN_HEADING_NODE_PATTERN = /^(?:ATX|Setext)Heading(\d)$/;
 
 const markdownHeadingFoldService = Prec.high(foldService.of((state, lineStart, lineEnd) => {
-  const tree = ensureSyntaxTree(state, state.doc.length, 50) ?? syntaxTree(state);
+  // The gutter asks about every visible line. Let background parsing advance large files.
+  const tree = state.doc.length >= LARGE_DOCUMENT_CHAR_THRESHOLD
+    ? syntaxTree(state)
+    : ensureSyntaxTree(state, state.doc.length, 50) ?? syntaxTree(state);
+  if (lineEnd > tree.length) return null;
   for (let node = tree.resolveInner(lineEnd, -1); node; node = node.parent) {
     if (node.from < lineStart) break;
     const level = Number(MARKDOWN_HEADING_NODE_PATTERN.exec(node.name)?.[1]);
@@ -427,6 +432,8 @@ const markdownHeadingFoldService = Prec.high(foldService.of((state, lineStart, l
       if (nextLevel && nextLevel <= level) break;
       last = next;
     }
+    // A partial tree can end in the middle of this section.
+    if (!last.nextSibling && tree.length < state.doc.length && node.parent?.to === tree.length) return null;
     return last.to > lineEnd ? { from: lineEnd, to: last.to } : null;
   }
   return null;
@@ -453,10 +460,9 @@ export function createLanguageExtension(filePath) {
     return yaml();
   }
 
-  return [
-    markdownHeadingFoldService,
-    markdown({ base: markdownLanguage, codeLanguages: markdownCodeLanguages }),
-  ];
+  const { language, support } = markdown({ base: markdownLanguage, codeLanguages: markdownCodeLanguages });
+  // The default heading service would offer a truncated fold when ours returns null.
+  return [language, support.filter((extension) => extension.facet !== foldService), markdownHeadingFoldService];
 }
 
 function getSelectionBounds(selection) {
@@ -637,8 +643,10 @@ export class EditorViewAdapter {
       this.editorView.contentDOM.addEventListener('compositionstart', this.handleLocalInputActivity);
     }
     // Parse beyond the viewport so diagram syntax does not recolor during scrolling.
-    // ponytail: cap startup work at 50ms; larger documents retain background parsing.
-    forceParsing(this.editorView, state.doc.length, 50);
+    // Let CodeMirror parse large files incrementally, including during provisional mounts.
+    if (state.doc.length < LARGE_DOCUMENT_CHAR_THRESHOLD) {
+      forceParsing(this.editorView, state.doc.length, 50);
+    }
 
     this.editorContainer.dataset.editorMode = editorMode;
     this.updateCursorInfo(this.editorView.state);

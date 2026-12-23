@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 
-import { ensureSyntaxTree } from '@codemirror/language';
+import { ensureSyntaxTree, foldable, syntaxTree, syntaxTreeAvailable } from '@codemirror/language';
 import { EditorState } from '@codemirror/state';
 
 import {
@@ -49,6 +49,25 @@ test('createLanguageExtension keeps Markdown syntax for markdown files', () => {
 
   assert.ok(nodeNames.includes('Paragraph'));
   assert.ok(!nodeNames.includes('BlockMapping'));
+});
+
+test('large Markdown folds use parsed sections and wait for unfinished boundaries', () => {
+  const doc = '# Start\n\nText\n\n# Long\n\n' + 'Paragraph here.\n\n'.repeat(12000) + '# End';
+  const state = EditorState.create({ doc, extensions: [createLanguageExtension('large.md')] });
+  const first = state.doc.line(1);
+  const long = state.doc.line(5);
+  const parsed = syntaxTree(state).length;
+  assert.ok(parsed < doc.length);
+  assert.deepEqual(foldable(state, first.from, first.to), { from: first.to, to: state.doc.line(3).to });
+  assert.equal(foldable(state, long.from, long.to), null);
+  assert.equal(syntaxTreeAvailable(state, doc.length), false);
+
+  ensureSyntaxTree(state, doc.length, 1000);
+  const complete = state.update({}).state;
+  assert.deepEqual(foldable(complete, long.from, long.to), {
+    from: long.to,
+    to: doc.lastIndexOf('\n\n# End'),
+  });
 });
 
 test('createLanguageExtension uses HTML and embedded CSS syntax for HTML files', () => {
