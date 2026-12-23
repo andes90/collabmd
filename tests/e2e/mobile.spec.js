@@ -324,14 +324,20 @@ test.describe('mobile editor typography', () => {
     viewport: { width: 390, height: 844 },
   });
 
-  test('uses a more compact editor font size on mobile', async ({ page }) => {
+  test('keeps the editable surface at 16px with compact lines and aligned numbers', async ({ page }) => {
     await openFile(page, 'README.md', { waitFor: 'preview' });
     await page.locator('#mobileViewToggle').click();
     await waitForEditor(page);
 
-    await expect.poll(async () => (
-      page.locator('.editor-container .cm-editor').evaluate((element) => getComputedStyle(element).fontSize)
-    )).toBe('16px');
+    const editor = page.locator('.editor-container .cm-editor');
+    await expect(editor).toHaveCSS('font-size', '16px');
+    await expect(editor.locator('.cm-content')).toHaveCSS('font-size', '16px');
+    const line = editor.locator('.cm-line').first();
+    const numbers = editor.locator('.cm-lineNumbers');
+    await expect(line).toHaveCSS('font-size', '14px');
+    await expect(line).toHaveCSS('line-height', '21px');
+    await expect(numbers).toHaveCSS('font-size', '12px');
+    await expect(numbers).toHaveCSS('line-height', '21px');
   });
 });
 

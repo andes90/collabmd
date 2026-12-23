@@ -136,6 +136,24 @@
     font-size: 16px;
   }
 
+  /* Keep the editable surface at 16px for Safari focus zoom. */
+  .editor-container .cm-editor {
+    --editor-block-padding: var(--space-2);
+  }
+
+  .editor-container .cm-editor .cm-scroller {
+    line-height: calc(var(--text-ui-md) * 1.5);
+  }
+
+  .editor-container .cm-editor .cm-line {
+    font-size: var(--text-ui-md);
+    padding-inline: var(--space-2);
+  }
+
+  .editor-container .cm-editor .cm-lineNumbers {
+    font-size: var(--text-code-sm);
+  }
+
   .ui-toolbar-button-label {
     display: none;
   }
@@ -289,6 +307,11 @@
 
   .editor-layout[data-view="split"] .editor-pane {
     flex: 1;
+  }
+
+  .editor-pane > .pane-header,
+  .markdown-toolbar {
+    padding-block: 2px;
   }
 
   .editor-pane > .pane-header .ui-button--compact {
