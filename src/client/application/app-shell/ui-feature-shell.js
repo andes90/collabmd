@@ -99,6 +99,8 @@ function syncVisualViewportBounds() {
     return;
   }
 
+  // A software keyboard shrinks the visual viewport without resizing the layout viewport.
+  root.toggleAttribute('data-keyboard-open', viewport.scale === 1 && window.innerHeight - viewport.height > 120);
   root.style.setProperty('--app-viewport-height', `${Math.round(viewport.height)}px`);
   root.style.setProperty('--app-viewport-offset-top', `${Math.round(viewport.offsetTop)}px`);
 }

@@ -98,6 +98,32 @@
     display: none;
   }
 
+  html[data-keyboard-open] .main-area:has(.editor-pane:focus-within .markdown-toolbar:not(.hidden)) {
+    .mobile-actions {
+      display: none;
+    }
+
+    .editor-pane {
+      position: relative;
+      padding-bottom: var(--space-12);
+    }
+
+    .markdown-toolbar {
+      position: absolute;
+      inset: auto 0 0;
+      height: var(--space-12);
+      border-top: 1px solid var(--color-divider);
+      background: var(--color-surface-2);
+    }
+
+    .markdown-toolbar-popover {
+      top: auto;
+      bottom: calc(anchor(--markdown-block-trigger top) + var(--space-2));
+      max-height: calc(var(--app-viewport-height) - var(--space-12) - var(--space-2));
+      overflow-y: auto;
+    }
+  }
+
   input:not([type='checkbox']):not([type='radio']):not([type='range']),
   textarea,
   select,

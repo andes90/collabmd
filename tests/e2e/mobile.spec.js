@@ -146,6 +146,13 @@ async function getLineIndent(page, targetText) {
   }, targetText);
 }
 
+async function setVisualViewportHeight(page, height) {
+  await page.evaluate((value) => {
+    Object.defineProperty(window.visualViewport, 'height', { configurable: true, value });
+    window.visualViewport.dispatchEvent(new Event('resize'));
+  }, height);
+}
+
 test.describe('mobile outline', () => {
   test.use({
     viewport: { width: 390, height: 844 },
@@ -217,6 +224,20 @@ test.describe('mobile outline', () => {
     await page.locator('.cm-scroller').evaluate((el) => { el.scrollTop = 0; });
     await toggle.click();
     await expect(page.locator('#outlineNav [aria-current="location"]')).toHaveText('Start');
+  });
+
+  test('restores focus after choosing a filtered heading with the keyboard open', async ({ page }) => {
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    await page.locator('#mobileViewToggle').click();
+    await waitForEditor(page);
+    const toggle = page.locator('#outlineToggle');
+    await toggle.click();
+    await page.locator('#outlineFilter').fill('Links');
+    await setVisualViewportHeight(page, 500);
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#outlinePanel')).toBeHidden();
+    await setVisualViewportHeight(page, 844);
+    await expect(toggle).toBeFocused();
   });
 
   test('closes the outline after selecting a section on mobile', async ({ page }) => {
@@ -833,6 +854,29 @@ test.describe('mobile sidebar', () => {
     expect(await actions.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator('#sidebar #toolbarSearchBtn')).toBeVisible();
+  });
+
+  test('swaps bottom navigation for Markdown formatting above the keyboard', async ({ page }) => {
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    await page.locator('#mobileViewToggle').click();
+    await waitForEditor(page);
+    const actions = page.locator('#mobileActions');
+    await expect(actions.getByRole('button')).toHaveText(['Files', /Search/, 'Preview', 'Outline']);
+    await page.locator('.cm-content').focus();
+    await setVisualViewportHeight(page, 500);
+    await expect(actions).toBeHidden();
+    const toolbar = await page.locator('#markdownToolbar').boundingBox();
+    expect(toolbar.y + toolbar.height).toBe(500);
+    await page.locator('[data-markdown-block-menu-toggle]').click();
+    const menu = page.locator('#markdownBlockMenuPopover');
+    await expect(menu).toBeInViewport();
+    const bounds = await menu.boundingBox();
+    expect(bounds.y + bounds.height).toBeLessThanOrEqual(toolbar.y);
+    await page.keyboard.press('Escape');
+    await setVisualViewportHeight(page, 844);
+    await expect(actions).toBeVisible();
+    await actions.getByRole('button', { name: 'Preview' }).click();
+    await expect(actions.getByRole('button', { name: 'Toggle outline' })).toBeVisible();
   });
 
   test('closes the sidebar when tapping close button on mobile', async ({ page }) => {
