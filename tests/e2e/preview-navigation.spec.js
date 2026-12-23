@@ -523,6 +523,26 @@ test('wraps and filters long outline headings and navigates by keyboard', async 
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('keeps the outline scroll position when opening and closing an empty search', async ({ page }) => {
+  const content = Array.from({ length: 100 }, (_, index) => `## Section ${index}`).join('\n\n');
+  await writeVaultFileAndResetCollab(page, { content, path: 'scroll-outline.md' });
+  await openFile(page, 'scroll-outline.md', { waitFor: 'preview' });
+  await page.locator('#outlineToggle').click();
+  const nav = page.locator('#outlineNav');
+  await expect(nav.locator('.outline-item')).toHaveCount(100);
+  await nav.evaluate((element) => { element.scrollTop = 1000; });
+  const search = page.locator('#outlineSearch');
+  await search.click();
+  await expect(page.locator('#outlineFilter')).toBeFocused();
+  await page.locator('#previewContainer').evaluate((preview) => {
+    preview.dispatchEvent(new Event('scroll'));
+    return new Promise(requestAnimationFrame);
+  });
+  await expect(nav).toHaveJSProperty('scrollTop', 1000);
+  await search.click();
+  await expect(nav).toHaveJSProperty('scrollTop', 1000);
+});
+
 test('distinguishes repeated outline matches without searching their parent labels', async ({ page }) => {
   const content = '# Guide\n\n## Setup\n\n## Server\n\n#### Setup\n\n#### Setup';
   await writeVaultFileAndResetCollab(page, { content, path: 'setup.md' });

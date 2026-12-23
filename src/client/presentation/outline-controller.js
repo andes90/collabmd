@@ -274,7 +274,10 @@ export class OutlineController {
     }
   }
 
-  setActiveItem(id, { scrollIntoView = true, behavior = 'smooth' } = {}) {
+  setActiveItem(id, { behavior = 'auto', forceReveal = false } = {}) {
+    // A delayed preview layout update must not undo manual outline scrolling.
+    if (!forceReveal && this.navigation?.querySelector('.outline-item.active')?.dataset.target === id) return;
+
     this.navigation?.querySelectorAll('.outline-item').forEach((item) => {
       const active = item.dataset.target === id;
       if (item.classList.contains('active') === active) return;
@@ -283,12 +286,10 @@ export class OutlineController {
       else item.removeAttribute('aria-current');
     });
 
-    if (scrollIntoView) {
-      this.navigation?.querySelector('.outline-row:not([hidden]) .outline-item.active')?.scrollIntoView({
-        behavior,
-        block: 'nearest',
-      });
-    }
+    this.navigation?.querySelector('.outline-row:not([hidden]) .outline-item.active')?.scrollIntoView({
+      behavior,
+      block: 'nearest',
+    });
   }
 
   observeHeadings(headings) {
@@ -326,10 +327,7 @@ export class OutlineController {
     const editorLine = this.getEditorLine?.();
     const pinnedHeading = this.getPinnedHeading();
     if (pinnedHeading && this.shouldKeepPinnedHeadingActive(pinnedHeading, editorLine)) {
-      this.setActiveItem(pinnedHeading.id, {
-        behavior: 'auto',
-        scrollIntoView: true,
-      });
+      this.setActiveItem(pinnedHeading.id);
       return;
     }
 
@@ -347,10 +345,7 @@ export class OutlineController {
       activeHeading = heading;
     }
 
-    this.setActiveItem(activeHeading.id, {
-      behavior: 'auto',
-      scrollIntoView: true,
-    });
+    this.setActiveItem(activeHeading.id);
   }
 
   getHeadingScrollTop(heading) {
@@ -409,7 +404,7 @@ export class OutlineController {
     this.userScrolledSincePin = false;
     this.notifyHeadingNavigation(target, headingId);
     this.scrollHeadingIntoView(target, { behavior });
-    this.setActiveItem(headingId, { behavior });
+    this.setActiveItem(headingId, { behavior, forceReveal: true });
     return true;
   }
 
@@ -424,10 +419,7 @@ export class OutlineController {
     }
 
     this.scrollHeadingIntoView(pinnedHeading, { behavior: 'auto' });
-    this.setActiveItem(pinnedHeading.id, {
-      behavior: 'auto',
-      scrollIntoView: true,
-    });
+    this.setActiveItem(pinnedHeading.id);
     return true;
   }
 
