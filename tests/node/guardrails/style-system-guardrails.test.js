@@ -14,7 +14,6 @@ const ALLOWED_RAW_COLOR_FILES = new Set([
 ]);
 const ALLOWED_RUNTIME_CSS_VARIABLES = new Set([
   '--app-viewport-height',
-  '--app-viewport-offset-top',
   '--bases-card-swatch',
   '--depth',
 ]);

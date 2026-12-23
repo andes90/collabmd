@@ -87,22 +87,21 @@ function initializeVersionMonitoring() {
 
 function syncVisualViewportBounds() {
   const root = document.documentElement;
+  const shell = this.elements.appShell;
   const viewport = window.visualViewport;
+  if (!shell || !viewport) return;
 
-  if (!root) {
-    return;
-  }
+  // Browser chrome moves while scrolling. Inheriting each measurement through
+  // a large Markdown document forces a style recalculation on every frame.
+  const height = `${Math.round(viewport.height)}px`;
+  const keyboardOpen = viewport.scale === 1 && window.innerHeight - viewport.height > 120;
+  shell.style.height = height;
+  shell.style.top = `${Math.round(viewport.offsetTop)}px`;
 
-  if (!viewport) {
-    root.style.setProperty('--app-viewport-height', '100dvh');
-    root.style.setProperty('--app-viewport-offset-top', '0px');
-    return;
-  }
-
-  // A software keyboard shrinks the visual viewport without resizing the layout viewport.
-  root.toggleAttribute('data-keyboard-open', viewport.scale === 1 && window.innerHeight - viewport.height > 120);
-  root.style.setProperty('--app-viewport-height', `${Math.round(viewport.height)}px`);
-  root.style.setProperty('--app-viewport-offset-top', `${Math.round(viewport.offsetTop)}px`);
+  // Panels can use 100dvh unless the keyboard or zoom shrinks the visual viewport.
+  root.toggleAttribute('data-keyboard-open', keyboardOpen);
+  if (keyboardOpen || viewport.scale !== 1) root.style.setProperty('--app-viewport-height', height);
+  else root.style.removeProperty('--app-viewport-height');
 }
 
 function initializeVisualViewportBinding() {

@@ -617,31 +617,39 @@ describe('uiFeature browser helpers', () => {
     expect(context.elements.editorFormatButton.disabled).toBe(false);
   });
 
-  it('syncs app shell viewport css vars from visualViewport metrics', () => {
-    const context = {};
-
-    Object.assign(context, uiFeatureShellMethods);
-
+  it('resizes the shell without propagating browser toolbar movement to the preview', () => {
+    const appShell = document.createElement('div');
+    const context = { ...uiFeatureShellMethods, elements: { appShell } };
+    const root = document.documentElement;
+    const viewport = { height: window.innerHeight - 40, offsetTop: 24, scale: 1 };
     const originalVisualViewport = window.visualViewport;
-    Object.defineProperty(window, 'visualViewport', {
-      configurable: true,
-      value: {
-        height: 512,
-        offsetTop: 24,
-      },
-    });
+    Object.defineProperty(window, 'visualViewport', { configurable: true, value: viewport });
 
     try {
       context.syncVisualViewportBounds();
-      expect(document.documentElement.style.getPropertyValue('--app-viewport-height')).toBe('512px');
-      expect(document.documentElement.style.getPropertyValue('--app-viewport-offset-top')).toBe('24px');
+      expect(appShell.style.height).toBe(`${viewport.height}px`);
+      expect(appShell.style.top).toBe('24px');
+      expect(root.style.getPropertyValue('--app-viewport-height')).toBe('');
+      expect(root.style.getPropertyValue('--app-viewport-offset-top')).toBe('');
+
+      viewport.height = window.innerHeight - 200;
+      context.syncVisualViewportBounds();
+      expect(root.hasAttribute('data-keyboard-open')).toBe(true);
+      expect(root.style.getPropertyValue('--app-viewport-height')).toBe(`${viewport.height}px`);
+
+      viewport.scale = 2;
+      context.syncVisualViewportBounds();
+      expect(root.hasAttribute('data-keyboard-open')).toBe(false);
+      expect(root.style.getPropertyValue('--app-viewport-height')).toBe(`${viewport.height}px`);
+
+      viewport.scale = 1;
+      viewport.height = window.innerHeight;
+      context.syncVisualViewportBounds();
+      expect(root.style.getPropertyValue('--app-viewport-height')).toBe('');
     } finally {
-      Object.defineProperty(window, 'visualViewport', {
-        configurable: true,
-        value: originalVisualViewport,
-      });
-      document.documentElement.style.removeProperty('--app-viewport-height');
-      document.documentElement.style.removeProperty('--app-viewport-offset-top');
+      Object.defineProperty(window, 'visualViewport', { configurable: true, value: originalVisualViewport });
+      root.style.removeProperty('--app-viewport-height');
+      root.removeAttribute('data-keyboard-open');
     }
   });
 

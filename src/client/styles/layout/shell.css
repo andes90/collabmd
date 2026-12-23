@@ -159,14 +159,13 @@ html[data-workspace-loading] .skip-link {
 
 .app-shell {
   position: fixed;
-  top: var(--app-viewport-offset-top, 0px);
+  top: 0;
   right: 0;
   left: 0;
   display: flex;
   width: 100%;
   /* Fallback first; runtime viewport measurements override it when available. */
   height: 100dvh;
-  height: var(--app-viewport-height, 100dvh);
   overflow: hidden;
 }
 
