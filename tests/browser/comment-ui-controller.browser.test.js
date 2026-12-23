@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { CommentUiController } from '../../src/client/presentation/comment-ui-controller.js';
 
@@ -91,6 +91,20 @@ describe('CommentUiController browser behavior', () => {
     controller = null;
     window.getSelection()?.removeAllRanges();
     document.body.innerHTML = '';
+  });
+
+  it('skips layout reads and source block scans without comments or selections', () => {
+    const setup = createController();
+    controller = setup.controller;
+    const editorBounds = vi.spyOn(controller.editorContainer, 'getBoundingClientRect');
+    const previewBounds = vi.spyOn(setup.previewElement, 'getBoundingClientRect');
+    const scan = vi.spyOn(setup.previewElement, 'querySelectorAll');
+
+    controller.refreshLayout();
+
+    expect(editorBounds).not.toHaveBeenCalled();
+    expect(previewBounds).not.toHaveBeenCalled();
+    expect(scan).not.toHaveBeenCalled();
   });
 
   it('opens and closes the comments drawer', () => {
@@ -567,6 +581,10 @@ describe('CommentUiController preview creation', () => {
     await flushFrame();
     await flushFrame();
 
+    const scan = vi.spyOn(setup.previewElement, 'querySelectorAll');
+    controller.refreshLayout();
+    expect(scan).not.toHaveBeenCalledWith('[data-source-line]');
+
     setup.previewElement.querySelector('.comment-preview-selection-chip').click();
     await flushFrame();
 
@@ -582,6 +600,12 @@ describe('CommentUiController preview creation', () => {
       origin: 'preview',
     });
     expect(controller.cardRoot.querySelector('.comment-card-anchor-note')).toBeNull();
+    expect(setup.previewElement.querySelector('.comment-preview-highlight')).not.toBeNull();
+    expect(scan).not.toHaveBeenCalledWith('[data-source-line]');
+
+    controller.activeCard.previewRange = null;
+    controller.renderPreviewLayer();
+    expect(scan).toHaveBeenCalledWith('[data-source-line]');
     expect(setup.previewElement.querySelector('.comment-preview-highlight')).not.toBeNull();
   });
 

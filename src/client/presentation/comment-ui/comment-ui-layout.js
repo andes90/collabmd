@@ -57,14 +57,9 @@ function ensureEditorLayer() {
 function renderEditorLayer(groups = this.getThreadGroups()) {
   const layer = this.ensureEditorLayer();
 
-  if (!this.supported || !this.session) {
-    if (layer.childElementCount > 0) {
-      layer.replaceChildren();
-    }
-    return;
-  }
-
-  const containerRect = this.editorContainer?.getBoundingClientRect?.();
+  const containerRect = this.supported && this.session
+    && (groups.length || this.committedSelectionAnchor)
+    && this.editorContainer?.getBoundingClientRect?.();
   if (!containerRect) {
     if (layer.childElementCount > 0) {
       layer.replaceChildren();
@@ -286,7 +281,8 @@ function syncPreviewSelectionButton(previewRect) {
 function renderPreviewLayer(groups = this.getThreadGroups()) {
   this.ensurePreviewLayer();
 
-  if (!this.supported || !this.previewElement) {
+  const creatingPreviewComment = this.activeCard?.mode === 'create' && this.activeCard.origin === 'preview';
+  if (!this.supported || !this.previewElement || (!groups.length && !this.previewSelection && !creatingPreviewComment)) {
     if (this.previewLayer?.childElementCount > 0) {
       this.previewLayer.replaceChildren();
     }
@@ -294,15 +290,16 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
       this.previewHighlightLayer.replaceChildren();
     }
     this.previewHoverRegions = [];
+    this.updateHoveredPreviewGroups([]);
     return;
   }
 
   const previewRect = this.previewElement.getBoundingClientRect();
-  const targetContext = {
+  const targetContext = groups.length ? {
     diagramShells: Array.from(this.previewElement.querySelectorAll('.mermaid-shell, .plantuml-shell')),
     sourceBlocks: Array.from(this.previewElement.querySelectorAll('[data-source-line]'))
       .filter((element) => isLeafSourceBlock(element)),
-  };
+  } : undefined;
   const existingHighlights = new Map(
     Array.from(this.previewHighlightLayer?.querySelectorAll('[data-comment-preview-highlight-key]') ?? [])
       .map((highlight) => [highlight.dataset.commentPreviewHighlightKey, highlight]),
@@ -331,7 +328,7 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
     visibleHighlightKeys.add(key);
   };
 
-  if (this.activeCard?.mode === 'create' && this.activeCard.origin === 'preview') {
+  if (creatingPreviewComment) {
     const selectionRects = Array.from(this.activeCard.previewRange?.getClientRects?.() ?? []);
     const highlightRects = selectionRects.length > 0
       ? selectionRects
