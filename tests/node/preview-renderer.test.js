@@ -8,36 +8,60 @@ function createPreviewElement() {
     addEventListener() {},
     removeEventListener() {},
     dataset: {},
+    querySelectorAll: () => [],
   };
 }
 
-test('PreviewRenderer skips compile while the preview pane is hidden', () => {
+function createRenderer(t, visible) {
   const originalDocument = globalThis.document;
   const originalWindow = globalThis.window;
   globalThis.document = {
-    body: { classList: { add() {}, contains: () => false, remove() {} } },
+    body: { classList: { add() {}, contains: () => false, remove() {}, toggle() {} } },
   };
   globalThis.window = {
     addEventListener() {},
     removeEventListener() {},
   };
 
-  try {
-    const renderer = new PreviewRenderer({
-      getContent: () => '# Hello',
-      getFileList: () => [],
-      getPreviewVisible: () => false,
-      getSourceFilePath: () => 'note.md',
-      outlineController: { refresh() {} },
-      previewElement: createPreviewElement(),
-    });
-
-    renderer.queueRender();
-
-    assert.equal(renderer.previewRenderStale, true);
-    assert.equal(renderer.pendingRenderVersion, 0);
-  } finally {
+  t.after(() => {
     globalThis.document = originalDocument;
     globalThis.window = originalWindow;
-  }
+  });
+  return new PreviewRenderer({
+    getContent: () => '# Hello',
+    getFileList: () => [],
+    getPreviewVisible: () => visible,
+    getSourceFilePath: () => 'note.md',
+    outlineController: { refresh() {} },
+    previewElement: createPreviewElement(),
+  });
+}
+
+test('PreviewRenderer skips compile while the preview pane is hidden', (t) => {
+  const renderer = createRenderer(t, false);
+  renderer.queueRender();
+
+  assert.equal(renderer.previewRenderStale, true);
+  assert.equal(renderer.pendingRenderVersion, 0);
+});
+
+test('only the first request per document skips debounce when edits supersede a render', async (t) => {
+  const renderer = createRenderer(t, true);
+  renderer._deferredPreviewStylesPromise = Promise.resolve();
+  renderer.setPhase('shell');
+  const requests = [];
+  renderer.renderScheduler.queue = (request) => requests.push(request);
+  const job = Promise.withResolvers();
+  renderer.renderExecutor.compile = () => job.promise;
+
+  renderer.queueRender();
+  const first = renderer.render(requests[0].markdownText, requests[0].renderVersion);
+  renderer.queueRender();
+  job.resolve({});
+  await first;
+  renderer.queueRender();
+  renderer.resetDocument();
+  renderer.queueRender();
+
+  assert.deepEqual(requests.map(({ initialRender }) => initialRender), [true, false, false, true]);
 });

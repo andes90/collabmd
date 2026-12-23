@@ -14,8 +14,8 @@ export class PreviewRenderScheduler {
     this.timeoutId = null;
   }
 
-  queue({ markdownText, onRenderRequested, renderVersion }) {
-    const renderProfile = this.getRenderProfileFn(markdownText);
+  queue({ initialRender = false, markdownText, onRenderRequested, renderVersion }) {
+    const renderProfile = this.getRenderProfileFn(markdownText, { initialRender });
     this.cancel();
 
     const scheduleFrame = () => {
@@ -285,9 +285,12 @@ export class PreviewRenderer {
     this.renderScheduler.cancel();
     this.mermaidHydrator.markPending();
     this.plantUmlHydrator.markPending();
+    const initialRender = this.previewElement?.dataset.renderPhase === 'shell'
+      && this.pendingRenderVersion === this.activeRenderVersion;
     this.pendingRenderVersion += 1;
     const scheduledVersion = this.pendingRenderVersion;
     this.renderScheduler.queue({
+      initialRender,
       markdownText,
       onRenderRequested: (queuedText, renderVersion) => {
         void this._deferredPreviewStylesPromise.then(() => {

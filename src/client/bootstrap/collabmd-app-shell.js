@@ -1,6 +1,6 @@
 import { setDiagramActionButtonIcon } from '../presentation/diagram-action-button.js';
 import { PdfPreviewController } from '../application/pdf-preview-controller.js';
-import { analyzeMarkdownComplexity, isLargeDocumentStats } from '../application/preview-render-profile.js';
+import { isLargeMarkdownDocument } from '../application/preview-render-profile.js';
 import { PreviewRenderer } from '../application/preview-renderer.js';
 import { renderWebMcpDiagram } from '../application/webmcp-diagram-renderer.js';
 import { toggleQuickSwitcherInstance } from '../application/quick-switcher-loader.js';
@@ -699,11 +699,10 @@ export class CollabMdAppShell {
           return;
         }
 
-        const markdownText = this.session?.getText?.() ?? '';
         if (
           !this.preferences.getViewMode()
           && this.layoutController.currentView === 'split'
-          && isLargeDocumentStats(analyzeMarkdownComplexity(markdownText))
+          && isLargeMarkdownDocument(this.session?.getText?.() ?? '')
         ) {
           this.layoutController.setView('editor', { persist: false });
         }

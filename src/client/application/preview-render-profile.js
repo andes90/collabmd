@@ -1,4 +1,6 @@
-export const LARGE_DOCUMENT_CHAR_THRESHOLD = 150000;
+import { LARGE_DOCUMENT_CHAR_THRESHOLD } from '../domain/document-size.js';
+
+export { LARGE_DOCUMENT_CHAR_THRESHOLD };
 export const LARGE_DOCUMENT_MERMAID_THRESHOLD = 20;
 export const LARGE_DOCUMENT_EXCALIDRAW_THRESHOLD = 8;
 export const LARGE_DOCUMENT_DRAWIO_THRESHOLD = 8;
@@ -38,18 +40,20 @@ export function isLargeDocumentStats(stats) {
   );
 }
 
-export function getRenderProfile(markdownText = '') {
-  // Reuse the single complexity scan instead of re-running the same regexes:
-  // this previously cost ~10 full-source scans per keystroke.
-  const stats = analyzeMarkdownComplexity(markdownText);
+export function isLargeMarkdownDocument(markdownText) {
+  return markdownText.length >= LARGE_DOCUMENT_CHAR_THRESHOLD
+    || isLargeDocumentStats(analyzeMarkdownComplexity(markdownText));
+}
 
-  if (stats.chars >= LARGE_DOCUMENT_CHAR_THRESHOLD) {
+export function getRenderProfile(markdownText = '', { initialRender = false } = {}) {
+  if (String(markdownText).length >= LARGE_DOCUMENT_CHAR_THRESHOLD) {
     return {
-      debounceMs: 500,
+      debounceMs: initialRender ? 0 : 500,
       deferUntilIdle: true,
     };
   }
 
+  const stats = analyzeMarkdownComplexity(markdownText);
   if (stats.mermaidBlocks > 0 || stats.plantumlBlocks > 0) {
     return {
       debounceMs: DIAGRAM_RENDER_DEBOUNCE_MS,

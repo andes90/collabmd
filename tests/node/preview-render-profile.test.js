@@ -6,6 +6,7 @@ import {
   DIAGRAM_RENDER_DEBOUNCE_MS,
   LARGE_DOCUMENT_CHAR_THRESHOLD,
   getRenderProfile,
+  isLargeMarkdownDocument,
 } from '../../src/client/application/preview-render-profile.js';
 
 test('getRenderProfile debounces Mermaid and PlantUML previews', () => {
@@ -28,6 +29,10 @@ test('getRenderProfile keeps the large-document idle policy for diagrams', () =>
     '```',
   ].join('\n');
 
+  assert.deepEqual(getRenderProfile(source, { initialRender: true }), {
+    debounceMs: 0,
+    deferUntilIdle: true,
+  });
   assert.deepEqual(getRenderProfile(source), {
     debounceMs: 500,
     deferUntilIdle: true,
@@ -43,4 +48,11 @@ test('getRenderProfile debounces plain documents and instant embed-only document
     debounceMs: 0,
     deferUntilIdle: false,
   });
+});
+
+test('default view detects long text and shorter diagram-heavy Markdown', () => {
+  assert.equal(isLargeMarkdownDocument('x'.repeat(LARGE_DOCUMENT_CHAR_THRESHOLD - 1)), false);
+  assert.equal(isLargeMarkdownDocument('x'.repeat(LARGE_DOCUMENT_CHAR_THRESHOLD)), true);
+  assert.equal(isLargeMarkdownDocument('x'.repeat(LARGE_DOCUMENT_CHAR_THRESHOLD + 1)), true);
+  assert.equal(isLargeMarkdownDocument('![[diagram.mmd]]\n'.repeat(20)), true);
 });
