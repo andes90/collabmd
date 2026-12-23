@@ -252,6 +252,7 @@ test.describe('mobile outline', () => {
     await waitForEditor(page);
     const toggle = page.locator('#outlineToggle');
     await toggle.click();
+    await page.locator('#outlineSearch').click();
     await page.locator('#outlineFilter').fill('Links');
     await setVisualViewportHeight(page, 500);
     await page.keyboard.press('Enter');
@@ -292,6 +293,7 @@ test.describe('mobile outline', () => {
     const toggle = page.locator('#outlineToggle');
     await toggle.click();
     const filter = page.locator('#outlineFilter');
+    await page.locator('#outlineSearch').click();
     await filter.fill('settings');
     const heading = page.locator('#outlineNav .outline-item:visible');
     await expect(heading).toHaveText(title);

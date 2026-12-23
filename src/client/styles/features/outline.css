@@ -13,16 +13,21 @@
 .outline-header {
   display: flex;
   align-items: center;
-  justify-content: space-between;
+  gap: var(--space-1);
   padding: var(--space-2) var(--space-3);
   border-bottom: 1px solid var(--color-divider);
   flex-shrink: 0;
 }
 
 .outline-title {
+  margin-right: auto;
   font-size: var(--text-title-sm);
   font-weight: 650;
   letter-spacing: -0.01em;
+}
+
+.outline-header .preview-panel-pin {
+  margin: 0;
 }
 
 .outline-filter {
@@ -58,6 +63,16 @@
   width: calc(var(--outline-depth) * var(--outline-indent));
   background: repeating-linear-gradient(to right, var(--color-divider) 0 1px, transparent 1px var(--outline-indent));
   pointer-events: none;
+}
+
+.outline-context {
+  display: none;
+  color: var(--color-text-muted);
+  font-size: var(--text-meta);
+}
+
+.outline-nav.is-filtering .outline-context {
+  display: block;
 }
 
 .outline-fold {

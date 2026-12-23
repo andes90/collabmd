@@ -493,9 +493,12 @@ test('wraps and filters long outline headings and navigates by keyboard', async 
   await expect(page.locator('#previewContent h6')).toHaveText(identifier);
 
   const toggle = page.locator('#outlineToggle');
-  await toggle.press('Enter');
-  await expect(page.locator('#outlineClose')).toBeFocused();
-  await page.keyboard.press('Tab');
+  await toggle.focus();
+  await page.keyboard.press('Enter');
+  const search = page.getByRole('button', { name: 'Search headings' });
+  await expect(search).toBeFocused();
+  await expect(search).toHaveAttribute('aria-expanded', 'false');
+  await page.keyboard.press('Enter');
   const filter = page.getByRole('searchbox', { name: 'Filter headings' });
   await expect(filter).toBeFocused();
   const items = page.locator('#outlineNav .outline-item:visible');
@@ -520,6 +523,28 @@ test('wraps and filters long outline headings and navigates by keyboard', async 
   await expect(toggle).toHaveAttribute('aria-expanded', 'false');
 });
 
+test('distinguishes repeated outline matches without searching their parent labels', async ({ page }) => {
+  const content = '# Guide\n\n## Setup\n\n## Server\n\n#### Setup\n\n#### Setup';
+  await writeVaultFileAndResetCollab(page, { content, path: 'setup.md' });
+  await openFile(page, 'setup.md', { waitFor: 'preview' });
+  await page.locator('#outlineToggle').click();
+  const items = page.locator('#outlineNav .outline-item:visible');
+  const positions = () => items.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().x));
+  await expect(items).toHaveCount(5);
+  const before = await positions();
+  await page.locator('#outlineSearch').click();
+  const filter = page.locator('#outlineFilter');
+  await filter.fill('setup');
+  await expect(items).toHaveCount(3);
+  expect(await positions()).toEqual([before[1], before[3], before[4]]);
+  await expect(page.locator('.outline-context:visible')).toHaveText(['Guide · Line 3', 'Server · Line 7', 'Server · Line 9']);
+  await filter.fill('server');
+  await expect(items).toHaveText(['Server']);
+  await page.locator('#outlineSearch').click();
+  await expect(items).toHaveCount(5);
+  await expect(page.locator('.outline-context:visible')).toHaveCount(0);
+});
+
 test('folds nested outline sections without hiding search matches or changing the document', async ({ page }) => {
   const content = '# Plan\n\n## Research\n\n### Design\n\n##### Interviews\n\n### Review\n\n## Delivery';
   await writeVaultFileAndResetCollab(page, { content, path: 'sections.md' });
@@ -531,12 +556,21 @@ test('folds nested outline sections without hiding search matches or changing th
   const positions = await items.evaluateAll((buttons) => buttons.map((button) => button.getBoundingClientRect().x));
   expect(positions[3] - positions[2]).toBe(positions[1] - positions[0]);
   expect(positions[1]).toBeGreaterThan(positions[0]);
+  const icon = page.locator('#outlineFoldAll path');
+  const collapsePath = await icon.getAttribute('d');
+  await page.getByRole('button', { name: 'Collapse all headings' }).click();
+  await expect(items).toHaveText(['Plan']);
+  await expect(icon).not.toHaveAttribute('d', collapsePath);
+  await page.getByRole('button', { name: 'Expand all headings' }).click();
+  await expect(icon).toHaveAttribute('d', collapsePath);
+  await expect(items).toHaveCount(6);
   await fold('Design').press('Enter');
   await expect(fold('Design')).toHaveAttribute('aria-expanded', 'false');
   await fold('Research').click();
   await expect(items).toHaveText(['Plan', 'Research', 'Delivery']);
   await expect(page.locator('#previewContent h5')).toBeVisible();
   const filter = page.locator('#outlineFilter');
+  await page.locator('#outlineSearch').click();
   await filter.fill('views');
   await expect(items).toHaveText(['Interviews']);
   await filter.press('Enter');

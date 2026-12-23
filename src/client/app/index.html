@@ -663,6 +663,16 @@
                 <aside id="outlinePanel" data-preview-panel="outline" class="outline-panel hidden" aria-label="Document outline" aria-hidden="true">
                   <div class="outline-header">
                     <h2 class="outline-title" id="outlineTitle">Outline</h2>
+                    <button class="ui-icon-button" id="outlineSearch" type="button" aria-label="Search headings" title="Search headings" aria-controls="outlineFilter" aria-expanded="false">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                        <circle cx="10.5" cy="10.5" r="7.5"></circle><path d="m16 16 5 5"></path>
+                      </svg>
+                    </button>
+                    <button class="ui-icon-button" id="outlineFoldAll" type="button" aria-label="Collapse all headings" title="Collapse all headings" aria-controls="outlineNav">
+                      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <path></path>
+                      </svg>
+                    </button>
                     <button class="ui-icon-button preview-panel-pin" type="button" aria-label="Pin outline" aria-pressed="false" title="Pin outline">
                       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path d="M8 3h8m-7 0v7l-4 4v2h14v-2l-4-4V3M12 16v6"></path>
@@ -675,7 +685,7 @@
                       </svg>
                     </button>
                   </div>
-                  <input id="outlineFilter" class="ui-input outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" aria-controls="outlineNav" autocomplete="off">
+                  <input id="outlineFilter" hidden class="ui-input outline-filter" type="search" placeholder="Filter headings…" aria-label="Filter headings" aria-controls="outlineNav" autocomplete="off">
                   <nav id="outlineNav" class="outline-nav" aria-labelledby="outlineTitle"></nav>
                   <div id="outlineEmpty" class="outline-empty" role="status" hidden></div>
                   <div class="preview-panel-resizer" role="separator" tabindex="0" aria-orientation="vertical" aria-controls="outlinePanel" aria-label="Resize outline" title="Drag or use arrow keys to resize"></div>
