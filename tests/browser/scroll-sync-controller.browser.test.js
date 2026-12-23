@@ -1,4 +1,4 @@
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { compilePreviewDocument } from '../../src/client/application/preview-render-compiler.js';
 import { ScrollSyncController } from '../../src/client/presentation/scroll-sync-controller.js';
@@ -118,7 +118,10 @@ it('keeps the pane receiving input in control after delayed layout scrolling', a
   controller.initialize();
   controller.attachEditorScroller(editor);
   try {
-    preview.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+    // WebKit scrolls on synthetic wheel events. Keep the test's explicit offsets.
+    const wheel = new WheelEvent('wheel', { cancelable: true, deltaY: 100 });
+    wheel.preventDefault();
+    preview.dispatchEvent(wheel);
     controller.syncEditorToPreview();
     for (let frame = 0; frame < 12; frame += 1) await nextFrame();
     expect(editor.scrollTop).toBe(400);
@@ -127,7 +130,7 @@ it('keeps the pane receiving input in control after delayed layout scrolling', a
     expect(controller.scrollUnlockFrames.size).toBe(0);
 
     // Once layout settles, scrolling the other pane must work normally.
-    editor.dispatchEvent(new WheelEvent('wheel', { deltaY: 100 }));
+    editor.dispatchEvent(wheel);
     editor.scrollTop = 600;
     for (let frame = 0; frame < 4; frame += 1) await nextFrame();
     expect(controller.lastInteractionSource).toBe('editor');
@@ -217,6 +220,34 @@ it('refreshes scroll targets when a Markdown disclosure opens and closes', async
 
     await toggle(false);
     expect(snapshot()).toEqual(collapsed);
+  } finally {
+    controller.destroy();
+    preview.remove();
+  }
+});
+
+it('maps a large preview on demand and reuses block geometry until layout changes', () => {
+  const preview = document.createElement('div');
+  preview.style.cssText = 'height: 100px; overflow: auto;';
+  preview.innerHTML = `
+    <div data-source-line="1" style="height: 200px"></div>
+    <div data-source-line="21" style="height: 200px"></div>`;
+  document.body.append(preview);
+  const controller = new ScrollSyncController({ previewContainer: preview, previewElement: preview });
+  controller.setLargeDocumentMode(true);
+  try {
+    preview.scrollTop = 200;
+    expect(controller.getReadingLine()).toBe(21);
+    const first = preview.firstElementChild;
+    const measure = vi.spyOn(first, 'getBoundingClientRect');
+    expect(controller.getEditorLineNumberForPreviewScroll()).toBe(21);
+    expect(measure).not.toHaveBeenCalled();
+
+    first.style.height = '400px';
+    controller.invalidatePreviewBlocks();
+    preview.scrollTop = 100;
+    expect(controller.getReadingLine()).toBe(1);
+    expect(measure).toHaveBeenCalledTimes(1);
   } finally {
     controller.destroy();
     preview.remove();

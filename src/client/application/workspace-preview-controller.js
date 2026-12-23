@@ -566,6 +566,15 @@ export class WorkspacePreviewController {
       }
 
       this.scrollSyncController.invalidatePreviewBlocks();
+      // Lazy media can resize a long preview repeatedly while the editor is hidden.
+      // Keep outline navigation stable and defer source mapping until Edit is requested.
+      if (this.layoutController.currentView === 'preview') {
+        if (this.scrollSyncController.lastInteractionSource === 'preview') {
+          this.outlineController?.reanchorPinnedHeading?.();
+        }
+        this.outlineController.scheduleActiveHeadingUpdate();
+        return;
+      }
       this.scrollSyncController.warmPreviewBlocks({
         onReady: () => {
           if (!this.getSession()) {

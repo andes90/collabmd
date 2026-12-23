@@ -25,12 +25,6 @@ function isNearTopOfScrollRange(element) {
   return (element?.scrollTop ?? 0) <= TOP_SCROLL_EPSILON;
 }
 
-function getElementScrollTop(container, element) {
-  const containerRect = container.getBoundingClientRect();
-  const elementRect = element.getBoundingClientRect();
-  return elementRect.top - containerRect.top + container.scrollTop;
-}
-
 function isLeafSourceBlock(element) {
   return !element.querySelector(SOURCE_BLOCK_SELECTOR);
 }
@@ -404,6 +398,10 @@ export class ScrollSyncController {
       const offset = heading.getBoundingClientRect().top - this.previewContainer.getBoundingClientRect().top;
       if (offset >= -1 && offset < this.previewContainer.clientHeight) return Number(heading.dataset.sourceLine);
     }
+    // A preview-only layout has no precomputed mapping, even for large files.
+    if (this.previewContainer && this.previewElement) {
+      this.previewBlocks ??= this.buildPreviewBlocks();
+    }
     return this.getEditorLineNumberForPreviewScroll(1);
   }
 
@@ -444,6 +442,7 @@ export class ScrollSyncController {
   }
 
   buildPreviewBlocks() {
+    const origin = this.previewContainer.getBoundingClientRect().top - this.previewContainer.scrollTop;
     const allBlocks = Array.from(this.previewElement.querySelectorAll(SOURCE_BLOCK_SELECTOR))
       .map((element) => {
         const start = Number.parseInt(element.getAttribute('data-source-line') || '', 10);
@@ -453,11 +452,13 @@ export class ScrollSyncController {
           return null;
         }
 
+        const rect = element.getBoundingClientRect();
         return {
           element,
           end: Number.isFinite(end) ? Math.max(end, start + 1) : start + 1,
+          height: rect.height,
           start,
-          top: getElementScrollTop(this.previewContainer, element),
+          top: rect.top - origin,
         };
       })
       .filter(Boolean)
@@ -536,7 +537,7 @@ export class ScrollSyncController {
 
     const currentBlock = blocks[index];
     const nextBlock = blocks[index + 1];
-    const fallbackSpan = currentBlock.element.getBoundingClientRect().height;
+    const fallbackSpan = currentBlock.height;
 
     if (!nextBlock) {
       const maxScrollTop = getScrollableRange(this.previewContainer);

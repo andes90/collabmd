@@ -650,3 +650,25 @@ test('WorkspacePreviewController reanchors a pinned outline heading after previe
     'sync-editor-to-preview',
   ]);
 });
+
+test('preview-only layout changes keep outline navigation without measuring every source block', async () => {
+  const events = [];
+  const controller = createController({
+    elements: { previewContent: { dataset: { renderPhase: 'ready' } } },
+    layoutController: { currentView: 'preview' },
+    outlineController: {
+      reanchorPinnedHeading() { events.push('reanchor'); },
+      scheduleActiveHeadingUpdate() { events.push('update'); },
+    },
+    scrollSyncController: {
+      invalidatePreviewBlocks() { events.push('invalidate'); },
+      lastInteractionSource: 'preview',
+      warmPreviewBlocks() { events.push('measure'); },
+    },
+  });
+
+  controller.schedulePreviewLayoutSync({ delayMs: 0 });
+  await new Promise((resolve) => setTimeout(resolve, 0));
+
+  assert.deepEqual(events, ['invalidate', 'reanchor', 'update']);
+});
