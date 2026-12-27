@@ -109,6 +109,43 @@ function buildAgentServer({ actor, agentContentService, rateLimiter, version }) 
   return server;
 }
 
+const CONNECTION_CLOSE_TOKEN = /(?:^|,)\s*close\s*(?:,|$)/iu;
+
+// The MCP SDK's web-standard transport answers POST /mcp with a hard-coded
+// `connection: keep-alive` header even when the request carried
+// `Connection: close`. Node then keeps the (already close-tokened) socket
+// open, and the next request parsed on it gets a bodyless 400 (RFC 9112
+// §9.6 requires echoing `close` and retiring the connection after
+// responding). Until the SDK honors the inbound token, override the
+// outgoing connection token and make sure the socket is ended.
+function honorConnectionClose(req, res) {
+  if (!CONNECTION_CLOSE_TOKEN.test(String(req.headers.connection || ''))) return;
+  res.shouldKeepAlive = false;
+  const originalWriteHead = res.writeHead;
+  res.writeHead = function writeHead(status, ...args) {
+    const last = args.length > 0 ? args[args.length - 1] : undefined;
+    if (last !== undefined && typeof last === 'object' && !Array.isArray(last)) {
+      const headers = Object.fromEntries(
+        Object.entries(last).filter(([name]) => name.toLowerCase() !== 'connection'),
+      );
+      headers.connection = 'close';
+      args[args.length - 1] = headers;
+    } else if (Array.isArray(last)) {
+      const headers = last.map(([name, value]) => (
+        String(name).toLowerCase() === 'connection' ? ['connection', 'close'] : [name, value]
+      ));
+      if (!headers.some(([name]) => String(name).toLowerCase() === 'connection')) {
+        headers.push(['connection', 'close']);
+      }
+      args[args.length - 1] = headers;
+    }
+    return originalWriteHead.apply(res, [status, ...args]);
+  };
+  res.once('finish', () => {
+    if (!res.socket?.destroyed) res.socket?.end();
+  });
+}
+
 function readHttpHostname(value) {
   try {
     const url = new URL(value);
@@ -197,6 +234,7 @@ export function createAgentMcpHandler({
       scopes: actor.scopes,
       token,
     };
+    honorConnectionClose(req, res);
     await nodeHandler(req, res);
     return true;
   };
