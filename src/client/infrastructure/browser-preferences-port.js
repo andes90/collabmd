@@ -3,10 +3,12 @@ const MAX_CUSTOM_TABLES = 100;
 const VIEW_MODES = new Set(['editor', 'preview', 'split']);
 const PREVIEW_WIDTHS = new Set(['default', 'wide', 'full']);
 const COMMENT_HIGHLIGHT_MODES = new Set(['subtle', 'author']);
+const DIFF_RENDER_GRANULARITIES = new Set(['line', 'word']);
 const KEYS = {
   commentHighlight: 'collabmd-comment-highlight',
   cursorNames: 'collabmd-editor-cursor-names',
   diffLineWrap: 'collabmd-diff-line-wrap',
+  diffRenderGranularity: 'collabmd-diff-render-granularity',
   fileTreeShowExtensions: 'collabmd-file-tree-show-extensions',
   lineWrapping: 'collabmd-editor-line-wrap',
   previewWidth: 'collabmd-preview-width',
@@ -36,6 +38,15 @@ export class BrowserPreferencesPort {
   setUserName(name) { this._write(KEYS.userName, name); }
   getSidebarVisible() { return this._read(KEYS.sidebarVisible); }
   setSidebarVisible(show) { this._write(KEYS.sidebarVisible, String(Boolean(show))); }
+
+  getDiffRenderGranularity() {
+    const value = this._read(KEYS.diffRenderGranularity);
+    return DIFF_RENDER_GRANULARITIES.has(value) ? value : 'word';
+  }
+
+  setDiffRenderGranularity(granularity) {
+    this._write(KEYS.diffRenderGranularity, DIFF_RENDER_GRANULARITIES.has(granularity) ? granularity : 'word');
+  }
 
   getViewMode() {
     const value = this._read(KEYS.viewMode);

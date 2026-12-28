@@ -129,3 +129,16 @@ test('comment highlight mode defaults to subtle and only persists known modes', 
   storage.setItem('collabmd-comment-highlight', 'neon');
   assert.equal(preferences.getCommentHighlightMode(), 'subtle');
 });
+
+test('BrowserPreferencesPort defaults the rendered diff granularity to word and persists the choice', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+
+  assert.equal(preferences.getDiffRenderGranularity(), 'word');
+
+  preferences.setDiffRenderGranularity('line');
+  assert.equal(preferences.getDiffRenderGranularity(), 'line');
+
+  preferences.setDiffRenderGranularity('nonsense');
+  assert.equal(preferences.getDiffRenderGranularity(), 'word');
+});

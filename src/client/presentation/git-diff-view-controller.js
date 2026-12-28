@@ -8,6 +8,7 @@ import {
 import { getVaultPathLeaf, getVaultPathParent } from '../domain/vault-paths.js';
 import { resolveApiUrl } from '../domain/runtime-paths.js';
 import { renderDrawioViewer } from './drawio-viewer.js';
+import { renderMarkdownDiffHtml } from './diff-rendered-markdown.js';
 import { getVaultFileKind } from '../../domain/file-kind.js';
 
 const IMAGE_MIME_LABELS = Object.freeze({
@@ -438,10 +439,13 @@ export class GitDiffViewController {
     this.layoutToggle = document.getElementById('diffLayoutToggle');
     this.modeButtons = Array.from(document.querySelectorAll('[data-diff-mode]'));
     this.layoutButtons = Array.from(document.querySelectorAll('[data-diff-layout]'));
+    this.granularityToggle = document.getElementById('diffGranularityToggle');
+    this.granularityButtons = Array.from(document.querySelectorAll('[data-diff-granularity]'));
     this.wrapToggle = document.getElementById('diffWrapToggle');
     this.diffWrapEnabled = this.preferences?.getDiffLineWrapEnabled?.() ?? true;
     this.isActive = false;
     this.mode = 'unified';
+    this.diffGranularity = 'word';
     this.layoutMode = 'focused';
     this.source = 'workspace';
     this.data = null;
@@ -574,9 +578,24 @@ export class GitDiffViewController {
         this.render();
       });
     });
+    this.granularityButtons.forEach((button) => {
+      button.addEventListener('click', () => {
+        if (!this.isActive) {
+          return;
+        }
+        const nextGranularity = button.getAttribute('data-diff-granularity');
+        if (!nextGranularity || nextGranularity === this.diffGranularity) {
+          return;
+        }
+        this.diffGranularity = nextGranularity;
+        this.preferences?.setDiffRenderGranularity?.(nextGranularity);
+        this.render();
+      });
+    });
     this.wrapToggle?.addEventListener('change', () => {
       this.setDiffWrapEnabled(this.wrapToggle.checked);
     });
+    this.diffGranularity = this.preferences?.getDiffRenderGranularity?.() ?? this.diffGranularity;
     this.applyDiffWrapPreference();
     this.layoutButtons.forEach((button) => {
       button.addEventListener('click', () => {
@@ -1048,7 +1067,7 @@ export class GitDiffViewController {
     `;
   }
 
-  async readDiagramSource({ hash = null, ref = null, path, current = false } = {}) {
+  async readSnapshotSource({ hash = null, ref = null, path, current = false } = {}) {
     if (!path) return null;
 
     try {
@@ -1061,15 +1080,19 @@ export class GitDiffViewController {
     }
   }
 
-  async enrichDiagramDetail(detail, kind, { commitBaseRef, commitHash, scope, source }) {
+  // Fetches before/after file snapshots so diagram previews and the rendered
+  // markdown view can show complete files instead of hunk fragments. The
+  // `${kind}BeforeSource`/`${kind}AfterSource` fields are what those renderers
+  // look for.
+  async enrichSnapshotDetail(detail, kind, { commitBaseRef, commitHash, scope, source }) {
     const isCommit = source === 'commit';
     const isAdded = detail.status === 'added' || detail.status === 'untracked';
     const isDeleted = detail.status === 'deleted';
     const beforeRef = isCommit ? null : (scope === 'working-tree' ? 'INDEX' : 'HEAD');
     const afterRef = !isCommit && scope === 'staged' ? 'INDEX' : null;
     const [before, after] = await Promise.all([
-      isAdded ? '' : this.readDiagramSource({ hash: commitBaseRef, path: detail.oldPath || detail.path, ref: beforeRef }),
-      isDeleted ? '' : this.readDiagramSource({ current: !isCommit && !afterRef, hash: commitHash, path: detail.path, ref: afterRef }),
+      isAdded ? '' : this.readSnapshotSource({ hash: commitBaseRef, path: detail.oldPath || detail.path, ref: beforeRef }),
+      isDeleted ? '' : this.readSnapshotSource({ current: !isCommit && !afterRef, hash: commitHash, path: detail.path, ref: afterRef }),
     ]);
     return { ...detail, [`${kind}BeforeSource`]: before, [`${kind}AfterSource`]: after };
   }
@@ -1234,6 +1257,84 @@ export class GitDiffViewController {
     }
   }
 
+  async hydrateDiffDiagramPreviews(version = this.renderVersion) {
+    if (!this.content) {
+      return;
+    }
+
+    const previews = Array.from(this.content.querySelectorAll?.('[data-diff-diagram="mermaid"]') ?? []);
+    if (previews.length === 0) {
+      return;
+    }
+
+    let mermaid;
+    try {
+      const module = await import('mermaid');
+      mermaid = module?.default;
+      if (!mermaid?.initialize || !mermaid?.run) {
+        throw new Error('Mermaid runtime is unavailable');
+      }
+    } catch (error) {
+      console.warn('[git-diff] Mermaid preview renderer unavailable:', error);
+      return;
+    }
+
+    mermaid.initialize({
+      securityLevel: 'strict',
+      startOnLoad: false,
+      theme: this.getTheme?.() === 'light' ? 'default' : 'dark',
+    });
+
+    for (const preview of previews) {
+      if (version !== this.renderVersion) {
+        return;
+      }
+      const status = preview.querySelector?.('.diff-diagram-status');
+      const source = preview.querySelector?.('.diff-diagram-source')?.textContent ?? '';
+      if (!status || source.trim() === '') {
+        continue;
+      }
+
+      try {
+        // Mermaid layout wants nodes attached to the document, so render off
+        // to the side like the export path does, then move the SVG in place.
+        const host = document.createElement('div');
+        host.className = 'mermaid';
+        Object.assign(host.style, {
+          left: '-10000px',
+          pointerEvents: 'none',
+          position: 'fixed',
+          top: '0',
+          visibility: 'hidden',
+          width: '1200px',
+        });
+        host.textContent = source;
+        document.body.appendChild(host);
+        try {
+          await mermaid.run({ nodes: [host] });
+        } finally {
+          host.remove();
+        }
+        if (version !== this.renderVersion) {
+          return;
+        }
+        const svg = host.querySelector('svg');
+        if (!svg) {
+          throw new Error('Mermaid render returned no SVG');
+        }
+        status.replaceWith(svg);
+        preview.classList.add('is-ready');
+      } catch (error) {
+        if (version !== this.renderVersion) {
+          return;
+        }
+        console.warn('[git-diff] Failed to render mermaid diagram preview:', error);
+        status.textContent = 'Diagram preview unavailable';
+        preview.classList.add('is-error');
+      }
+    }
+  }
+
   renderFileHeader(file) {
     const fileKind = getDiffFileKind(file);
     const headerStats = fileKind === 'image'
@@ -1326,11 +1427,27 @@ export class GitDiffViewController {
       `;
     }
 
-    const contentMarkup = this.mode === 'split'
-      ? this.renderSplitFileBody(detail, index)
-      : this.renderUnifiedFileBody(detail, index);
+    const renderedFileKind = getDiffFileKind(detail);
+    // Rendered mode covers markdown plus unknown text kinds (plain text/config
+    // diffs, which fall back to a plain paragraph flow); binary and the
+    // special diagram/image kinds keep their own views.
+    const renderedMode = this.mode === 'rendered' && !detail.isBinary
+      && (renderedFileKind === 'markdown' || renderedFileKind === null);
+    const contentMarkup = renderedMode
+      ? this.renderRenderedFileBody(detail, renderedFileKind !== 'markdown')
+      : this.mode === 'split'
+        ? this.renderSplitFileBody(detail, index)
+        : this.renderUnifiedFileBody(detail, index);
 
     return `${includeHeader ? this.renderFileHeader(detail) : ''}${contentMarkup}`;
+  }
+
+  renderRenderedFileBody(file, textMode = false) {
+    return `
+      <div class="diff-rendered">
+        ${renderMarkdownDiffHtml(file, { granularity: this.diffGranularity, textMode })}
+      </div>
+    `;
   }
 
   renderFocusedFileBody() {
@@ -1839,7 +1956,12 @@ export class GitDiffViewController {
         if (this.data !== requestData) return null;
         const kind = getDiffFileKind(detail);
         if (kind === 'drawio' || kind === 'excalidraw') {
-          detail = await this.enrichDiagramDetail(detail, kind, request);
+          detail = await this.enrichSnapshotDetail(detail, kind, request);
+        } else if (!detail.isBinary && (kind === 'markdown' || kind === null)) {
+          // The rendered view (markdown and plain text alike) rebuilds the
+          // whole file, so it needs the after snapshot; markdown* keys are the
+          // shared field names both modes read.
+          detail = await this.enrichSnapshotDetail(detail, 'markdown', request);
         }
         if (this.data !== requestData) return null;
 
@@ -1911,6 +2033,12 @@ export class GitDiffViewController {
     this.modeButtons.forEach((button) => {
       const active = button.getAttribute('data-diff-mode') === this.mode;
       button.classList.remove('hidden');
+      button.classList.toggle('active', active);
+      button.setAttribute?.('aria-pressed', String(active));
+    });
+    this.granularityToggle?.classList.toggle('hidden', this.mode !== 'rendered');
+    this.granularityButtons.forEach((button) => {
+      const active = button.getAttribute('data-diff-granularity') === this.diffGranularity;
       button.classList.toggle('active', active);
       button.setAttribute?.('aria-pressed', String(active));
     });
@@ -2004,6 +2132,7 @@ export class GitDiffViewController {
     this.syncToolbar();
     void this.hydrateExcalidrawPreviews(version);
     void this.hydrateDrawioPreviews(version);
+    void this.hydrateDiffDiagramPreviews(version);
   }
 
   getToolbarTitle({ commitHash = null, filePath = null, path = null, scope = 'all', source = 'workspace' } = {}) {

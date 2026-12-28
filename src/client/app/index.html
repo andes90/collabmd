@@ -762,6 +762,11 @@
               <div class="ui-segmented-control diff-mode-toggle" role="group" aria-label="Diff view mode">
                 <button class="ui-segmented-btn active diff-mode-btn" data-diff-mode="unified" type="button" aria-pressed="true">Unified</button>
                 <button class="ui-segmented-btn diff-mode-btn" data-diff-mode="split" type="button" aria-pressed="false">Split</button>
+                <button class="ui-segmented-btn diff-mode-btn" data-diff-mode="rendered" type="button" aria-pressed="false" title="Rendered preview for Markdown files">Rendered</button>
+              </div>
+              <div class="ui-segmented-control hidden diff-granularity-toggle" id="diffGranularityToggle" role="group" aria-label="Rendered diff granularity">
+                <button class="ui-segmented-btn active diff-granularity-btn" data-diff-granularity="line" type="button" aria-pressed="true" title="Mark changed lines as a whole">Line</button>
+                <button class="ui-segmented-btn diff-granularity-btn" data-diff-granularity="word" type="button" aria-pressed="false" title="Mark only the changed words on paired lines">Word</button>
               </div>
               <label class="diff-wrap-toggle" for="diffWrapToggle" title="Wrap long lines instead of scrolling horizontally">
                 <input type="checkbox" id="diffWrapToggle" checked>
