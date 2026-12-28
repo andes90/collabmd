@@ -145,11 +145,13 @@
 
 .diff-rendered-body ins.diff-render-add {
   background: var(--diff-add-line-bg);
+  color: var(--diff-add-text);
   text-decoration: none;
 }
 
 .diff-rendered-body del.diff-render-del {
   background: var(--diff-del-line-bg);
+  color: var(--diff-del-text);
   text-decoration: line-through;
 }
 
