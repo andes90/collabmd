@@ -292,12 +292,28 @@
 }
 
 /* The history detail pane keeps diffs inside the content column: long lines
-   wrap in place instead of widening the block, which pushed half of every
-   split row (and any horizontal scroll for unified rows) out of view. */
+   wrap in place (unless the toolbar's Wrap checkbox is unticked, which
+   restores the scroll layout) instead of widening the block, which pushed
+   half of every split row (and any horizontal scroll for unified rows) out
+   of view. */
 .file-history-diff-block .diff-line-content,
 .file-history-diff-block .diff-split-content {
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+}
+
+[data-diff-wrap='off'] .file-history-detail-body {
+  overflow-x: auto;
+}
+
+[data-diff-wrap='off'] .file-history-diff-block {
+  min-width: max-content;
+}
+
+[data-diff-wrap='off'] .file-history-diff-block .diff-line-content,
+[data-diff-wrap='off'] .file-history-diff-block .diff-split-content {
+  white-space: pre;
+  overflow-wrap: normal;
 }
 
 @media (max-width: 960px) {

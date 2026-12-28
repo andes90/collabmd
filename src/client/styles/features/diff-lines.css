@@ -1,5 +1,22 @@
 /* ===== DIFF / LINES ===== */
 
+/* Diff lines wrap in place by default so long lines stay readable in narrow
+   panes. The diff toolbar's "Wrap" checkbox (persisted preference) restores
+   the single-line horizontal-scroll layout via data-diff-wrap="off" on <html>. */
+:root:not([data-diff-wrap='off']) .diff-line-content,
+:root:not([data-diff-wrap='off']) .diff-split-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-diff-wrap='off'] .diff-line,
+[data-diff-wrap='off'] .diff-split-row,
+[data-diff-wrap='off'] .diff-file-header,
+[data-diff-wrap='off'] .diff-hunk-header,
+[data-diff-wrap='off'] .diff-split-hunk {
+  min-width: max-content;
+}
+
 .diff-hunk-header,
 .diff-split-hunk {
   padding: 4px 14px 4px 84px;

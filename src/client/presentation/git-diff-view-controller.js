@@ -407,6 +407,7 @@ export class GitDiffViewController {
     onOpenFile = null,
     onStageFile = null,
     onUnstageFile = null,
+    preferences = null,
     toastController = null,
     vaultApiClient = null,
   } = {}) {
@@ -417,6 +418,7 @@ export class GitDiffViewController {
     this.onOpenFile = onOpenFile;
     this.onStageFile = onStageFile;
     this.onUnstageFile = onUnstageFile;
+    this.preferences = preferences;
     this.toastController = toastController;
     this.vaultApiClient = vaultApiClient;
     this.page = document.getElementById('diff-page');
@@ -436,6 +438,8 @@ export class GitDiffViewController {
     this.layoutToggle = document.getElementById('diffLayoutToggle');
     this.modeButtons = Array.from(document.querySelectorAll('[data-diff-mode]'));
     this.layoutButtons = Array.from(document.querySelectorAll('[data-diff-layout]'));
+    this.wrapToggle = document.getElementById('diffWrapToggle');
+    this.diffWrapEnabled = this.preferences?.getDiffLineWrapEnabled?.() ?? true;
     this.isActive = false;
     this.mode = 'unified';
     this.layoutMode = 'focused';
@@ -570,6 +574,10 @@ export class GitDiffViewController {
         this.render();
       });
     });
+    this.wrapToggle?.addEventListener('change', () => {
+      this.setDiffWrapEnabled(this.wrapToggle.checked);
+    });
+    this.applyDiffWrapPreference();
     this.layoutButtons.forEach((button) => {
       button.addEventListener('click', () => {
         if (!this.isActive) {
@@ -738,6 +746,27 @@ export class GitDiffViewController {
 
   async open(payload = {}) {
     return this.openWorkspaceDiff(payload);
+  }
+
+  setDiffWrapEnabled(enabled) {
+    this.diffWrapEnabled = Boolean(enabled);
+    this.preferences?.setDiffLineWrapEnabled?.(this.diffWrapEnabled);
+    this.applyDiffWrapPreference();
+  }
+
+  applyDiffWrapPreference() {
+    if (this.wrapToggle) {
+      this.wrapToggle.checked = this.diffWrapEnabled;
+    }
+    const root = document.documentElement;
+    if (!root) {
+      return;
+    }
+    if (this.diffWrapEnabled) {
+      root.removeAttribute('data-diff-wrap');
+    } else {
+      root.setAttribute('data-diff-wrap', 'off');
+    }
   }
 
   async setLayoutMode(layoutMode) {

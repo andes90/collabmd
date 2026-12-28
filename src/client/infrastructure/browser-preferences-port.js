@@ -6,6 +6,7 @@ const COMMENT_HIGHLIGHT_MODES = new Set(['subtle', 'author']);
 const KEYS = {
   commentHighlight: 'collabmd-comment-highlight',
   cursorNames: 'collabmd-editor-cursor-names',
+  diffLineWrap: 'collabmd-diff-line-wrap',
   fileTreeShowExtensions: 'collabmd-file-tree-show-extensions',
   lineWrapping: 'collabmd-editor-line-wrap',
   previewWidth: 'collabmd-preview-width',
@@ -115,6 +116,7 @@ export class BrowserPreferencesPort {
 
 for (const [name, key, defaultValue, coerce] of [
   ['FileTreeShowExtensions', KEYS.fileTreeShowExtensions, false, true],
+  ['DiffLineWrapEnabled', KEYS.diffLineWrap, true, false],
   ['LineWrappingEnabled', KEYS.lineWrapping, true, false],
   ['CursorNamesVisible', KEYS.cursorNames, true, false],
   ['VimModeEnabled', KEYS.vimMode, false, false],

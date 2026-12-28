@@ -633,6 +633,7 @@ export class CollabMdAppShell {
       onOpenFile: (filePath) => filePath && this.navigation.navigateToFile(filePath),
       onStageFile: (filePath, { scope }) => this.stageGitFile(filePath, { scope }),
       onUnstageFile: (filePath, { scope }) => this.unstageGitFile(filePath, { scope }),
+      preferences: this.preferences,
       toastController: this.toastController,
       vaultApiClient: this.vaultApiClient,
     });
