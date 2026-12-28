@@ -1319,3 +1319,22 @@ test('Base index and property catalog refresh across workspace snapshots with ma
   assert.ok(after.meta.availableProperties.some(({ id }) => id === 'note.new'));
   assert.ok(after.meta.availableProperties.every(({ id }) => id !== 'note.old'));
 });
+
+test('Base date values without a time keep their calendar day in timezones behind UTC', () => {
+  const previousTimezone = process.env.TZ;
+  process.env.TZ = 'America/Los_Angeles';
+  try {
+    const context = createEvaluationRootContext({ currentRow: { noteProperties: {} } });
+
+    assert.equal(evaluateExpression('date("2024-01-05").format("YYYY-MM-DD")', context), '2024-01-05');
+    assert.equal(evaluateExpression('date("2024-01-06").format("YYYY-MM-DD")', context), '2024-01-06');
+    assert.equal(evaluateExpression('date("2024-01-05 10:30").format("YYYY-MM-DD HH:mm")', context), '2024-01-05 10:30');
+    assert.equal(evaluateExpression('date("2024-01-05") < date("2024-01-06")', context), true);
+  } finally {
+    if (previousTimezone === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = previousTimezone;
+    }
+  }
+});

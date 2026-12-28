@@ -94,6 +94,11 @@ export function parseDateValue(value) {
     return null;
   }
 
+  if (/^\d{4}-\d{2}-\d{2}$/u.test(normalized)) {
+    const date = new Date(`${normalized}T00:00:00`);
+    return Number.isFinite(date.getTime()) ? date : null;
+  }
+
   if (/^\d{8}$/u.test(normalized)) {
     return new Date(`${normalized.slice(0, 4)}-${normalized.slice(4, 6)}-${normalized.slice(6, 8)}T00:00:00`);
   }
