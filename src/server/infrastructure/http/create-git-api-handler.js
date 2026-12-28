@@ -117,6 +117,7 @@ export function createGitApiHandler({
       run: (body, req) => gitService.commitStaged({
         author: authService?.getAuthenticatedUser?.(req) ?? null,
         message: body.message,
+        userName: body.userName,
       }),
     }],
     ['push', { errorMessage: 'Failed to push git branch', run: () => gitService.pushBranch() }],

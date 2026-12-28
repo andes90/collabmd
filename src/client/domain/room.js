@@ -1,15 +1,11 @@
 import { createRandomUuid } from '../../domain/random-uuid.js';
-
-const USER_NAMES = [
-  'Alice', 'Bob', 'Charlie', 'Dana', 'Eve', 'Frank', 'Grace', 'Hank', 'Iris', 'Jack',
-  'Kim', 'Leo', 'Maya', 'Nate', 'Olivia', 'Pete', 'Quinn', 'Ruby', 'Sam', 'Tara',
-];
+import { normalizeUserName, USER_NAME_MAX_LENGTH, USER_NAMES } from '../../domain/user-names.js';
 export const USER_COLORS = [
   '#ef4444', '#f97316', '#eab308', '#22c55e', '#06b6d4',
   '#3b82f6', '#8b5cf6', '#ec4899', '#14b8a6', '#f59e0b',
   '#6366f1', '#10b981', '#f43f5e', '#0ea5e9', '#a855f7',
 ];
-export const USER_NAME_MAX_LENGTH = 24;
+export { normalizeUserName, USER_NAME_MAX_LENGTH };
 const LOCAL_USER_ID_STORAGE_KEY = 'collabmd-user-id';
 const HEX_COLOR_RE = /^#(?:[\da-f]{3}|[\da-f]{6})$/iu;
 
@@ -83,14 +79,6 @@ export function getLocalUserId(storage = globalThis.localStorage) {
   }
 
   return _localUserId;
-}
-
-export function normalizeUserName(value) {
-  const normalized = String(value ?? '')
-    .trim()
-    .replace(/\s+/g, ' ')
-    .slice(0, USER_NAME_MAX_LENGTH);
-  return normalized || null;
 }
 
 export function getUserAvatarTextColor(value) {

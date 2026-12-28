@@ -889,7 +889,7 @@ test('HTTP git commands preserve author, managed scope, and reconciliation metad
     observations.push(observation);
   };
 
-  for (const [action, body] of [['commit', { message: 'Saved work' }], ['pull', undefined]]) {
+  for (const [action, body] of [['commit', { message: 'Saved work', userName: 'Typed User' }], ['pull', undefined]]) {
     const response = await httpRequest(`${app.baseUrl}/api/git/${action}`, {
       body: body && JSON.stringify(body),
       headers: { 'Content-Type': 'application/json', 'x-collabmd-request-id': 'request-123' },
@@ -899,7 +899,7 @@ test('HTTP git commands preserve author, managed scope, and reconciliation metad
     assert.equal(JSON.parse(response.body).ok, true);
   }
   assert.deepEqual(calls, [
-    ['commit', { author, message: 'Saved work' }],
+    ['commit', { author, message: 'Saved work', userName: 'Typed User' }],
     ['pull', { author }],
   ]);
   assert.deepEqual(observations, [{

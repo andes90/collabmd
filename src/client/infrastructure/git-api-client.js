@@ -85,7 +85,12 @@ export const gitApiClient = {
     return apiRequest('/git/reset-file', { body: { path }, fallback: 'Failed to reset file', method: 'POST', requestId });
   },
 
-  commit({ message, requestId = null } = {}) {
-    return apiRequest('/git/commit', { body: { message }, fallback: 'Failed to commit staged changes', method: 'POST', requestId });
+  commit({ message, requestId = null, userName = null } = {}) {
+    return apiRequest('/git/commit', {
+      body: { message, userName },
+      fallback: 'Failed to commit staged changes',
+      method: 'POST',
+      requestId,
+    });
   },
 };
