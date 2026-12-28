@@ -115,14 +115,17 @@
 }
 
 .diff-content {
-  min-width: fit-content;
   min-height: 100%;
 }
 
-/* With wrapping on (default) the diff must fit the pane instead of widening it;
-   only the "Wrap"-off scroll layout keeps the fit-content growth. */
-:root:not([data-diff-wrap='off']) .diff-content {
-  min-width: 0;
+/* With Wrap off the scroller's direct child grows to the widest line so
+   #diffScroll becomes the horizontal scroller (a min-width intrinsic
+   keyword clamps to the available width inside a scroller, so the growth
+   has to be expressed as a width). The history view keeps its own scroll
+   container inside the content column and keeps filling the pane. */
+[data-diff-wrap='off'] .diff-content:not(.diff-content--history) {
+  width: max-content;
+  min-width: 100%;
 }
 
 .diff-content--history {

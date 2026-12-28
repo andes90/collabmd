@@ -10,11 +10,40 @@
 }
 
 [data-diff-wrap='off'] .diff-line,
-[data-diff-wrap='off'] .diff-split-row,
 [data-diff-wrap='off'] .diff-file-header,
 [data-diff-wrap='off'] .diff-hunk-header,
 [data-diff-wrap='off'] .diff-split-hunk {
   min-width: max-content;
+}
+
+/* The content cells are flex items with a zero flex basis, so their
+   intrinsic width contributes nothing to the intrinsic width of their
+   rows (and of the scroll container above them). With Wrap off they use
+   a content-based basis so a long single line propagates its width and
+   the horizontal scroller can grow around it. */
+[data-diff-wrap='off'] .diff-line-content,
+[data-diff-wrap='off'] .diff-split-content {
+  flex: 1 1 auto;
+}
+
+/* With Wrap off every split row shares one two-column grid in the pane
+   instead of carrying its own max-content width: per-row grids let each
+   row size its 50/50 divider independently, which skewed the panes row
+   by row and let a long line spill over the opposite pane. Tracks are
+   at least the widest line of their own column, so panes align on every
+   row and no line overflows its side. */
+[data-diff-wrap='off'] .diff-split-pane {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+  min-width: 100%;
+}
+
+[data-diff-wrap='off'] .diff-split-row {
+  display: contents;
+}
+
+[data-diff-wrap='off'] .diff-split-hunk {
+  grid-column: 1 / -1;
 }
 
 .diff-hunk-header,
