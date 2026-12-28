@@ -304,33 +304,71 @@ function wordDiffTokens(leftTokens, rightTokens) {
   return ops;
 }
 
+function splitEdgeSpacing(text) {
+  const match = /^(\s*)([\s\S]*?)(\s*)$/u.exec(text);
+  return { lead: match[1], core: match[2], trail: match[3] };
+}
+
+// A maximal run of consecutive edits is one change region: the LCS can
+// interleave its del and ins tokens word-by-word, which is hard to read, so
+// a region renders as everything struck out first, then everything added.
+// Regions separated only by whitespace are one visual edit and stay merged;
+// spacing at the region edges moves outside the marks unchanged.
 function renderWordDiffRuns(ops) {
   let html = '';
-  let runOp = 'eq';
-  let runText = '';
+  let eqBuffer = '';
+  let delRun = '';
+  let insRun = '';
+
   const flush = () => {
-    if (runText === '') {
+    if (delRun === '' && insRun === '') {
       return;
     }
-    if (runOp === 'eq') {
-      html += runText;
-      return;
+    const del = splitEdgeSpacing(delRun);
+    const ins = splitEdgeSpacing(insRun);
+    html += del.lead && ins.lead ? ' ' : del.lead + ins.lead;
+    if (del.core !== '') {
+      html += `${DEL_OPEN_MARKER}${del.core}${DEL_CLOSE_MARKER}`;
     }
-    const [open, close] = runOp === 'del'
-      ? [DEL_OPEN_MARKER, DEL_CLOSE_MARKER]
-      : [INS_OPEN_MARKER, INS_CLOSE_MARKER];
-    html += `${open}${runText}${close}`;
+    if (ins.core !== '') {
+      // A digit directly after a struck digit reads as one longer number
+      // (~~3~~5 looks like "35"), so digit-only edits keep a visible gap.
+      if (del.core !== '' && /\d$/u.test(del.core) && /^\d/u.test(ins.core)) {
+        html += ' ';
+      }
+      html += `${INS_OPEN_MARKER}${ins.core}${INS_CLOSE_MARKER}`;
+    }
+    html += del.trail && ins.trail ? ' ' : del.trail + ins.trail;
+    delRun = '';
+    insRun = '';
   };
 
   for (const op of ops) {
-    if (op.op !== runOp) {
-      flush();
-      runOp = op.op;
-      runText = '';
+    if (op.op === 'eq') {
+      if (delRun === '' && insRun === '') {
+        eqBuffer += op.text;
+      } else if (op.text.trim() === '') {
+        // Whitespace between two adjacent edits keeps the region open.
+        delRun += op.text;
+        insRun += op.text;
+      } else {
+        flush();
+        eqBuffer += op.text;
+      }
+      continue;
     }
-    runText += op.text;
+    if (delRun === '' && insRun === '') {
+      html += eqBuffer;
+      eqBuffer = '';
+    }
+    if (op.op === 'del') {
+      delRun += op.text;
+    } else {
+      insRun += op.text;
+    }
   }
   flush();
+  html += eqBuffer;
   return html;
 }
 

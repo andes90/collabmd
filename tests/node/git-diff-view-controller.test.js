@@ -852,7 +852,7 @@ test('GitDiffViewController rendered mode merges plain-text edits word-level by 
 
   const html = harness.elements.diffContent.innerHTML;
   assert.doesNotMatch(html, /diff-unified-pane/u);
-  assert.match(html, /max_connections=<del class="diff-render-del">64<\/del><ins class="diff-render-add">96<\/ins>/u);
+  assert.match(html, /max_connections=<del class="diff-render-del">64<\/del> <ins class="diff-render-add">96<\/ins>/u);
 });
 
 test('GitDiffViewController reads the render granularity preference at initialize', (t) => {

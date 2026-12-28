@@ -181,9 +181,29 @@ test('word granularity keeps mostly-different pairs apart but still merges a sha
       ],
     }],
   }, { granularity: 'word' });
-  // Still one merged line; whitespace anchors split it into two change pairs.
-  assert.match(sharesThird, /one <del class="diff-render-del">two<\/del><ins class="diff-render-add">four<\/ins>/u);
+  // Still one merged line; the two adjacent edits group into one struck run
+  // followed by one added run instead of alternating word by word.
+  assert.match(sharesThird, /one <del class="diff-render-del">two three<\/del><ins class="diff-render-add">four five<\/ins>/u);
   assert.doesNotMatch(sharesThird, /<del class="diff-render-del">one/u);
+});
+
+test('word granularity groups sequential changes into one struck run then one added run', () => {
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -1 +1 @@',
+      lines: [
+        { type: 'deletion', content: 'dispatches Cube Runs, hands out on Secrets, requests tokens back, signs humans in' },
+        { type: 'addition', content: 'dispatches Cube Runs, passes Secrets that need a Secret and inserts it, requests tokens back, signs humans in' },
+      ],
+    }],
+  }, { granularity: 'word' });
+
+  // Every deleted word is struck once, every added word is inserted once,
+  // even when the word diff interleaves them.
+  assert.match(html, /dispatches Cube Runs, <del class="diff-render-del">hands out on Secrets,<\/del><ins class="diff-render-add">passes Secrets that need a Secret and inserts it,<\/ins> requests/u);
+  // Only one del span and one ins span for the whole merged region.
+  assert.equal((html.match(/<del /gu) ?? []).length, 1);
+  assert.equal((html.match(/<ins /gu) ?? []).length, 1);
 });
 
 test('merged snapshot mode keeps a table whole even when hunk context lacks the header', () => {
@@ -292,6 +312,7 @@ test('word granularity merges digit-only edits onto one line', () => {
     }],
   }, { granularity: 'word' });
 
-  // Digit runs are their own tokens, so only 64→96 is marked.
-  assert.match(html, /max_connections=<del class="diff-render-del">64<\/del><ins class="diff-render-add">96<\/ins>/u);
+  // Digit runs are their own tokens, so only 64→96 is marked, and the struck
+  // and added numbers stay visually separate (~~64~~ 96, not ~~64~~96).
+  assert.match(html, /max_connections=<del class="diff-render-del">64<\/del> <ins class="diff-render-add">96<\/ins>/u);
 });
