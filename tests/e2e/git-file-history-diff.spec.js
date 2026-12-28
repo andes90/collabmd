@@ -168,3 +168,24 @@ test('file history split diffs keep both panes inside the panel', async ({ page 
   // The long line wraps inside its pane instead of forcing the row wide.
   expect(geometry.rightHeight).toBeGreaterThan(40);
 });
+
+test('file history diffs scroll inside the file body with Wrap off', async ({ page }) => {
+  await openFileHistoryWithLongLine(page);
+  await page.locator('#diffWrapToggle').setChecked(false);
+
+  const metrics = await page.evaluate(() => {
+    const pane = document.querySelector('.file-history-diff-block .diff-unified-pane');
+    const body = document.querySelector('.file-history-detail-body');
+    pane.scrollLeft = 250;
+    return {
+      overflowX: Math.round(pane.scrollWidth - pane.clientWidth),
+      scrolledTo: Math.round(pane.scrollLeft),
+      bodyOverflowX: Math.round(body.scrollWidth - body.clientWidth),
+    };
+  });
+
+  expect(metrics.overflowX).toBeGreaterThan(1000);
+  expect(metrics.scrolledTo).toBeGreaterThanOrEqual(200);
+  // The block itself stays inside the content column; only its body scrolls.
+  expect(metrics.bodyOverflowX).toBeLessThanOrEqual(1);
+});

@@ -153,7 +153,7 @@ test('unticking Wrap restores single-line diffs and the choice persists', async 
   await expect(page.locator('html')).toHaveAttribute('data-diff-wrap', 'off');
 });
 
-test('unticking Wrap makes unified diffs scroll horizontally on phones', async ({ page }) => {
+test('unticking Wrap scrolls only the file body on phones', async ({ page }) => {
   await page.setViewportSize({ height: 844, width: 390 });
   await openCommitDiff(page);
 
@@ -161,25 +161,24 @@ test('unticking Wrap makes unified diffs scroll horizontally on phones', async (
   await expect(page.locator('html')).toHaveAttribute('data-diff-wrap', 'off');
 
   const metrics = await page.evaluate(() => {
-    const scroll = document.getElementById('diffScroll');
-    const widestRow = Math.max(
-      ...[...document.querySelectorAll('.diff-line')].map((row) => row.getBoundingClientRect().width),
-    );
-    scroll.scrollLeft = 250;
+    const pane = document.querySelector('.diff-unified-pane');
+    const windowScroll = document.getElementById('diffScroll');
+    pane.scrollLeft = 250;
     return {
-      overflowX: Math.round(scroll.scrollWidth - scroll.clientWidth),
-      scrolledTo: Math.round(scroll.scrollLeft),
-      widestRow: Math.round(widestRow),
+      overflowX: Math.round(pane.scrollWidth - pane.clientWidth),
+      scrolledTo: Math.round(pane.scrollLeft),
+      windowOverflowX: Math.round(windowScroll.scrollWidth - windowScroll.clientWidth),
     };
   });
 
-  // The long line widens the scroller instead of hiding behind a clipped card.
-  expect(metrics.widestRow).toBeGreaterThan(3000);
+  // The file body scrolls sideways instead of hiding behind a clipped card,
+  // while the diff window itself stays put.
   expect(metrics.overflowX).toBeGreaterThan(1000);
   expect(metrics.scrolledTo).toBeGreaterThanOrEqual(200);
+  expect(metrics.windowOverflowX).toBeLessThanOrEqual(1);
 });
 
-test('unticking Wrap keeps every split row on one shared divider', async ({ page }) => {
+test('unticking Wrap keeps split panes aligned and sized to their own side', async ({ page }) => {
   await page.setViewportSize({ height: 844, width: 390 });
   await openCommitDiff(page);
 
@@ -188,22 +187,27 @@ test('unticking Wrap keeps every split row on one shared divider', async ({ page
   await expect(page.locator('.diff-split-line').first()).toBeVisible();
 
   const geometry = await page.evaluate(() => {
-    const rows = [...document.querySelectorAll('.diff-split-row')];
-    const paneStarts = rows.map((row) => [
+    const pane = document.querySelector('.diff-split-pane');
+    const widths = [...document.querySelectorAll('.diff-split-row')].map((row) => [
       ...row.querySelectorAll('.diff-split-line'),
-    ].map((pane) => Math.round(pane.getBoundingClientRect().x)));
-    const scroll = document.getElementById('diffScroll');
+    ].map((side) => Math.round(side.getBoundingClientRect().width)));
+    const windowScroll = document.getElementById('diffScroll');
     return {
-      leftStarts: [...new Set(paneStarts.map(([left]) => left))],
-      rightStarts: [...new Set(paneStarts.map(([, right]) => right))],
-      overflowX: Math.round(scroll.scrollWidth - scroll.clientWidth),
+      leftLanes: [...new Set(widths.map(([left]) => left))],
+      rightLanes: [...new Set(widths.map(([, right]) => right))],
+      overflowX: Math.round(pane.scrollWidth - pane.clientWidth),
+      windowOverflowX: Math.round(windowScroll.scrollWidth - windowScroll.clientWidth),
     };
   });
 
   // Every row splits at the same x, so panes stay columns instead of stair-steps.
-  expect(geometry.leftStarts).toHaveLength(1);
-  expect(geometry.rightStarts).toHaveLength(1);
+  expect(geometry.leftLanes).toHaveLength(1);
+  expect(geometry.rightLanes).toHaveLength(1);
   expect(geometry.overflowX).toBeGreaterThan(1000);
+  expect(geometry.windowOverflowX).toBeLessThanOrEqual(1);
+  // The busy side takes the width: the added 400-character line dwarfs the
+  // short context lines it shares a lane with, so the lanes must not match.
+  expect(geometry.rightLanes[0] / geometry.leftLanes[0]).toBeGreaterThan(3);
 });
 
 test('narrow panes move the changed-files list above the diff', async ({ page }) => {

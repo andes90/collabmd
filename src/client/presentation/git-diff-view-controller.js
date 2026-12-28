@@ -1253,9 +1253,14 @@ export class GitDiffViewController {
   }
 
   renderUnifiedFileBody(file) {
+    // The pane wrapper is the horizontal scroller when the Wrap box is
+    // unticked, so long lines scroll inside the file instead of moving
+    // the file header and the rest of the diff window.
     return `
       ${file.isBinary ? `<div class="diff-binary-message">${escapeHtml(file.binaryMessage || 'Binary file changed')}</div>` : ''}
-      ${file.hunks.map((hunk) => this.renderUnifiedHunk(hunk)).join('')}
+      <div class="diff-unified-pane">
+        ${file.hunks.map((hunk) => this.renderUnifiedHunk(hunk)).join('')}
+      </div>
     `;
   }
 

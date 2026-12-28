@@ -26,12 +26,31 @@
   flex: 1 1 auto;
 }
 
+/* With Wrap off each file's diff body scrolls sideways on its own, so
+   the file header and the rest of the diff window stay put while long
+   lines slide under the card edge. */
+[data-diff-wrap='off'] .diff-unified-pane,
+[data-diff-wrap='off'] .diff-split-pane {
+  overflow-x: auto;
+}
+
+/* The unified pane is a single-column grid so every row (and each hunk
+   header band) stretches to the scrolled content width instead of
+   stopping at the scrollport edge. */
+[data-diff-wrap='off'] .diff-unified-pane {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  min-width: 100%;
+}
+
 /* With Wrap off every split row shares one two-column grid in the pane
    instead of carrying its own max-content width: per-row grids let each
-   row size its 50/50 divider independently, which skewed the panes row
-   by row and let a long line spill over the opposite pane. Tracks are
-   at least the widest line of their own column, so panes align on every
-   row and no line overflows its side. */
+   row size its divider independently, which skewed the panes row by row
+   and let a long line spill over the opposite pane. Tracks are sized to
+   their own column's widest line (sharing leftover space only when the
+   whole diff fits), so panes align on every row, no line overflows its
+   side, and a near-empty side stays narrow instead of mirroring the
+   busy one. */
 [data-diff-wrap='off'] .diff-split-pane {
   display: grid;
   grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
