@@ -1,0 +1,11 @@
+filters: file.inFolder("renderer-lab")
+views:
+  - type: table
+    name: Overview
+    order:
+      - file.name
+  - type: list
+    name: Inventory
+    order:
+      - file.name
+      - file.ext

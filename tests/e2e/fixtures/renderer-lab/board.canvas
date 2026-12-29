@@ -1,0 +1,9 @@
+{
+  "nodes": [
+    { "id": "draft", "type": "text", "text": "## Draft\nCheck links", "x": 0, "y": 0, "width": 220, "height": 140 },
+    { "id": "publish", "type": "text", "text": "## Publish\nConfirm review", "x": 360, "y": 0, "width": 220, "height": 140 }
+  ],
+  "edges": [
+    { "id": "approval", "fromNode": "draft", "fromSide": "right", "toNode": "publish", "toSide": "left", "label": "Approve" }
+  ]
+}

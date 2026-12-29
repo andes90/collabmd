@@ -1,0 +1,19 @@
+<mxfile>
+  <diagram name="Review" id="review">
+    <mxGraphModel grid="1" page="0">
+      <root>
+        <mxCell id="0"/>
+        <mxCell id="1" parent="0"/>
+        <mxCell id="draft" value="Draft" style="rounded=1;fillColor=#dae8fc;strokeColor=#6c8ebf;fontColor=#16223c;" vertex="1" parent="1">
+          <mxGeometry x="20" y="30" width="100" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="publish" value="Publish" style="rounded=1;fillColor=#d5e8d4;strokeColor=#82b366;fontColor=#16223c;" vertex="1" parent="1">
+          <mxGeometry x="250" y="30" width="100" height="50" as="geometry"/>
+        </mxCell>
+        <mxCell id="approve" value="Approve" edge="1" parent="1" source="draft" target="publish">
+          <mxGeometry relative="1" as="geometry"/>
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

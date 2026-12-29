@@ -1,0 +1,6 @@
+@startuml
+left to right direction
+[Editor] --> [Renderer] : Markdown
+[Renderer] --> [Preview] : HTML
+[Editor] --> [Vault] : Save
+@enduml

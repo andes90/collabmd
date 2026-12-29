@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="480" height="84" viewBox="0 0 480 84" role="img" aria-label="Draft, review, publish">
+  <rect width="480" height="84" fill="#172541" rx="12"/>
+  <path stroke="#91abd6" stroke-width="2" d="M80 25H400"/>
+  <g fill="#75e1bf"><circle cx="80" cy="25" r="8"/><circle cx="240" cy="25" r="8"/><circle cx="400" cy="25" r="8"/></g>
+  <g fill="white" font-family="sans-serif" font-size="16" text-anchor="middle"><text x="80" y="62">Draft</text><text x="240" y="62">Review</text><text x="400" y="62">Publish</text></g>
+</svg>
