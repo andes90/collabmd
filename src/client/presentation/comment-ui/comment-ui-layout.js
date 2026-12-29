@@ -272,12 +272,19 @@ function syncSelectionActions(ui, layer, origin, selection, bounds) {
   if (header) return;
   const gap = 8;
   const height = root.offsetHeight;
+  const width = root.offsetWidth;
   const minTop = Math.max(viewport.top, bounds.top) + gap;
   const maxTop = Math.max(minTop, Math.min(viewport.bottom, bounds.bottom) - height - gap);
   const above = rect.top - height - gap;
-  const top = above < minTop ? rect.bottom + gap : above;
+  // At the top of the pane, keep the next line clickable when there's room alongside the selection.
+  let top = above < minTop ? rect.bottom + gap : above;
+  let left = rect.left;
+  if (above < minTop && rect.right + width + 2 * gap <= bounds.right) {
+    top = rect.top;
+    left = rect.right + gap;
+  }
   root.style.top = (clamp(top, minTop, maxTop) - bounds.top) + 'px';
-  root.style.left = clamp(rect.left - bounds.left, gap, Math.max(gap, bounds.width - root.offsetWidth - gap)) + 'px';
+  root.style.left = clamp(left - bounds.left, gap, Math.max(gap, bounds.width - width - gap)) + 'px';
 }
 
 /** @this {any} */
