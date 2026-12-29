@@ -36,8 +36,11 @@ function isTableSeparatorLine(content) {
 }
 
 function wrapTableCells(content, openMarker, closeMarker) {
+  // Split on unescaped pipes only: splitting on a literal '|\|' cell would
+  // move the escape off the pipe, turning an escaped pipe into a real cell
+  // boundary and shattering the header/separator column match.
   return content
-    .split('|')
+    .split(TABLE_CELL_SPLIT_RE)
     .map((cell) => cell.replace(/^(\s*)(\S(?:[\s\S]*\S)?)(\s*)$/u, (_all, lead, text, trail) => (
       `${lead}${openMarker}${text}${closeMarker}${trail}`
     )))
@@ -49,19 +52,23 @@ function wrapProseLine(content, openMarker, closeMarker) {
     return content;
   }
 
-  if (isTableSeparatorLine(content)) {
-    return content;
-  }
-
-  if (TABLE_ROW_RE.test(content)) {
-    return wrapTableCells(content, openMarker, closeMarker);
-  }
-
+  // Block prefix (blockquote/list marker) comes first: table and separator
+  // detection must see the content the markdown parser sees after the
+  // prefix is stripped, so quote/list tables keep their header+separator
+  // adjacency intact instead of getting a marker in front of the pipe.
   const prefixMatch = BLOCK_PREFIX_RE.exec(content);
   const prefix = prefixMatch ? prefixMatch[0] : '';
   const body = content.slice(prefix.length);
   if (body.trim() === '') {
     return content;
+  }
+
+  if (isTableSeparatorLine(body)) {
+    return content;
+  }
+
+  if (TABLE_ROW_RE.test(body)) {
+    return `${prefix}${wrapTableCells(body, openMarker, closeMarker)}`;
   }
 
   return `${prefix}${openMarker}${body}${closeMarker}`;
@@ -163,23 +170,33 @@ function buildMergedEntries(hunks, afterSource) {
 }
 
 function emitChangeBlock(lines, deletions, additions, wordLevel) {
-  const pairCount = Math.max(deletions.length, additions.length);
-  for (let pair = 0; pair < pairCount; pair += 1) {
-    const deletion = deletions[pair] ?? null;
-    const addition = additions[pair] ?? null;
-    if (wordLevel && deletion && addition) {
-      const merged = mergeWordPair(deletion.content, addition.content);
-      if (merged !== null) {
-        lines.push(merged);
-        continue;
+  if (wordLevel && deletions.length > 0 && deletions.length === additions.length) {
+    const mergedLines = [];
+    let mergedAll = true;
+    for (let pair = 0; pair < deletions.length; pair += 1) {
+      const merged = mergeWordPair(deletions[pair].content, additions[pair].content);
+      if (merged === null) {
+        mergedAll = false;
+        break;
       }
+      mergedLines.push(merged);
     }
-    if (deletion) {
-      lines.push(wrapProseLine(deletion.content, DEL_OPEN_MARKER, DEL_CLOSE_MARKER));
+    if (mergedAll) {
+      lines.push(...mergedLines);
+      return;
     }
-    if (addition) {
-      lines.push(wrapProseLine(addition.content, INS_OPEN_MARKER, INS_CLOSE_MARKER));
-    }
+  }
+
+  // Line-level fallback keeps git's own ordering (all deletions of the block,
+  // then all additions): pairing del/ins lines one-by-one would interleave
+  // old and new table rows and, when a column count changes, the struck
+  // header/separator pair would sit where markdown needs the new pair, so the
+  // table would not parse at all.
+  for (const deletion of deletions) {
+    lines.push(wrapProseLine(deletion.content, DEL_OPEN_MARKER, DEL_CLOSE_MARKER));
+  }
+  for (const addition of additions) {
+    lines.push(wrapProseLine(addition.content, INS_OPEN_MARKER, INS_CLOSE_MARKER));
   }
 }
 
@@ -407,7 +424,11 @@ function mergeWordPair(leftContent, rightContent) {
   // make the markdown table parser split cells inside the del/ins markup and
   // shatter the table, so marker runs never cross a cell boundary.
   if (TABLE_ROW_RE.test(leftBody) && TABLE_ROW_RE.test(rightBody)) {
-    return mergeTableCellPair(leftBody, rightBody);
+    const merged = mergeTableCellPair(leftBody, rightBody);
+    // Keep the block prefix (blockquote/list marker): a merged row that loses
+    // its '>' leaves the markdown table header outside the quote and the
+    // table stops parsing.
+    return merged === null ? null : `${prefix}${merged}`;
   }
 
   const ops = wordDiffTokens(leftTokens, rightTokens);

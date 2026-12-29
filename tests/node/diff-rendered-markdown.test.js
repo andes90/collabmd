@@ -358,3 +358,138 @@ test('word granularity merges digit-only edits onto one line', () => {
   // and added numbers stay visually separate (~~64~~ 96, not ~~64~~96).
   assert.match(html, /max_connections=<del class="diff-render-del">64<\/del> <ins class="diff-render-add">96<\/ins>/u);
 });
+
+test('line granularity keeps the table when a column is added to every row', () => {
+  // Adding a column changes the pipe count of header and separator together.
+  // Pairing struck and added lines one-by-one would put the old header/
+  // separator pair where the parser needs the new one, collapsing the whole
+  // table into a paragraph.
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -1,3 +1,3 @@',
+      lines: [
+        { type: 'deletion', content: '| a | b |' },
+        { type: 'deletion', content: '| --- | --- |' },
+        { type: 'deletion', content: '| 1 | 2 |' },
+        { type: 'addition', content: '| a | b | c |' },
+        { type: 'addition', content: '| --- | --- | --- |' },
+        { type: 'addition', content: '| 1 | 2 | 3 |' },
+      ],
+    }],
+  }, { granularity: 'line' });
+
+  assert.match(html, /<table>/u);
+  assert.match(html, /<th><del class="diff-render-del">a<\/del><\/th>/u);
+  // The added header/separator rows land inside the table body (extra cells
+  // past the struck header's column count are dropped by markdown-it).
+  assert.match(html, /<td><ins class="diff-render-add">a<\/ins><\/td>/u);
+  assert.doesNotMatch(html, /\u2063/u);
+});
+
+test('word granularity keeps the table when a column is added to every row', () => {
+  // Same change as the line-level case: the word merge must bail out (cell
+  // counts differ) and the line-level fallback must still keep the table.
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -1,3 +1,3 @@',
+      lines: [
+        { type: 'deletion', content: '| a | b |' },
+        { type: 'deletion', content: '| --- | --- |' },
+        { type: 'deletion', content: '| 1 | 2 |' },
+        { type: 'addition', content: '| a | b | c |' },
+        { type: 'addition', content: '| --- | --- | --- |' },
+        { type: 'addition', content: '| 1 | 2 | 3 |' },
+      ],
+    }],
+  }, { granularity: 'word' });
+
+  assert.match(html, /<table>/u);
+  assert.match(html, /<td><ins class="diff-render-add">a<\/ins><\/td>/u);
+  assert.doesNotMatch(html, /\u2063/u);
+});
+
+test('line granularity keeps tables with escaped pipes in changed cells', () => {
+  // A literal cell pipe is escaped as "\|". Wrapping each cell had to split
+  // on raw pipes; moving the marker between the backslash and the pipe made
+  // the escaped pipe a real cell boundary, so the header no longer matched
+  // the separator column count and the table collapsed to plain text.
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -2,3 +2,3 @@',
+      lines: [
+        { type: 'context', content: '| Name | Value |' },
+        { type: 'context', content: '| --- | --- |' },
+        { type: 'deletion', content: '| a \\| x | 1 |' },
+        { type: 'addition', content: '| a \\| y | 1 |' },
+      ],
+    }],
+  }, { granularity: 'line' });
+
+  assert.match(html, /<table>/u);
+  assert.match(html, /<th>Name<\/th>/u);
+  assert.match(html, /<td><del class="diff-render-del">a \| x<\/del><\/td>/u);
+  assert.match(html, /<td><ins class="diff-render-add">a \| y<\/ins><\/td>/u);
+  assert.doesNotMatch(html, /\u2063/u);
+});
+
+test('word granularity keeps tables with escaped pipes in changed cells', () => {
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -2,3 +2,3 @@',
+      lines: [
+        { type: 'context', content: '| Name | Value |' },
+        { type: 'context', content: '| --- | --- |' },
+        { type: 'deletion', content: '| a \\| x | 1 |' },
+        { type: 'addition', content: '| a \\| y | 1 |' },
+      ],
+    }],
+  }, { granularity: 'word' });
+
+  assert.match(html, /<table>/u);
+  // The escaped pipe stays a literal inside the shared cell text; only the
+  // word after it is marked.
+  assert.match(html, /<td>a \| <del class="diff-render-del">x<\/del><ins class="diff-render-add">y<\/ins><\/td>/u);
+  assert.doesNotMatch(html, /\u2063/u);
+});
+
+test('blockquote table header and separator edits keep the table inside the quote', () => {
+  // The block prefix must be handled before table/separator detection: a
+  // marker in front of the first pipe of a quoted header or separator line
+  // stops the line from parsing as a table line at all.
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -1,4 +1,4 @@',
+      lines: [
+        { type: 'deletion', content: '> | a | b |' },
+        { type: 'deletion', content: '> | --- | --- |' },
+        { type: 'addition', content: '> | a | c |' },
+        { type: 'addition', content: '> | --- | --- | --- |' },
+        { type: 'context', content: '> | 1 | 2 |' },
+      ],
+    }],
+  }, { granularity: 'line' });
+
+  assert.match(html, /<blockquote>/u);
+  assert.match(html, /<table>/u);
+  assert.match(html, /<th><del class="diff-render-del">a<\/del><\/th>/u);
+  assert.match(html, /<ins class="diff-render-add">c<\/ins>/u);
+  assert.doesNotMatch(html, /\u2063/u);
+});
+
+test('word granularity keeps the blockquote prefix on merged quoted table rows', () => {
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -1 +1 @@',
+      lines: [
+        { type: 'deletion', content: '> | a |' },
+        { type: 'addition', content: '> | aZ |' },
+        { type: 'context', content: '> | --- |' },
+        { type: 'context', content: '> | 9 |' },
+      ],
+    }],
+  }, { granularity: 'word' });
+
+  assert.match(html, /<blockquote>/u);
+  assert.match(html, /<table>/u);
+  assert.match(html, /<th><del class="diff-render-del">a<\/del><ins class="diff-render-add">aZ<\/ins><\/th>/u);
+});
