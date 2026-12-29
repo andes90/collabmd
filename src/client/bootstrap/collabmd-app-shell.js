@@ -2,7 +2,7 @@ import { setDiagramActionButtonIcon } from '../presentation/diagram-action-butto
 import { PdfPreviewController } from '../application/pdf-preview-controller.js';
 import { isLargeMarkdownDocument } from '../application/preview-render-profile.js';
 import { PreviewRenderer } from '../application/preview-renderer.js';
-import { createPreviewEmbed } from '../application/app-shell/preview-editing.js';
+import { createPreviewEmbed, formatSelection } from '../application/app-shell/preview-editing.js';
 import { renderWebMcpDiagram } from '../application/webmcp-diagram-renderer.js';
 import { toggleQuickSwitcherInstance } from '../application/quick-switcher-loader.js';
 import { WorkspaceRouteController } from '../application/workspace-route-controller.js';
@@ -544,6 +544,7 @@ export class CollabMdAppShell {
     });
     this.commentUi = new CommentUiController({
       commentSelectionButton: this.elements.commentSelectionButton,
+      onFormatSelection: (origin, action) => formatSelection(this, origin, action),
       commentsDrawer: this.elements.commentsDrawer,
       commentsDrawerEmpty: this.elements.commentsDrawerEmpty,
       commentsDrawerList: this.elements.commentsDrawerList,

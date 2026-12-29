@@ -248,6 +248,11 @@ describe('CommentUiController browser behavior', () => {
     });
 
     expect(setup.commentSelectionButton.disabled).toBe(false);
+    const observer = new MutationObserver(() => {});
+    observer.observe(setup.commentsToggleButton, { attributes: true, childList: true, subtree: true });
+    controller.setSelectionAnchor({ ...controller.selectionAnchor, endIndex: 8, quote: 'selected' });
+    expect(observer.takeRecords()).toHaveLength(0);
+    observer.disconnect();
   });
 
   it('opens and closes the reaction picker for the targeted thread message', async () => {
@@ -575,13 +580,13 @@ describe('CommentUiController preview creation', () => {
     const range = document.createRange();
     range.setStart(paragraph.firstChild, 9);
     range.setEnd(paragraph.firstChild, 23);
+    const scan = vi.spyOn(setup.previewElement, 'querySelectorAll');
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(range);
     document.dispatchEvent(new Event('selectionchange'));
     await flushFrame();
     await flushFrame();
 
-    const scan = vi.spyOn(setup.previewElement, 'querySelectorAll');
     controller.refreshLayout();
     expect(scan).not.toHaveBeenCalledWith('[data-source-line]');
 
@@ -656,12 +661,14 @@ describe('CommentUiController preview creation', () => {
     const range = document.createRange();
     range.setStart(first.firstChild, 0);
     range.setEnd(second.firstChild, second.textContent.length);
+    const intersects = vi.spyOn(range, 'intersectsNode');
     window.getSelection().removeAllRanges();
     window.getSelection().addRange(range);
     document.dispatchEvent(new Event('selectionchange'));
     await flushFrame();
     await flushFrame();
 
+    expect(intersects).not.toHaveBeenCalled();
     setup.previewElement.querySelector('.comment-preview-selection-chip').click();
 
     expect(controller.activeCard.anchor).toMatchObject({

@@ -1,6 +1,5 @@
+import { INLINE_ACTIONS } from '../../domain/markdown-toolbar-actions.js';
 import {
-  COMMENT_CONTROL_SLOT_HEIGHT,
-  COMMENT_SELECTION_CHIP_GAP,
   clamp,
   createCommentMarkerContent,
   createRectFromRects,
@@ -61,6 +60,7 @@ function renderEditorLayer(groups = this.getThreadGroups()) {
     && (groups.length || this.committedSelectionAnchor)
     && this.editorContainer?.getBoundingClientRect?.();
   if (!containerRect) {
+    syncSelectionActions(this, layer, 'editor');
     if (layer.childElementCount > 0) {
       layer.replaceChildren();
     }
@@ -72,7 +72,6 @@ function renderEditorLayer(groups = this.getThreadGroups()) {
       .map((button) => [button.dataset.commentEditorGroupKey, button]),
   );
   const visibleGroupKeys = new Set();
-  const occupiedTops = [];
   groups.forEach((group) => {
     const rect = this.session.getCommentAnchorClientRect?.(group.anchor);
     if (!rect) {
@@ -134,7 +133,6 @@ function renderEditorLayer(groups = this.getThreadGroups()) {
     button.style.left = `${Math.max(containerRect.width - 36, 8)}px`;
     button.title = `${group.threads.length} comment${group.threads.length === 1 ? '' : 's'}`;
     visibleGroupKeys.add(group.key);
-    occupiedTops.push(top);
   });
 
   existingBadges.forEach((button, groupKey) => {
@@ -143,73 +141,143 @@ function renderEditorLayer(groups = this.getThreadGroups()) {
     }
   });
 
-  let button = layer.querySelector('.comment-selection-chip');
+  const anchor = !this.previewSelection && !this.session.isEditingPreview?.() && this.committedSelectionAnchor;
+  syncSelectionActions(this, layer, 'editor', anchor, containerRect);
+}
 
-  if (!this.committedSelectionAnchor || this.activeCard?.mode === 'create') {
-    button?.remove();
-    return;
-  }
-
-  const rect = this.session.getCommentAnchorClientRect?.(this.committedSelectionAnchor);
-  const chipRect = this.session.getSelectionChipClientRect?.(this.committedSelectionAnchor) ?? rect;
-  if (!chipRect) {
-    button?.remove();
-    return;
-  }
-
-  const relativeRect = toRelativeRect(chipRect, containerRect);
-  if (relativeRect.bottom < 0 || relativeRect.top > containerRect.height) {
-    button?.remove();
-    return;
-  }
-
-  const minTop = 8;
-  const maxTop = Math.max(containerRect.height - COMMENT_CONTROL_SLOT_HEIGHT, minTop);
-  const initialTop = clamp(relativeRect.top, minTop, maxTop);
-  const collides = (candidateTop) => occupiedTops.some(
-    (top) => Math.abs(top - candidateTop) < (COMMENT_CONTROL_SLOT_HEIGHT - 4),
-  );
-  let chipTop = initialTop;
-  if (collides(chipTop)) {
-    let foundTop = null;
-    for (
-      let candidate = initialTop + COMMENT_CONTROL_SLOT_HEIGHT;
-      candidate <= maxTop;
-      candidate += COMMENT_CONTROL_SLOT_HEIGHT
-    ) {
-      if (!collides(candidate)) {
-        foundTop = candidate;
-        break;
-      }
+function bindSelectionTouch(ui, root) {
+  // Keep focus in the editor. Safari can dismiss its native selection before
+  // the compatibility click, or omit that click entirely.
+  root.addEventListener('touchstart', (event) => {
+    const button = event.target.closest('button');
+    if (!button || event.touches.length !== 1) {
+      ui.pressedSelectionButton = null;
+      return;
     }
-    if (foundTop === null) {
-      for (
-        let candidate = initialTop - COMMENT_CONTROL_SLOT_HEIGHT;
-        candidate >= minTop;
-        candidate -= COMMENT_CONTROL_SLOT_HEIGHT
-      ) {
-        if (!collides(candidate)) {
-          foundTop = candidate;
-          break;
-        }
+    event.preventDefault();
+    ui.pressedSelectionButton = button;
+  }, { passive: false });
+
+  const finish = (event) => {
+    const button = ui.pressedSelectionButton;
+    ui.pressedSelectionButton = null;
+    if (!button || !root.contains(button)) return;
+    const touch = event.type === 'touchend' && event.changedTouches[0];
+    if (touch && !event.touches.length && button.isConnected
+      && button.contains(document.elementFromPoint(touch.clientX, touch.clientY))) {
+      const range = ui.previewSelection?.range;
+      const selection = window.getSelection();
+      if (selection?.isCollapsed && range && !range.collapsed && ui.previewElement.contains(range.commonAncestorContainer)) {
+        selection.removeAllRanges();
+        selection.addRange(range);
       }
+      button.click();
     }
-    chipTop = foundTop ?? initialTop;
+    ui.handleDocumentSelectionChange();
+  };
+  root.addEventListener('touchend', finish);
+  root.addEventListener('touchcancel', finish);
+}
+
+function createSelectionActions(ui, origin, formatting) {
+  const preview = origin === 'preview';
+  const comment = document.createElement('button');
+  comment.type = 'button';
+  comment.className = 'ui-chip-button ui-chip-button--comment '
+    + (preview ? 'comment-preview-selection-chip' : 'comment-selection-chip');
+  comment.textContent = 'Comment';
+  comment.setAttribute('aria-label', preview ? 'Comment on selected preview text' : 'Comment on selected text');
+  comment.addEventListener('click', (event) => {
+    event.stopPropagation();
+    ui.openComposerForSelection(origin, comment.getBoundingClientRect(), preview ? ui.previewSelection : null);
+  });
+
+  const root = formatting ? document.createElement('div') : comment;
+  root.classList.add('selection-actions');
+  bindSelectionTouch(ui, root);
+  root.addEventListener('pointerdown', (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+  });
+  if (formatting) {
+    root.setAttribute('role', 'group');
+    root.setAttribute('aria-label', 'Selection formatting');
+    for (const { action, label, icon } of INLINE_ACTIONS) {
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'ui-icon-button ui-icon-button--toolbar';
+      button.title = label;
+      button.setAttribute('aria-label', label + ' selection');
+      button.dataset.selectionFormat = action;
+      button.innerHTML = icon;
+      button.addEventListener('click', (event) => {
+        event.stopPropagation();
+        ui.onFormatSelection(origin, action);
+        ui.scheduleLayoutRefresh();
+      });
+      root.append(button);
+    }
+    root.append(comment);
   }
-  if (!button) {
-    button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'ui-selection-pill ui-selection-pill--comment comment-selection-chip';
-    button.textContent = 'Comment';
-    button.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-      this.openComposerForSelection('editor', button.getBoundingClientRect());
-    });
-    layer.appendChild(button);
+  return root;
+}
+
+function selectionRect(ui, origin, selection) {
+  if (origin === 'editor') {
+    return ui.session.getCommentAnchorClientRect?.(selection) ?? ui.session.getSelectionChipClientRect?.(selection);
   }
-  button.style.top = `${chipTop}px`;
-  button.style.right = `${COMMENT_SELECTION_CHIP_GAP}px`;
+  return createRectFromRects(Array.from(selection.range?.getClientRects?.() ?? [])) || selection.rect;
+}
+
+function selectionFormatting(ui, origin, selection) {
+  if (ui.fileKind !== 'markdown' || !ui.onFormatSelection) return null;
+  if (origin === 'preview' && !ui.session?.isEditingPreview?.()) {
+    const editable = (node) => (node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement)
+      ?.closest('.preview-editable:not(pre)');
+    const { startContainer, endContainer } = selection.range;
+    return editable(startContainer) && editable(endContainer) ? [] : null;
+  }
+  return ui.session?.getSelectionFormatting?.(origin);
+}
+
+function syncSelectionActions(ui, layer, origin, selection, bounds) {
+  let root = ui.selectionActions[origin];
+  // Leave the text and its selection handles to the native Copy/Paste menu.
+  const header = selection && ui.dockSelectionActions.matches
+    && layer.closest('.editor-pane, .preview-pane')?.querySelector(':scope > .pane-header');
+  const rect = selection && !header && selectionRect(ui, origin, selection);
+  const viewport = (rect && origin === 'preview' && ui.previewContainer?.getBoundingClientRect()) || bounds;
+  if (ui.activeCard?.mode === 'create' || (!header && (!rect || rect.bottom < viewport.top || rect.top > viewport.bottom))) {
+    root?.remove();
+    ui.selectionActions[origin] = null;
+    return;
+  }
+
+  const marks = selectionFormatting(ui, origin, selection);
+  if (!root || Boolean(marks) !== root.hasAttribute('role')) {
+    root?.remove();
+    root = createSelectionActions(ui, origin, Boolean(marks));
+    ui.selectionActions[origin] = root;
+  }
+  const parent = header || layer;
+  if (root.parentNode !== parent) {
+    root.style.removeProperty('top');
+    root.style.removeProperty('left');
+    parent.append(root);
+  }
+  for (const button of root.querySelectorAll('[data-selection-format]')) {
+    button.setAttribute('aria-pressed', String(marks.includes(button.dataset.selectionFormat)));
+  }
+
+  if (header) return;
+  const gap = 8;
+  const height = root.offsetHeight;
+  const minTop = Math.max(viewport.top, bounds.top) + gap;
+  const maxTop = Math.max(minTop, Math.min(viewport.bottom, bounds.bottom) - height - gap);
+  const above = rect.top - height - gap;
+  const top = above < minTop ? rect.bottom + gap : above;
+  root.style.top = (clamp(top, minTop, maxTop) - bounds.top) + 'px';
+  root.style.left = clamp(rect.left - bounds.left, gap, Math.max(gap, bounds.width - root.offsetWidth - gap)) + 'px';
 }
 
 /** @this {any} */
@@ -229,60 +297,12 @@ function ensurePreviewLayer() {
 }
 
 /** @this {any} */
-function syncPreviewSelectionButton(previewRect) {
-  let button = this.previewLayer?.querySelector('.comment-preview-selection-chip');
-  const previewSelection = this.activeCard?.mode !== 'create' ? this.previewSelection : null;
-  if (!previewSelection) {
-    button?.remove();
-    return;
-  }
-
-  const selectionRect = createRectFromRects(Array.from(previewSelection.range?.getClientRects?.() ?? []))
-    || previewSelection.rect;
-  if (!selectionRect) {
-    button?.remove();
-    return;
-  }
-
-  if (!button) {
-    button = document.createElement('button');
-    button.type = 'button';
-    button.className = 'ui-chip-button ui-chip-button--comment comment-preview-selection-chip';
-    button.textContent = 'Comment';
-    button.setAttribute('aria-label', 'Comment on selected preview text');
-    button.addEventListener('pointerdown', (event) => {
-      event.preventDefault();
-      event.stopPropagation();
-    });
-    button.addEventListener('click', () => {
-      this.openComposerForSelection(
-        'preview',
-        button.getBoundingClientRect(),
-        button.previewSelection,
-      );
-    });
-    this.previewLayer?.appendChild(button);
-  }
-
-  button.previewSelection = previewSelection;
-  button.style.left = `${clamp(
-    selectionRect.left - previewRect.left,
-    8,
-    Math.max(this.previewElement.clientWidth - 88, 8),
-  )}px`;
-  button.style.top = `${clamp(
-    selectionRect.bottom - previewRect.top + 8,
-    8,
-    Math.max(this.previewElement.clientHeight - COMMENT_CONTROL_SLOT_HEIGHT, 8),
-  )}px`;
-}
-
-/** @this {any} */
 function renderPreviewLayer(groups = this.getThreadGroups()) {
   this.ensurePreviewLayer();
 
   const creatingPreviewComment = this.activeCard?.mode === 'create' && this.activeCard.origin === 'preview';
   if (!this.supported || !this.previewElement || (!groups.length && !this.previewSelection && !creatingPreviewComment)) {
+    syncSelectionActions(this, this.previewLayer, 'preview');
     if (this.previewLayer?.childElementCount > 0) {
       this.previewLayer.replaceChildren();
     }
@@ -369,7 +389,7 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
     });
   });
 
-  syncPreviewSelectionButton.call(this, previewRect);
+  syncSelectionActions(this, this.previewLayer, 'preview', this.previewSelection, previewRect);
 
   existingHighlights.forEach((highlight, key) => {
     if (!visibleHighlightKeys.has(key)) {

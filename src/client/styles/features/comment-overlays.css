@@ -26,22 +26,92 @@
   line-height: 1;
 }
 
-.comment-selection-chip {
+.selection-actions {
   position: absolute;
+  z-index: 3;
+  max-width: calc(100% - 16px);
+  pointer-events: auto;
+  user-select: none;
+  -webkit-user-select: none;
+  box-shadow: var(--shadow-md);
 }
 
+.selection-actions[role="group"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: var(--space-1);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  overflow-x: auto;
+}
+
+.selection-actions .ui-icon-button[aria-pressed="true"] {
+  color: var(--color-primary);
+  background: var(--color-surface-offset);
+}
+
+.comment-selection-chip,
 .comment-preview-selection-chip {
   --ui-chip-color: var(--color-comment);
-  position: absolute;
-  z-index: 2;
-  box-shadow: var(--shadow-sm);
-  pointer-events: auto;
+  flex-shrink: 0;
 }
 
-@media (pointer: coarse) {
-  .comment-preview-selection-chip {
-    min-height: 44px;
-    padding-inline: var(--space-3);
+@media (pointer: coarse), (max-width: 768px) {
+  /* Reserve the same row before and after selection so text stays put. */
+  .preview-pane > .pane-header {
+    min-height: calc(var(--control-target-min) + 1px);
+  }
+
+  .editor-pane > .pane-header > .pane-header-actions,
+  .selection-actions .ui-icon-button {
+    min-height: var(--control-target-min);
+  }
+
+  .selection-actions .ui-icon-button {
+    min-width: clamp(36px, 11vw, 40px);
+  }
+
+  .selection-actions .ui-chip-button,
+  .selection-actions.ui-chip-button {
+    min-height: var(--control-h-md);
+    margin-left: auto;
+  }
+}
+
+.pane-header > .selection-actions {
+  position: static;
+  box-shadow: none;
+}
+
+.pane-header > .selection-actions[role="group"] {
+  flex: 1 1 0;
+  min-width: 0;
+  max-width: none;
+  gap: 0;
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
+.pane-header:has(> .selection-actions) #commentSelectionBtn {
+  display: none;
+}
+
+.pane-header:has(> .selection-actions[role="group"]) {
+  > .pane-header-actions {
+    order: 1;
+  }
+
+  > .pane-label,
+  > .pane-header-meta,
+  > .pane-header-actions:not(:has(#previewLock)),
+  > .pane-header-actions > :is(.ui-button, .backlinks-panel):not(#previewLock),
+  &:has(.preview-formatting[data-indent]) > .pane-header-actions,
+  .preview-formatting [data-preview-format],
+  .markdown-toolbar-group:has([data-markdown-action="bold"]) {
+    display: none;
   }
 }
 

@@ -43,19 +43,18 @@ function renderToolbar() {
   const showControls = this.supported && Boolean(this.session);
   this.commentSelectionButton?.classList.toggle('hidden', !showControls);
   this.commentsToggleButton?.classList.toggle('hidden', !this.supported);
-  if (this.commentSelectionButton) {
+  if (this.commentSelectionButton && this.commentSelectionButton.disabled !== !this.selectionAnchor) {
     this.commentSelectionButton.disabled = !this.selectionAnchor;
   }
   if (this.commentsToggleButton) {
     this.commentsToggleButton.classList.toggle('active', this.drawerOpen);
-    this.commentsToggleButton.setAttribute('aria-expanded', String(this.drawerOpen));
-    const label = totalCount > 0 ? `Comments ${totalCount}` : 'Comments';
-    const labelElement = this.commentsToggleButton.querySelector('.ui-action-label');
-    if (labelElement) {
-      labelElement.textContent = label;
-    } else {
-      this.commentsToggleButton.textContent = label;
+    const expanded = String(this.drawerOpen);
+    if (this.commentsToggleButton.getAttribute('aria-expanded') !== expanded) {
+      this.commentsToggleButton.setAttribute('aria-expanded', expanded);
     }
+    const label = totalCount > 0 ? `Comments ${totalCount}` : 'Comments';
+    const labelElement = this.commentsToggleButton.querySelector('.ui-action-label') ?? this.commentsToggleButton;
+    if (labelElement.textContent !== label) labelElement.textContent = label;
   }
 }
 

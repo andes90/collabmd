@@ -10,8 +10,6 @@ export { COMMENT_BODY_MAX_LENGTH, clamp };
 export const COMMENT_CARD_OFFSET = 14;
 export const COMMENT_CARD_WIDTH = 520;
 export const COMMENT_SELECTION_REVEAL_DELAY_MS = 150;
-export const COMMENT_SELECTION_CHIP_GAP = 12;
-export const COMMENT_CONTROL_SLOT_HEIGHT = 36;
 export const COMMENT_REACTION_PRESET_EMOJIS = Object.freeze(['👍', '❤️', '🎉', '👀', '🚀']);
 export const COMMENT_REACTION_MORE_EMOJIS = Object.freeze(['😂', '🔥', '✅', '🙏', '💡', '🤔', '👏', '😄', '🎯', '🙌']);
 
@@ -225,6 +223,23 @@ export function overlapsAnchorRange(element, anchor) {
   return anchor.startLine <= endLine && anchor.endLine >= startLine;
 }
 
+function selectedSourceBlocks(range, previewElement) {
+  const leafAt = (node) => {
+    const element = node.nodeType === Node.ELEMENT_NODE ? node : node.parentElement;
+    const block = element?.closest('[data-source-line]');
+    return isLeafSourceBlock(block) && previewElement.contains(block) ? block : null;
+  };
+  const first = leafAt(range.startContainer);
+  const last = leafAt(range.endContainer);
+  if (first && first === last) return [first];
+
+  // Range endpoints are ordered even for a backward selection. Only unmapped
+  // endpoints (e.g. a selection on the container) need intersection tests.
+  const blocks = Array.from(previewElement.querySelectorAll('[data-source-line]'));
+  if (first && last) return blocks.slice(blocks.indexOf(first), blocks.indexOf(last) + 1).filter(isLeafSourceBlock);
+  return blocks.filter((element) => isLeafSourceBlock(element) && range.intersectsNode(element));
+}
+
 export function createPreviewSelection(selection, previewElement, sourceText = '') {
   if (
     !selection
@@ -246,8 +261,7 @@ export function createPreviewSelection(selection, previewElement, sourceText = '
     return null;
   }
 
-  const blocks = Array.from(previewElement.querySelectorAll('[data-source-line]'))
-    .filter((element) => isLeafSourceBlock(element) && range.intersectsNode(element));
+  const blocks = selectedSourceBlocks(range, previewElement);
   if (blocks.length === 0) {
     return null;
   }

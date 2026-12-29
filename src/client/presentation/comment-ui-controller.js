@@ -15,6 +15,7 @@ export class CommentUiController {
     mobileBreakpointQuery = window.matchMedia('(max-width: 768px)'),
     onWillOpenDrawer,
     onCreateThread,
+    onFormatSelection,
     onNavigateToLine,
     onReplyToThread,
     onToggleReaction,
@@ -31,6 +32,7 @@ export class CommentUiController {
     this.mobileBreakpointQuery = mobileBreakpointQuery;
     this.onWillOpenDrawer = onWillOpenDrawer;
     this.onCreateThread = onCreateThread;
+    this.onFormatSelection = onFormatSelection;
     this.onNavigateToLine = onNavigateToLine;
     this.onReplyToThread = onReplyToThread;
     this.onToggleReaction = onToggleReaction;
@@ -48,6 +50,10 @@ export class CommentUiController {
     this.committedSelectionAnchor = null;
     this.selectionRevealTimer = 0;
     this.pointerSelecting = false;
+    this.previewPointerSelecting = false;
+    this.pressedSelectionButton = null;
+    this.selectionActions = { editor: null, preview: null };
+    this.dockSelectionActions = window.matchMedia('(max-width: 768px), (pointer: coarse)');
     this.session = null;
     this.activeCard = null;
     this.hoveredEditorGroupKeys = [];
@@ -89,12 +95,22 @@ export class CommentUiController {
       this.updateHoveredPreviewGroups(this.getPreviewGroupKeysForTarget(event.relatedTarget));
     };
     this.handleDocumentSelectionChange = () => {
+      if (this.previewPointerSelecting || this.pressedSelectionButton?.isConnected) return;
       if (this.activeCard?.mode === 'create' && this.activeCard.origin === 'preview') {
         return;
       }
-      const previewSelection = this.supported && this.fileKind === 'markdown'
-        ? createPreviewSelection(window.getSelection(), this.previewElement, this.session?.getText?.() ?? '')
-        : null;
+      const selection = window.getSelection();
+      let previewSelection = null;
+      if (this.supported && this.fileKind === 'markdown' && selection?.rangeCount && !selection.isCollapsed
+        && this.previewElement?.contains(selection.anchorNode) && this.previewElement.contains(selection.focusNode)) {
+        // Freshly split paragraphs don't have source-line attributes yet.
+        // Tiptap already maps their selection to the exact Markdown offsets.
+        const anchor = this.session?.getSelectionFormatting?.('preview')
+          && this.session.getCurrentSelectionCommentAnchor();
+        previewSelection = isTextSelectionAnchor(anchor)
+          ? { anchor, range: selection.getRangeAt(0).cloneRange() }
+          : createPreviewSelection(selection, this.previewElement, this.session?.getText?.() ?? '');
+      }
       if (!previewSelection && !this.previewSelection) {
         return;
       }
@@ -105,7 +121,7 @@ export class CommentUiController {
       event.preventDefault();
     };
     this.handleEditorPointerDown = (event) => {
-      if (event.button !== 0 || !this.supported || !this.session) {
+      if (event.button !== 0 || event.pointerType === 'touch' || !this.supported || !this.session) {
         return;
       }
       if (!event.target?.closest?.('.cm-editor') || event.target?.closest?.('.comment-editor-layer')) {
@@ -119,7 +135,22 @@ export class CommentUiController {
         this.scheduleLayoutRefresh();
       }
     };
+    this.handlePreviewPointerDown = (event) => {
+      if (event.button !== 0 || event.target.closest('.comment-preview-layer')) return;
+      // Mouse drags need to finish before showing a popup under the pointer.
+      // Native selection handles can move without a matching pointerup.
+      if (event.pointerType === 'touch') return;
+      this.previewPointerSelecting = true;
+      if (this.previewSelection) {
+        this.previewSelection = null;
+        this.scheduleLayoutRefresh();
+      }
+    };
     this.handleDocumentPointerUp = () => {
+      if (this.previewPointerSelecting) {
+        this.previewPointerSelecting = false;
+        this.handleDocumentSelectionChange();
+      }
       if (!this.pointerSelecting) {
         return;
       }
@@ -221,6 +252,7 @@ export class CommentUiController {
       if (this.drawerOpen) drawerClose?.focus();
     }, { signal });
     this.previewContainer?.addEventListener('scroll', this.handlePreviewScroll, { passive: true, signal });
+    this.previewElement?.addEventListener('pointerdown', this.handlePreviewPointerDown, { signal });
     this.previewElement?.addEventListener('pointermove', this.handlePreviewPointerMove, { passive: true, signal });
     this.previewElement?.addEventListener('pointerleave', this.handlePreviewPointerLeave, { signal });
     this.previewElement?.addEventListener('focusin', this.handlePreviewFocusIn, { signal });
@@ -228,6 +260,7 @@ export class CommentUiController {
     this.editorContainer?.addEventListener('pointerdown', this.handleEditorPointerDown, { signal });
     this.editorContainer?.addEventListener('focusout', this.handleEditorFocusOut, { signal });
     window.addEventListener('resize', this.handleWindowResize, { signal });
+    this.dockSelectionActions.addEventListener('change', this.handleWindowResize, { signal });
     document.addEventListener('pointerup', this.handleDocumentPointerUp, { signal });
     document.addEventListener('pointercancel', this.handleDocumentPointerUp, { signal });
     document.addEventListener('pointerdown', this.handleDocumentPointerDown, { signal });
@@ -246,6 +279,8 @@ export class CommentUiController {
     this.previewHoverRegions = [];
     this.previewSelection = null;
     this.cardRoot?.remove();
+    this.selectionActions.editor?.remove();
+    this.selectionActions.preview?.remove();
     this.editorLayer?.remove();
     this.previewLayer?.remove();
     this.pendingCardFocusElement = null;

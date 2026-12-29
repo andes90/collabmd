@@ -300,7 +300,7 @@
     }
 
     .preview-pane > .pane-header,
-    .preview-body > :not(.outline-panel) {
+    .preview-body > :is(.preview-container, .backlinks-panel-layer, .comments-drawer) {
       display: none;
     }
   }
