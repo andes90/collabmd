@@ -13,6 +13,7 @@
 @import './components/states.css';
 @import './components/surfaces.css';
 @import './components/scrollbars.css';
+@import './components/slash-menu.css';
 @import './features/collaboration-presence.css';
 @import './features/collaboration-chat.css';
 @import './features/collaboration-dialogs.css';

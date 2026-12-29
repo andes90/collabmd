@@ -632,7 +632,7 @@ export class CollabMdAppShell {
       },
       createEditorSession: (EditorSession, options) => new EditorSession({
         editorContainer: this.elements.editorContainer,
-        getFileList: options.getFileList,
+        getFileList: (embed) => embed ? this.fileExplorer.flatFiles : options.getFileList(),
         initialTheme: options.theme,
         lineInfoElement: this.elements.lineInfo,
         lineWrappingEnabled: options.lineWrappingEnabled,

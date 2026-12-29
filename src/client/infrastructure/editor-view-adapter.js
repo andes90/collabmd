@@ -53,6 +53,7 @@ import { LARGE_DOCUMENT_CHAR_THRESHOLD } from '../domain/document-size.js';
 import {
   isBaseFilePath,
   isHtmlFilePath,
+  isMarkdownFilePath,
   isMermaidFilePath,
   isPlantUmlFilePath,
   isStructurizrFilePath,
@@ -60,9 +61,9 @@ import {
 import { resolveExactTextChanges } from '../../domain/exact-text-edits.js';
 import { normalizeCommentQuote } from '../../domain/comment-threads.js';
 import { formatDocumentText } from '../domain/document-formatter.js';
-import { createMarkdownToolbarEdit } from '../domain/markdown-formatting.js';
+import { applyMarkdownAction, markdownCommands } from './markdown-commands.js';
 import { mermaidLanguage, mermaidLanguageDescription } from '../domain/mermaid-language.js';
-import { wikiLinkCompletions } from '../domain/wiki-link-completions.js';
+import { wikiLinkCompletions, wikiLinkSuggestions } from '../domain/wiki-link-completions.js';
 import { plantUmlLanguage, plantUmlLanguageDescription } from '../domain/plantuml-language.js';
 import { structurizrLanguage, structurizrLanguageDescription } from '../domain/structurizr-language.js';
 import { handleImagePasteEvent } from './editor-paste-utils.js';
@@ -486,7 +487,9 @@ export class EditorViewAdapter {
     onViewportChanged = null,
   }) {
     this.editorContainer = editorContainer;
-    this.getFileList = getFileList ?? (() => []);
+    const fileList = getFileList ?? (() => []);
+    this.suggestWikiLink = wikiLinkSuggestions(fileList);
+    this.wikiLinkCompletionSource = wikiLinkCompletions(fileList);
     this.initialTheme = initialTheme;
     this.lineInfoElement = lineInfoElement;
     this.lineWrappingEnabled = lineWrappingEnabled;
@@ -534,7 +537,6 @@ export class EditorViewAdapter {
   }
 
   getBaseExtensions(filePath, { readOnly = false } = {}) {
-    const wikiLinkCompletionSource = wikiLinkCompletions(this.getFileList);
     const extensions = [
       lineNumbers(),
       highlightActiveLineGutter(),
@@ -548,7 +550,7 @@ export class EditorViewAdapter {
       closeBrackets(),
       autocompletion(),
       EditorState.languageData.of(() => [{
-        autocomplete: wikiLinkCompletionSource,
+        autocomplete: this.wikiLinkCompletionSource,
       }]),
       rectangularSelection(),
       crosshairCursor(),
@@ -556,6 +558,7 @@ export class EditorViewAdapter {
       highlightSelectionMatches(),
       createSearchNavigationListener(this.scheduleFrame),
       this.vimModeCompartment.of([]),
+      ...(!readOnly && isMarkdownFilePath(filePath) ? markdownCommands : []),
       keymap.of([
         ...closeBracketsKeymap,
         ...defaultKeymap,
@@ -1111,41 +1114,7 @@ export class EditorViewAdapter {
   }
 
   applyMarkdownToolbarAction(action) {
-    if (!this.editorView) {
-      return false;
-    }
-
-    const { state } = this.editorView;
-    const documentText = state.doc.toString();
-    let hasChanges = false;
-
-    const transactionSpec = state.changeByRange((range) => {
-      const edit = createMarkdownToolbarEdit(documentText, range, action);
-      if (!edit) {
-        return { range };
-      }
-
-      hasChanges = true;
-      return {
-        changes: {
-          from: edit.from,
-          insert: edit.insert,
-          to: edit.to,
-        },
-        range: EditorSelection.range(edit.anchor, edit.head),
-      };
-    });
-
-    if (!hasChanges) {
-      return false;
-    }
-
-    this.editorView.dispatch(state.update(transactionSpec, {
-      scrollIntoView: true,
-      userEvent: 'input',
-    }));
-    this.editorView.focus();
-    return true;
+    return this.editorView ? applyMarkdownAction(this.editorView, action) : false;
   }
 
   insertText(text) {

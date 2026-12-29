@@ -60,6 +60,19 @@ test('wiki-link completions preserve non-Markdown file extensions', () => {
   );
 });
 
+test('embed completions filter before limiting results and leave regular wiki-links unchanged', () => {
+  const embeds = ['view.base', 'chart.mmd', 'chart.mermaid', 'board.excalidraw', 'flow.drawio',
+    'sequence.plantuml', 'sequence.puml', 'assets/screen.PNG', 'icon.svg', 'asset.jpg', 'photo.jpeg', 'motion.gif', 'photo.webp'];
+  const notes = Array.from({ length: 40 }, (_, i) => 'note-' + i + '.md');
+  const files = [...notes, 'other.pdf', 'board.canvas', 'model.dsl', 'bad|label.png', ...embeds];
+  const source = wikiLinkCompletions(() => files);
+  const options = (text) => source(completionContext(text))?.options.map(({ label }) => label);
+  assert.deepEqual(options('See ![['), embeds);
+  assert.deepEqual(options('![[scree'), ['assets/screen.PNG']);
+  assert.equal(options('![[note'), undefined);
+  assert.deepEqual(options('![[chart.mmd]] [['), notes.slice(0, 30));
+});
+
 test('wiki-link completions retain the first 30 results in full relevance and stable tie order', () => {
   const files = [
     'a/Note.md', 'a/note.md', 'note.md', 'long/folder/Notebook.md', 'n/o/t/e.md',

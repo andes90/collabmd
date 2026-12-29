@@ -1,4 +1,5 @@
 import { createFileSearchEntry, findFileSearchMatch } from './file-search.js';
+import { matchWikiEmbed } from './wiki-embed.js';
 
 const MAX_VISIBLE_RESULTS = 30;
 
@@ -7,29 +8,15 @@ function compareMatches(left, right) {
     || left.entry.lowerPath.localeCompare(right.entry.lowerPath);
 }
 
-/**
- * CodeMirror autocomplete source for [[wiki-links]].
- *
- * Triggers when the user types `[[` and suggests vault file paths.
- * Completing a suggestion inserts the full `[[path]]` text.
- */
-
-/**
- * Creates a wiki-link completion source.
- *
- * @param {() => string[]} getFileList — returns the current list, replaced when vault file paths change
- * @returns {import('@codemirror/autocomplete').CompletionSource}
- */
-export function wikiLinkCompletions(getFileList) {
+// Search only the text before the caret in the current editable run.
+// Return offsets in that text so each editor can apply its own transaction.
+export function wikiLinkSuggestions(getFileList) {
   let lastFileList = null;
+  let lastEmbed = false;
+  let fileList;
   let cachedEntries = null;
 
-  return (context) => {
-    // Look backwards from the cursor for `[[` that hasn't been closed
-    const line = context.state.doc.lineAt(context.pos);
-    const textBefore = line.text.slice(0, context.pos - line.from);
-
-    // Find the last `[[` that isn't already closed with `]]`
+  return (textBefore) => {
     const openIndex = textBefore.lastIndexOf('[[');
     if (openIndex === -1) {
       return null;
@@ -42,10 +29,13 @@ export function wikiLinkCompletions(getFileList) {
     }
 
     const query = afterOpen.trim().toLowerCase().replace(/\s+/gu, ' ');
-    const from = line.from + openIndex + 2;
-    const fileList = getFileList();
-    if (fileList !== lastFileList) {
-      lastFileList = fileList;
+    const from = openIndex + 2;
+    const embed = textBefore[openIndex - 1] === '!';
+    const files = getFileList(embed);
+    if (files !== lastFileList || embed !== lastEmbed) {
+      lastFileList = files;
+      lastEmbed = embed;
+      fileList = embed ? files.filter((path) => matchWikiEmbed('![[' + path + ']]')?.[1] === path) : files;
       cachedEntries = null;
     }
 
@@ -80,31 +70,34 @@ export function wikiLinkCompletions(getFileList) {
     const options = matches
       .map(({ entry }) => ({
         label: entry.filePath,
-        displayLabel: entry.filePath.split('/').pop(),
-        detail: entry.displayName.slice(0, -entry.fileName.length - 1) || undefined,
-        apply: (view, completion, from, to) => {
-          // Replace from the query start to cursor, and also consume any trailing `]]`
-          let end = to;
-          // If there's already a `]]` right after cursor, consume it
-          if (view.state.sliceDoc(to, to + 2) === ']]') {
-            end = to + 2;
-          }
-          view.dispatch({
-            changes: { from, to: end, insert: `${completion.label}]]` },
-            selection: { anchor: from + completion.label.length + 2 },
-          });
-        },
-        type: 'text',
+        displayLabel: entry.rawFileName,
+        detail: entry.dirPath || undefined,
       }));
 
-    if (options.length === 0) {
-      return null;
-    }
+    return options.length ? { from, options, embed } : null;
+  };
+}
 
+function applyWikiLink(view, completion, from, to) {
+  const end = view.state.sliceDoc(to, to + 2) === ']]' ? to + 2 : to;
+  const insert = completion.label + ']]';
+  view.dispatch({
+    changes: { from, to: end, insert },
+    selection: { anchor: from + insert.length },
+  });
+}
+
+/** @returns {import('@codemirror/autocomplete').CompletionSource} */
+export function wikiLinkCompletions(getFileList) {
+  const suggest = wikiLinkSuggestions(getFileList);
+  return ({ state, pos }) => {
+    const line = state.doc.lineAt(pos);
+    const result = suggest(line.text.slice(0, pos - line.from));
+    if (!result) return null;
     return {
-      from,
-      options,
-      filter: false, // we already filtered
+      from: line.from + result.from,
+      options: result.options.map((option) => ({ ...option, type: 'text', apply: applyWikiLink })),
+      filter: false,
     };
   };
 }
