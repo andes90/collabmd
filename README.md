@@ -69,7 +69,7 @@ Prefer Homebrew or source install? Jump to [Installation options](docs/installat
 - **Experimental WebMCP workspace access** — supported browser agents can use the same Vault search, read, exact-edit, document-creation, syntax, and Excalidraw tools as remote MCP while acting as the logged-in collaborator
 - **Remote AI agent access** — connect any Streamable HTTP MCP client to search, cite, edit, and create supported Vault Content; protected workspaces use scoped, revocable Agent Connections
 - **File upload** — import multiple supported Markdown, HTML, Base, diagram, image, and PDF files into the vault from the file explorer
-- **Markdown with context** — switch between Write, Split, and Read views with live preview, emoji shortcodes, wiki-links, backlinks, quick switcher, and scroll sync
+- **Markdown with context** — switch between Source, Split, and Visual views with live preview, emoji shortcodes, wiki-links, backlinks, quick switcher, and scroll sync
 - **Outline and Comments** — pin and resize either panel without losing your reading position. Filter headings or collapse nested sections in the outline.
 - **Quick search** — press Cmd/Ctrl+K to search filenames, Markdown headings, and file text with up to eight distinct keywords in any order. Longer queries use phrase search. Use Tab to switch to filenames or exact text. Toggle **Aa** (Alt+C) to match case across all three modes. With an empty query, revisit recent files, successful searches with their mode and case settings from this page session, and linked documents.
 - **Source-anchored comments** — comment on lines or selected text with inline markers and preview bubbles, or pin threads to Excalidraw elements
@@ -128,10 +128,29 @@ CollabMD starts a local server, scans the vault, and opens a browser-based edito
 - **Anchored comments and diagram links** — add comments from the editor or selected Excalidraw elements, reopen threads in context, and link Excalidraw elements to other vault diagrams with focused navigation
 - **`[[wiki-links]]` + backlinks** — jump between notes and inspect linked mentions
 - **Room chat** — discuss changes without leaving the workspace
-- **Presence + follow mode** — see who is online and follow another collaborator's active cursor
+- **Presence + follow mode** — see who is online and follow another collaborator's active cursor. In Split, collaborators’ cursors and selections appear in the pane you’re using, even if they’re working in the other pane. Visual shows them in the rendered document. Turn off **Cursor names** to hide labels locally.
 - **Quick switcher, global text search, and outline** — move around large vaults and long documents faster
 - **Document export** — download individual Markdown notes as self-contained HTML or DOCX, print/save notes or whole folders as PDF, export folders as one offline HTML document, or download their source files and assets as ZIP
 - **Standalone diagram files** — open `.mmd` / `.mermaid`, `.puml` / `.plantuml`, or `.dsl` files in side-by-side editor + preview; Structurizr workspaces provide context → container → component navigation; `.excalidraw` files support frame-based presentations with arrow-key navigation and `Escape` to exit, `.drawio` files use an embedded diagrams.net editor/viewer, and `.pdf` files use a readonly browser preview
+
+**Source** shows the plain text, **Visual** shows the rendered document, and **Split** puts them side by side. New visitors start in Visual. CollabMD remembers your desktop choice. On phones, switch between Source and Visual. Use the lock in the Visual header to read without accidentally editing text or toggling tasks. It applies to the rendered pane in your tab only and leaves source editing and other collaborators unaffected.
+
+In **Visual** or **Split**, click a paragraph, heading, or list item to edit it in place with Tiptap. You can also focus the preview and press Enter. Move between blocks with the arrow keys, or drag across adjacent list items to format them together. Enter continues a list, and Enter on an empty item exits it. Tab and Shift+Tab indent and outdent list items. Changes sync to the Markdown source as you type. Press Escape or click away to finish. Visual shows inline formatting buttons while you edit.
+
+- Click a code fence to edit literal code. Tab indents, and the fence grows if pasted code contains a matching closing delimiter.
+- Click a table cell to edit and format its text. Tab moves to the next cell and Enter moves down. Hold Shift to reverse direction. Use the pencil button to edit the table Markdown, including rows, columns and alignment.
+- Use the pencil button to edit a Mermaid or PlantUML fence or standalone diagram file alongside its last rendered diagram. Choose **Done**, press Cmd/Ctrl+Enter or Escape, or click away to refresh. Edits sync immediately, including before you choose Done. Use Cmd/Ctrl+Z to undo.
+- Click a task label to edit it. Click the checkbox or press Cmd/Ctrl+Enter in the label to toggle completion. Enter creates an unchecked task. Type `/task` on an empty line to start a task list.
+- Choose `/quote` to start a quote, or click a single-paragraph quote to edit it in place. Shift+Enter adds a line inside the quote. Enter at the end returns to regular text.
+- Properties, nested or multi-paragraph quotes, math and other complex blocks use the in-preview Markdown editor. For a linked embed, edit its reference here or open the linked file to change its contents. Use the source pane for syntax without a rendered block, such as reference definitions.
+
+In the Markdown pane or editable preview prose, select text and use Cmd/Ctrl+B for bold, Cmd/Ctrl+I for italic, Cmd/Ctrl+E for inline code, Cmd/Ctrl+Shift+S for strikethrough, or Cmd/Ctrl+Shift+K for a link.
+
+Type `[[` in Source or Visual and start typing a note name or folder. Choose a suggestion to insert the full wiki-link, including the closing brackets. In Visual, you can also use `/wiki` on an empty line. Press Escape to dismiss suggestions and keep typing a new note name.
+
+In Source or Visual, type `/embed` on an empty line and choose **Embed file**, or type `![[` directly. Search for a Mermaid, PlantUML, Excalidraw, draw.io, Base, or image file. In Visual, choose a file or finish typing the closing brackets to see the embed immediately. Press Enter to keep writing below it.
+
+Type `/` on an empty line in Source or Visual to open **Insert block**. Each command explains what it adds. Try `/h2` for a section, `/todo` for a checklist, or `/diagram` to compare Mermaid and PlantUML. Click or tap a command, or use ↑ and ↓ to choose one and Enter or Tab to insert it. Escape closes the menu and leaves your text in place.
 
 Text comment threads are source-anchored for markdown, Mermaid, PlantUML, and Structurizr DSL files. You can comment on a whole line or a text selection, then reopen the thread from either the editor marker or preview bubble. Excalidraw threads attach to selected canvas elements and also appear in the workspace overview. Draw.io comments are not supported.
 
