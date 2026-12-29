@@ -136,14 +136,16 @@ export function canFormatDocument(filePath) {
   return FORMATTABLE_FILE_KINDS.has(getVaultFileKind(filePath));
 }
 
-async function formatWithPrettier(source, parser) {
-  let pluginImport = import('prettier/plugins/markdown');
-  if (parser === 'yaml') pluginImport = import('prettier/plugins/yaml');
-  if (parser === 'html') pluginImport = import('prettier/plugins/html');
+function loadPrettierPlugin(parser) {
+  if (parser === 'yaml') return import('prettier/plugins/yaml');
+  if (parser === 'html') return import('prettier/plugins/html');
+  return import('prettier/plugins/markdown');
+}
 
+async function formatWithPrettier(source, parser) {
   const [{ format }, plugin] = await Promise.all([
     import('prettier/standalone'),
-    pluginImport,
+    loadPrettierPlugin(parser),
   ]);
   const plugins = [plugin.default];
 

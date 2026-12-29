@@ -1,10 +1,25 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import { registerHooks } from 'node:module';
 
 import {
   canFormatDocument,
   formatDocumentText,
 } from '../../src/client/domain/document-formatter.js';
+
+test('HTML and Base formatting load only their own Prettier plugins', async (t) => {
+  const plugins = [];
+  const hooks = registerHooks({
+    resolve(specifier, context, nextResolve) {
+      if (specifier.startsWith('prettier/plugins/')) plugins.push(specifier);
+      return nextResolve(specifier, context);
+    },
+  });
+  t.after(() => hooks.deregister());
+  await formatDocumentText('page.html', '<p>Hello</p>');
+  await formatDocumentText('view.base', 'views: []');
+  assert.deepEqual(plugins, ['prettier/plugins/html', 'prettier/plugins/yaml']);
+});
 
 test('formatDocumentText formats supported text files without claiming unsupported DSLs', async () => {
   assert.equal(await formatDocumentText('README.md', '# Title\n\ntext   here'), '# Title\n\ntext here\n');
