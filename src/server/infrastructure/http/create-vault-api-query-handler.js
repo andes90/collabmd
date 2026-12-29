@@ -1,5 +1,9 @@
-import { ZipArchive } from 'archiver';
+import { constants } from 'node:fs';
+import { open } from 'node:fs/promises';
 import { basename } from 'node:path';
+import { promisify } from 'node:util';
+
+import ZipStream from 'zip-stream';
 
 import { getVaultFileKind, isImageAttachmentFilePath } from '../../../domain/file-kind.js';
 import { parseJsonBody } from './request-body.js';
@@ -59,43 +63,52 @@ async function streamDirectoryArchive(req, res, {
   entries = [],
   rootName = 'archive',
 } = {}) {
-  const archive = new ZipArchive({
-    zlib: {
-      level: 6,
-    },
-  });
-
-  archive.on('warning', (error) => {
-    if (error?.code !== 'ENOENT') {
-      archive.emit('error', error);
-    }
-  });
-
-  const responsePromise = sendStreamResponse(req, res, {
+  const archive = new ZipStream({ zlib: { level: 6 } });
+  const response = sendStreamResponse(req, res, {
     headers: createDownloadHeaders(`${rootName}.zip`, 'application/zip'),
     statusCode: 200,
     stream: archive,
   });
+  if (req.method === 'HEAD') return response;
 
-  try {
+  // zip-stream accepts one entry at a time. Open only the current file so
+  // large downloads respect backpressure and never exhaust file descriptors.
+  const append = promisify(archive.entry.bind(archive));
+  let source;
+  async function writeEntries() {
     for (const entry of entries) {
+      if (archive.destroyed) return;
+      const name = entry.relativePath ? `${rootName}/${entry.relativePath}` : rootName;
       if (entry.kind === 'directory') {
-        archive.append('', {
-          name: entry.relativePath ? `${rootName}/${entry.relativePath}/` : `${rootName}/`,
-        });
+        await append('', { name, type: 'directory' });
         continue;
       }
 
-      archive.file(entry.absolutePath, {
-        name: `${rootName}/${entry.relativePath}`,
-      });
+      let file;
+      try {
+        file = await open(entry.absolutePath, constants.O_RDONLY | constants.O_NOFOLLOW | constants.O_NONBLOCK);
+      } catch (error) {
+        if (error.code === 'ENOENT') continue;
+        throw error;
+      }
+      try {
+        const stats = await file.stat();
+        if (archive.destroyed) return;
+        if (!stats.isFile()) continue;
+        source = file.createReadStream();
+        await append(source, { name, date: stats.mtime, mode: stats.mode & 0o777 });
+      } finally {
+        await file.close();
+      }
     }
+    archive.finalize();
+  }
 
-    await archive.finalize();
-    await responsePromise;
+  try {
+    await Promise.all([response, writeEntries()]);
   } catch (error) {
+    source?.destroy();
     archive.destroy(error);
-    await responsePromise.catch(() => {});
     throw error;
   }
 }

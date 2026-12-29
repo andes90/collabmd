@@ -2,7 +2,7 @@
   "name": "collabmd",
   "version": "0.1.63",
   "type": "module",
-  "description": "Collaborative markdown vault — like Obsidian, but online. Serve any directory of markdown files for realtime collaborative editing.",
+  "description": "Collaborative markdown vault \u2014 like Obsidian, but online. Serve any directory of markdown files for realtime collaborative editing.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andes90/collabmd.git"
@@ -72,7 +72,6 @@
     "@modelcontextprotocol/server": "^2.6.0",
     "@turbodocx/html-to-docx": "^1.24.0",
     "@vscode/markdown-it-katex": "^1.1.2",
-    "archiver": "^8.0.0",
     "js-yaml": "^5.6.1",
     "katex": "^0.19.1",
     "lib0": "^0.2.121",
@@ -81,7 +80,8 @@
     "sharp": "^0.35.6",
     "ws": "^8.23.4",
     "y-protocols": "^1.0.7",
-    "yjs": "^13.6.33"
+    "yjs": "^13.6.33",
+    "zip-stream": "^7.0.5"
   },
   "overrides": {
     "@excalidraw/excalidraw": {
@@ -96,9 +96,6 @@
     "nanoid": "3.3.18",
     "@turbodocx/html-to-docx": {
       "htmlparser2": "11.0.0"
-    },
-    "archiver": {
-      "readdir-glob": "4.0.0"
     }
   },
   "devDependencies": {

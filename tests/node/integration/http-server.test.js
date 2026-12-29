@@ -4,6 +4,7 @@ import { execFile as execFileCallback } from 'node:child_process';
 import { createServer } from 'node:http';
 import { request } from 'node:http';
 import { cp, mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import { createRequire } from 'node:module';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -1607,6 +1608,8 @@ test('HTTP server downloads directories as zip archives and excludes ignored ent
   await mkdir(join(app.vaultDir, 'docs', 'empty-dir'), { recursive: true });
   await mkdir(join(app.vaultDir, 'docs', '.git'), { recursive: true });
   await writeFile(join(app.vaultDir, 'docs', 'guide.md'), '# Guide\n', 'utf-8');
+  const binary = Buffer.alloc(256 * 1024, 0xab);
+  await writeFile(join(app.vaultDir, 'docs', 'résumé.png'), binary);
   await writeFile(join(app.vaultDir, 'docs', '.git', 'config'), 'secret', 'utf-8');
   await writeFile(join(app.vaultDir, 'docs', '.hidden.md'), '# Hidden\n', 'utf-8');
 
@@ -1622,7 +1625,12 @@ test('HTTP server downloads directories as zip archives and excludes ignored ent
   assert.deepEqual(entries, [
     'docs/empty-dir/',
     'docs/guide.md',
+    'docs/résumé.png',
   ]);
+  const JSZip = createRequire(import.meta.resolve('@turbodocx/html-to-docx'))('jszip');
+  const archive = await JSZip.loadAsync(response.bodyBuffer, { checkCRC32: true });
+  assert.equal(await archive.file('docs/guide.md').async('string'), '# Guide\n');
+  assert.deepEqual(await archive.file('docs/résumé.png').async('nodebuffer'), binary);
 });
 
 test('HTTP server rejects directory archives that exceed configured entry limits', async (t) => {
