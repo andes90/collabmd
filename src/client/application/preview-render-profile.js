@@ -5,8 +5,8 @@ export const LARGE_DOCUMENT_MERMAID_THRESHOLD = 20;
 export const LARGE_DOCUMENT_EXCALIDRAW_THRESHOLD = 8;
 export const LARGE_DOCUMENT_DRAWIO_THRESHOLD = 8;
 export const LARGE_DOCUMENT_PLANTUML_THRESHOLD = 12;
-export const DIAGRAM_RENDER_DEBOUNCE_MS = 300;
-export const DEFAULT_RENDER_DEBOUNCE_MS = 250;
+export const DIAGRAM_RENDER_DEBOUNCE_MS = 120;
+export const DEFAULT_RENDER_DEBOUNCE_MS = 90;
 
 function countMatches(source, pattern) {
   return source.match(pattern)?.length ?? 0;
@@ -53,7 +53,13 @@ export function getRenderProfile(markdownText = '', { initialRender = false } = 
     };
   }
 
+  // Only edits need coalescing. Let the first preview start on the next frame.
+  if (initialRender) return { debounceMs: 0, deferUntilIdle: false };
+
   const stats = analyzeMarkdownComplexity(markdownText);
+  // A short note can still carry dozens of expensive diagram views.
+  if (isLargeDocumentStats(stats)) return { debounceMs: 300, deferUntilIdle: false };
+
   if (stats.mermaidBlocks > 0 || stats.plantumlBlocks > 0) {
     return {
       debounceMs: DIAGRAM_RENDER_DEBOUNCE_MS,

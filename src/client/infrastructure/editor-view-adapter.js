@@ -1251,7 +1251,11 @@ export class EditorViewAdapter {
     const position = state.selection.main.head;
     const line = state.doc.lineAt(position);
     const column = position - line.from + 1;
-    this.lineInfoElement.textContent = `Ln ${line.number}, Col ${column}`;
+    // Replacing the header's children invalidates :has() rules across both panes.
+    const label = `Ln ${line.number}, Col ${column}`;
+    const text = this.lineInfoElement.firstChild;
+    if (text?.nodeType === Node.TEXT_NODE) text.data = label;
+    else this.lineInfoElement.textContent = label;
   }
 
   emitViewportChange() {

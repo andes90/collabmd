@@ -750,10 +750,9 @@ export class DiagramChrome {
     applyZoom(initialZoom);
 
     const restoreScrollPosition = () => {
-      const maxScrollLeft = Math.max(0, frame.scrollWidth - frame.clientWidth);
-      const maxScrollTop = Math.max(0, frame.scrollHeight - frame.clientHeight);
-      const scrollLeft = clamp(previousViewState.scrollLeft ?? 0, 0, maxScrollLeft);
-      const scrollTop = clamp(previousViewState.scrollTop ?? 0, 0, maxScrollTop);
+      // Let the browser clamp fractional offsets. scrollWidth and clientWidth
+      // are rounded to integers and can shift a zoomed diagram at its edge.
+      const { scrollLeft = 0, scrollTop = 0 } = previousViewState;
       frame.scrollLeft = scrollLeft;
       frame.scrollTop = scrollTop;
       return frame.clientWidth > 0

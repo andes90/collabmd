@@ -11,7 +11,8 @@ export function captureReadingPosition(container) {
     const rect = block.getBoundingClientRect();
     if (rect.bottom > top) {
       return () => {
-        if (block.isConnected) container.scrollTop += block.getBoundingClientRect().top - rect.top;
+        // WebKit truncates fractional offsets, which accumulates drift on repeated resizes.
+        if (block.isConnected) container.scrollTop = Math.round(container.scrollTop + block.getBoundingClientRect().top - rect.top);
       };
     }
   }
@@ -29,12 +30,13 @@ function initializePreviewWidth(layout, container, preferences, mobile) {
   };
   apply(preferences.getPreviewWidth());
   for (const button of buttons) {
-    button.addEventListener('click', () => {
+    button.addEventListener('click', (event) => {
       const restore = captureReadingPosition(container);
       apply(button.value);
       restore?.();
       preferences.setPreviewWidth(button.value);
       menu.hidePopover();
+      if (event.detail === 0) layout.querySelector('[popovertarget="previewWidth"]')?.focus({ preventScroll: true });
     });
   }
   mobile.addEventListener('change', () => menu.hidePopover());

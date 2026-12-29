@@ -49,7 +49,8 @@ p, li, figcaption { text-wrap: pretty; max-width: 72ch; }
   *, *::before, *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+    /* Even a fractional transition delays layout measurements until the next frame. */
+    transition-duration: 0s !important;
     scroll-behavior: auto !important;
   }
 }

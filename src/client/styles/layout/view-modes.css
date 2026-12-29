@@ -79,8 +79,10 @@
       --preview-content-max-width: 100%;
     }
 
-    &:is([data-preview-width="wide"], [data-preview-width="full"]) .preview-content :is(p, li, figcaption, .frontmatter-block) {
-      max-width: none;
+    /* Keep :has() on the pane so toolbar changes don't restyle every paragraph. */
+    &:is([data-preview-width="wide"], [data-preview-width="full"]) .preview-body {
+      --preview-paragraph-width: none;
+      --preview-block-width: none;
     }
   }
 

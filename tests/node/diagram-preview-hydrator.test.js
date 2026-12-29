@@ -202,10 +202,20 @@ test('DiagramPreviewHydrator deduplicates in-flight source loads by target path'
   assert.deepEqual(requests, ['docs/flow.mmd']);
 });
 
+test('repeated keystrokes leave already pending diagrams alone', () => {
+  const shell = new FakeShell({ dataset: { diagramHydrated: 'true' } });
+  const hydrator = new TestDiagramPreviewHydrator(createRenderer(new FakePreviewElement([shell])));
+  hydrator.markPending();
+  assert.equal(shell.dataset.diagramState, 'pending');
+  shell.setAttribute = () => assert.fail('Repeated edits should not rewrite pending attributes');
+  hydrator.markPending();
+});
+
 test('DiagramPreviewHydrator preserves matching hydrated shells across render commits', () => {
   const preservedShell = new FakeShell({
     dataset: {
       diagramHydrated: 'true',
+      diagramInstanceId: '37',
       diagramKey: 'diagram-1',
       diagramTarget: 'docs/flow.mmd',
     },
@@ -213,8 +223,11 @@ test('DiagramPreviewHydrator preserves matching hydrated shells across render co
     source: 'graph TD;',
   });
   const previewElement = new FakePreviewElement([preservedShell]);
-  const hydrator = new TestDiagramPreviewHydrator(createRenderer(previewElement));
+  const renderer = createRenderer(previewElement);
+  renderer.onPreviewLayoutChange = () => assert.fail('Unchanged diagrams should share the document layout pass');
+  const hydrator = new TestDiagramPreviewHydrator(renderer);
 
+  hydrator.markPending();
   hydrator.preserveHydratedShellsForCommit();
 
   const nextShell = new FakeShell({
@@ -229,7 +242,42 @@ test('DiagramPreviewHydrator preserves matching hydrated shells across render co
   hydrator.reconcileHydratedShells();
 
   assert.equal(nextShell.replacedWith, preservedShell);
+  assert.equal(preservedShell.dataset.diagramInstanceId, '37');
+  assert.equal(preservedShell.dataset.diagramHydrated, 'true');
+  assert.equal(preservedShell.dataset.ariaBusy, undefined);
   assert.deepEqual(hydrator.reconcileEvents, [{ restoredMaximizedShell: true }]);
+});
+
+test('diagram commits read pan positions before removing shells and restore them after insertion', () => {
+  const shells = ['one', 'two'].map((diagramKey) => new FakeShell({
+    dataset: { diagramKey, diagramHydrated: 'true' }, source: diagramKey,
+  }));
+  const preview = new FakePreviewElement(shells);
+  const renderer = createRenderer(preview);
+  const captured = [];
+  renderer.diagramChrome = {
+    captureShellViewState(shell) {
+      assert.ok(shells.every((item) => item.isConnected));
+      captured.push(shell);
+    },
+    getShellViewState: () => ({ scrollLeft: 45, scrollTop: 12 }),
+  };
+  const hydrator = new TestDiagramPreviewHydrator(renderer);
+  hydrator.preserveHydratedShellsForCommit();
+  assert.deepEqual(captured, shells);
+  const frames = shells.map(() => ({
+    set scrollLeft(value) {
+      assert.ok(shells.every((item) => item.isConnected));
+      this.left = value;
+    },
+  }));
+  shells.forEach((shell, i) => {
+    const query = shell.querySelector.bind(shell);
+    shell.querySelector = (selector) => selector === '.diagram-preview-frame' ? frames[i] : query(selector);
+  });
+  preview.setShells(shells.map(({ dataset }) => new FakeShell({ dataset, source: dataset.diagramKey })));
+  hydrator.reconcileHydratedShells();
+  assert.deepEqual(frames.map(({ left, scrollTop }) => [left, scrollTop]), [[45, 12], [45, 12]]);
 });
 
 test('DiagramPreviewHydrator only preserves its own preview and maximized diagram', () => {
@@ -239,10 +287,13 @@ test('DiagramPreviewHydrator only preserves its own preview and maximized diagra
   const preview = new FakePreviewElement([own]);
   preview.ownerDocument = { querySelectorAll: () => [own, maximized, other] };
   const renderer = createRenderer(preview);
+  renderer.renderHost = { contains: (shell) => shell === own };
   renderer.diagramChrome = { syncActiveShell: () => maximized };
   const hydrator = new TestDiagramPreviewHydrator(renderer);
   hydrator.preserveHydratedShellsForCommit();
   assert.deepEqual(hydrator.preservedShells.map(({ key }) => key), ['own', 'max']);
+  assert.equal(own.isConnected, true);
+  assert.equal(maximized.isConnected, false);
   assert.equal(other.isConnected, true);
 });
 

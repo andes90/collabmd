@@ -82,6 +82,16 @@ export class PreviewRenderExecutor {
     frontmatterInteractive = false,
     subpath = '',
   } = {}) {
+    const options = {
+      attachmentApiPath: this.attachmentApiPath,
+      fileList: this.getFileList?.() ?? [],
+      frontmatterCollapsed,
+      frontmatterInteractive,
+      markdownText,
+      sourceFilePath: this.getSourceFilePath?.() ?? '',
+      subpath,
+      wikiLinkAutoCreate: this.getWikiLinkAutoCreate?.() ?? true,
+    };
     const worker = this.ensureWorker();
 
     if (worker) {
@@ -95,31 +105,12 @@ export class PreviewRenderExecutor {
       const activeWorker = this.ensureWorker();
       return new Promise((resolve, reject) => {
         this.workerJob = { reject, renderVersion, resolve };
-        activeWorker.postMessage({
-          attachmentApiPath: this.attachmentApiPath,
-          fileList: this.getFileList?.() ?? [],
-          frontmatterCollapsed,
-          frontmatterInteractive,
-          markdownText,
-          renderVersion,
-          sourceFilePath: this.getSourceFilePath?.() ?? '',
-          subpath,
-          wikiLinkAutoCreate: this.getWikiLinkAutoCreate?.() ?? true,
-        });
+        activeWorker.postMessage({ ...options, renderVersion });
       });
     }
 
     const { compilePreviewDocument } = await this.compilePreviewDocumentLoader();
-    return compilePreviewDocument({
-      attachmentApiPath: this.attachmentApiPath,
-      fileList: this.getFileList?.() ?? [],
-      frontmatterCollapsed,
-      frontmatterInteractive,
-      markdownText,
-      sourceFilePath: this.getSourceFilePath?.() ?? '',
-      subpath,
-      wikiLinkAutoCreate: this.getWikiLinkAutoCreate?.() ?? true,
-    });
+    return compilePreviewDocument(options);
   }
 
   cancelWorkerJob(reason) {

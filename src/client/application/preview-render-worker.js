@@ -1,29 +1,9 @@
 import { compilePreviewDocument } from './preview-render-compiler.js';
 
 self.onmessage = (event) => {
-  const {
-    attachmentApiPath,
-    fileList,
-    frontmatterCollapsed,
-    frontmatterInteractive,
-    markdownText,
-    renderVersion,
-    sourceFilePath,
-    subpath,
-    wikiLinkAutoCreate,
-  } = event.data ?? {};
-
+  const { renderVersion, ...options } = event.data ?? {};
   try {
-    const result = compilePreviewDocument({
-      attachmentApiPath,
-      fileList,
-      frontmatterCollapsed,
-      frontmatterInteractive,
-      markdownText,
-      sourceFilePath,
-      subpath,
-      wikiLinkAutoCreate,
-    });
+    const result = compilePreviewDocument(options);
     self.postMessage({
       html: result.html,
       renderVersion,

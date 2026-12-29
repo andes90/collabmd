@@ -137,7 +137,6 @@ export class DiagramPreviewHydrator {
 
       if (shell.isConnected) {
         this.renderer.diagramChrome?.captureShellViewState?.(shell);
-        shell.remove();
       }
 
       this.preservedShells.push({
@@ -148,6 +147,11 @@ export class DiagramPreviewHydrator {
         target,
       });
     });
+    // Replacing the render host will detach inline diagrams together. Only
+    // maximized diagrams mounted outside it need to be removed explicitly.
+    for (const { shell } of this.preservedShells) {
+      if (shell.isConnected && !this.renderer.renderHost?.contains(shell)) shell.remove();
+    }
   }
 
   reconcileHydratedShells() {
@@ -158,6 +162,7 @@ export class DiagramPreviewHydrator {
     }
 
     let restoredMaximizedShell = false;
+    const scrolledFrames = [];
     Array.from(previewElement.querySelectorAll(`${this.shellSelector}[${this.attributeNames.key}]`)).forEach((nextShell) => {
       const key = nextShell.dataset[this.datasetKeys.key];
       let preservedIndex = key
@@ -194,15 +199,18 @@ export class DiagramPreviewHydrator {
       });
       nextShell.replaceWith(preservedEntry.shell);
       const viewState = this.renderer.diagramChrome?.getShellViewState?.(preservedEntry.shell);
-      const frame = preservedEntry.shell.querySelector('.diagram-preview-frame');
-      if (viewState && frame) {
-        frame.scrollLeft = viewState.scrollLeft ?? 0;
-        frame.scrollTop = viewState.scrollTop ?? 0;
+      if (viewState?.scrollLeft || viewState?.scrollTop) {
+        const frame = preservedEntry.shell.querySelector('.diagram-preview-frame');
+        if (frame) scrolledFrames.push({ frame, viewState });
       }
       restoredMaximizedShell = restoredMaximizedShell || preservedEntry.shell.classList.contains('is-maximized');
       this.preservedShells.splice(preservedIndex, 1);
     });
 
+    for (const { frame, viewState } of scrolledFrames) {
+      frame.scrollLeft = viewState.scrollLeft ?? 0;
+      frame.scrollTop = viewState.scrollTop ?? 0;
+    }
     this.preservedShells.forEach(({ shell }) => {
       this.renderer.diagramChrome?.destroyShell?.(shell);
     });
@@ -233,7 +241,7 @@ export class DiagramPreviewHydrator {
 
     if (preservedSourceNode && nextSourceNode) {
       const nextSource = nextSourceNode.textContent ?? '';
-      if (nextSource || !nextShell.dataset[this.datasetKeys.target]) {
+      if ((nextSource || !nextShell.dataset[this.datasetKeys.target]) && preservedSourceNode.textContent !== nextSource) {
         preservedSourceNode.textContent = nextSource;
       }
       preservedSourceNode.hidden = true;
@@ -244,12 +252,13 @@ export class DiagramPreviewHydrator {
       return;
     }
 
-    if (this.isShellError(preservedShell)) {
-      preservedShell.dataset[this.datasetKeys.hydrated] = 'true';
-      return;
+    // This is the same output, not a fresh hydration. The preview commit
+    // already schedules layout once for the entire document.
+    preservedShell.dataset[this.datasetKeys.hydrated] = 'true';
+    if (!this.isShellError(preservedShell)) {
+      preservedShell.removeAttribute('data-diagram-state');
+      preservedShell.removeAttribute('aria-busy');
     }
-
-    this.markShellHydrated(preservedShell);
   }
 
   getShellErrorCard(shell) {
@@ -290,6 +299,7 @@ export class DiagramPreviewHydrator {
     if (!this.isShellRenderable(shell)) {
       return false;
     }
+    if (shell.dataset.diagramState === 'pending') return true;
 
     this.removeDatasetValue(shell, 'hydrated');
     shell.setAttribute('data-diagram-output', 'true');

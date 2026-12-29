@@ -50,6 +50,20 @@ describe('EditorViewAdapter selection highlight', () => {
   });
 });
 
+it('updates cursor coordinates without replacing the header text node', () => {
+  const lineInfoElement = document.createElement('span');
+  const adapter = new EditorViewAdapter({ editorContainer: document.createElement('div'), lineInfoElement });
+  try {
+    adapter.initializeProvisional({ content: 'First\nSecond', filePath: 'note.md' });
+    const text = lineInfoElement.firstChild;
+    adapter.editorView.dispatch({ selection: { anchor: 8 } });
+    expect(lineInfoElement.firstChild).toBe(text);
+    expect(lineInfoElement.textContent).toBe('Ln 2, Col 3');
+  } finally {
+    adapter.destroy();
+  }
+});
+
 it('aligns line comments and selection chips with the padded editor text', async () => {
   document.body.innerHTML = '<div id="editor" style="--editor-block-padding: 32px"></div>';
   const adapter = new EditorViewAdapter({ editorContainer: document.getElementById('editor') });

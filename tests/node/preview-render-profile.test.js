@@ -9,6 +9,15 @@ import {
   isLargeMarkdownDocument,
 } from '../../src/client/application/preview-render-profile.js';
 
+test('opening a note skips the typing delay for prose and diagrams', () => {
+  for (const source of ['# Hello', '![[sample.mmd]]', '![[sequence.puml]]']) {
+    assert.deepEqual(getRenderProfile(source, { initialRender: true }), {
+      debounceMs: 0,
+      deferUntilIdle: false,
+    });
+  }
+});
+
 test('getRenderProfile debounces Mermaid and PlantUML previews', () => {
   assert.deepEqual(getRenderProfile('```mermaid\ngraph TD\nA-->B\n```'), {
     debounceMs: DIAGRAM_RENDER_DEBOUNCE_MS,
@@ -37,6 +46,12 @@ test('getRenderProfile keeps the large-document idle policy for diagrams', () =>
     debounceMs: 500,
     deferUntilIdle: true,
   });
+});
+
+test('diagram-heavy notes retain a longer typing delay even with little text', () => {
+  const source = '![[diagram.mmd]]\n'.repeat(20);
+  assert.equal(getRenderProfile(source).debounceMs, 300);
+  assert.equal(getRenderProfile(source, { initialRender: true }).debounceMs, 0);
 });
 
 test('getRenderProfile debounces plain documents and instant embed-only documents', () => {

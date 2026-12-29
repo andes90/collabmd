@@ -219,6 +219,7 @@ export class PreviewRenderer {
   }
 
   resetDocument() {
+    this.renderedMarkdown = null;
     this.renderScheduler.cancel();
     this.mermaidHydrator.cancelHydration();
     this.plantUmlHydrator.cancelHydration();
@@ -267,7 +268,7 @@ export class PreviewRenderer {
     this.renderScheduler.cancel();
   }
 
-  queueRender() {
+  queueRender({ immediate = false } = {}) {
     if (!(this.getPreviewVisible?.() ?? true)) {
       this.markStale();
       return;
@@ -289,16 +290,13 @@ export class PreviewRenderer {
       && this.pendingRenderVersion === this.activeRenderVersion;
     this.pendingRenderVersion += 1;
     const scheduledVersion = this.pendingRenderVersion;
-    this.renderScheduler.queue({
-      initialRender,
-      markdownText,
-      onRenderRequested: (queuedText, renderVersion) => {
-        void this._deferredPreviewStylesPromise.then(() => {
-          if (renderVersion === this.pendingRenderVersion) return this.render(queuedText, renderVersion);
-        });
-      },
-      renderVersion: scheduledVersion,
-    });
+    const onRenderRequested = (queuedText, renderVersion) => {
+      return this._deferredPreviewStylesPromise.then(() => {
+        if (renderVersion === this.pendingRenderVersion) return this.render(queuedText, renderVersion);
+      });
+    };
+    if (immediate) return onRenderRequested(markdownText, scheduledVersion);
+    this.renderScheduler.queue({ initialRender, markdownText, onRenderRequested, renderVersion: scheduledVersion });
   }
 
 
@@ -317,6 +315,7 @@ export class PreviewRenderer {
         return;
       }
 
+      this.renderedMarkdown = markdownText;
       this.commitBaseRender(result, renderVersion);
     } catch (error) {
       if (renderVersion !== this.pendingRenderVersion) {
@@ -392,7 +391,13 @@ export class PreviewRenderer {
     this.normalizePreviewChildren(renderHost);
     if (renderHost) {
       const previousDisclosures = Array.from(renderHost.querySelectorAll('details[data-source-line]'));
+      const folded = new Set(Array.from(renderHost.querySelectorAll('[data-preview-heading-collapsed="true"][id]'), (heading) => heading.id));
       renderHost.innerHTML = html;
+      if (folded.size) {
+        for (const heading of renderHost.querySelectorAll('h1, h2, h3, h4, h5, h6')) {
+          if (folded.has(heading.id)) heading.dataset.previewHeadingCollapsed = 'true';
+        }
+      }
       renderHost.querySelectorAll('details[data-source-line]').forEach((details, index) => {
         const defaultOpen = details.open;
         this.disclosureDefaults.set(details, defaultOpen);
