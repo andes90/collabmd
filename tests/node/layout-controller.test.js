@@ -186,7 +186,7 @@ test('LayoutController reset preserves the mobile editor toggle after a temporar
     controller.reset();
 
     assert.equal(editorLayout.getAttribute('data-view'), 'split');
-    assert.match(mobileToggleButton.innerHTML, /Preview/);
+    assert.match(mobileToggleButton.innerHTML, /Visual/);
   });
 });
 

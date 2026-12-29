@@ -87,7 +87,7 @@ export class LayoutController {
     this.editorLayout?.setAttribute('data-view', view);
     this.syncPanels?.();
     this.syncViewButtons();
-    this.updateMobileToggleButton(view === 'preview' ? 'Edit' : 'Preview');
+    this.updateMobileToggleButton(view === 'preview' ? 'Source' : 'Visual');
     this.onViewChange?.(view);
   }
 
@@ -150,9 +150,9 @@ export class LayoutController {
 
     // Icons and labels are fixed application-owned markup.
     // pi-lens-ignore: no-inner-html-js
-    this.mobileToggleButton.innerHTML = `${label === 'Edit' ? editorIcon : previewIcon}<span class="ui-toolbar-button-label">${label}</span>`;
-    this.mobileToggleButton.setAttribute('aria-label', `${label} document`);
-    this.mobileToggleButton.title = `${label} document`;
+    this.mobileToggleButton.innerHTML = `${label === 'Source' ? editorIcon : previewIcon}<span class="ui-toolbar-button-label">${label}</span>`;
+    this.mobileToggleButton.setAttribute('aria-label', `Show ${label.toLowerCase()} view`);
+    this.mobileToggleButton.title = `Show ${label.toLowerCase()} view`;
   }
 
   syncViewButtons() {

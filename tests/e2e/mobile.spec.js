@@ -616,15 +616,15 @@ test.describe('mobile presence', () => {
 
     await expect(ownerPage.locator('#userCount')).toHaveText('2 online');
     await expect(ownerPage.locator('#userAvatars')).toBeHidden();
-    await expect(ownerPage.getByRole('button', { name: 'Edit document' })).toHaveText('Edit');
+    await expect(ownerPage.getByRole('button', { name: 'Show source view' })).toHaveText('Source');
     const filenameFits = () => ownerPage.locator('#activeFileName').evaluate(
       (element) => element.clientWidth > 0 && element.scrollWidth === element.clientWidth,
     );
     await expect.poll(filenameFits).toBe(true);
     await ownerPage.setViewportSize({ width: 320, height: 640 });
-    await ownerPage.getByRole('button', { name: 'Edit document' }).click();
+    await ownerPage.getByRole('button', { name: 'Show source view' }).click();
     await expect.poll(filenameFits).toBe(true);
-    await ownerPage.getByRole('button', { name: 'Preview document' }).click();
+    await ownerPage.getByRole('button', { name: 'Show visual view' }).click();
 
     await ownerPage.locator('#userCount').click();
     await expect(ownerPage.locator('#presencePanel')).toBeVisible();
@@ -852,7 +852,7 @@ test.describe('mobile sidebar', () => {
     await openFile(page, 'README.md', { waitFor: 'preview' });
     const actions = page.getByRole('navigation', { name: 'Workspace actions' });
     const buttons = actions.getByRole('button');
-    await expect(buttons).toHaveText(['Files', /Search/, 'Edit', 'Outline']);
+    await expect(buttons).toHaveText(['Files', /Search/, 'Source', 'Outline']);
     const bar = await actions.boundingBox();
     expect(bar.y + bar.height).toBe(844);
     expect(bar.height).toBeLessThanOrEqual(50);
@@ -878,7 +878,7 @@ test.describe('mobile sidebar', () => {
     await page.setViewportSize({ width: 320, height: 720 });
     await expect(buttons).toHaveCount(4);
     await page.locator('#mobileViewToggle').click();
-    await expect(page.locator('#mobileViewToggle')).toHaveText('Preview');
+    await expect(page.locator('#mobileViewToggle')).toHaveText('Visual');
     expect(await actions.evaluate((bar) => bar.scrollWidth <= bar.clientWidth)).toBe(true);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator('#sidebar #toolbarSearchBtn')).toBeVisible();
@@ -889,7 +889,7 @@ test.describe('mobile sidebar', () => {
     await page.locator('#mobileViewToggle').click();
     await waitForEditor(page);
     const actions = page.locator('#mobileActions');
-    await expect(actions.getByRole('button')).toHaveText(['Files', /Search/, 'Preview', 'Outline']);
+    await expect(actions.getByRole('button')).toHaveText(['Files', /Search/, 'Visual', 'Outline']);
     await page.locator('.cm-content').focus();
     await setVisualViewportHeight(page, 500);
     await expect(actions).toBeHidden();
@@ -903,7 +903,7 @@ test.describe('mobile sidebar', () => {
     await page.keyboard.press('Escape');
     await setVisualViewportHeight(page, 844);
     await expect(actions).toBeVisible();
-    await actions.getByRole('button', { name: 'Preview' }).click();
+    await actions.getByRole('button', { name: 'Show visual view' }).click();
     await expect(actions.getByRole('button', { name: 'Toggle outline' })).toBeVisible();
   });
 
@@ -1031,7 +1031,7 @@ test.describe('mobile sidebar', () => {
     await expect(page.locator('.cm-content')).toBeFocused();
     await page.keyboard.insertText('First paragraph');
     await expect(page.locator('.cm-line')).toHaveText(['# mobile-note', '', 'First paragraph']);
-    await expect(page.locator('#mobileViewToggle')).toHaveText('Preview');
+    await expect(page.locator('#mobileViewToggle')).toHaveText('Visual');
     await page.locator('#outlineToggle').click();
     await expect(page.locator('#outlineNav .outline-item')).toHaveText('mobile-note');
     await page.locator('#outlineClose').click();

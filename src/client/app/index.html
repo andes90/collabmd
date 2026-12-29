@@ -196,9 +196,9 @@
               <kbd class="toolbar-search-kbd">⌘K</kbd>
             </button>
             <div class="ui-segmented-control view-toggle" id="toolbarViewToggle" role="group" aria-label="View mode">
-              <button class="ui-segmented-btn view-btn" data-view="editor" aria-pressed="false" title="Editor only">Write</button>
-              <button class="ui-segmented-btn active view-btn" data-view="split" aria-pressed="true" title="Split view">Split</button>
-              <button class="ui-segmented-btn view-btn" data-view="preview" aria-pressed="false" title="Preview only">Read</button>
+              <button class="ui-segmented-btn view-btn" data-view="editor" aria-pressed="false" title="Edit source text">Source</button>
+              <button class="ui-segmented-btn active view-btn" data-view="split" aria-pressed="true" title="Show source and visual side by side">Split</button>
+              <button class="ui-segmented-btn view-btn" data-view="preview" aria-pressed="false" title="Show rendered content">Visual</button>
             </div>
           </div>
 
@@ -213,12 +213,12 @@
               <span class="ui-toolbar-button-label">Review changes</span>
             </button>
 
-            <button class="ui-button ui-button--ghost ui-button--toolbar mobile-view-toggle" id="mobileViewToggle" aria-label="Toggle editor/preview" title="Toggle view">
+            <button class="ui-button ui-button--ghost ui-button--toolbar mobile-view-toggle" id="mobileViewToggle" aria-label="Toggle source and visual views" title="Toggle view">
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                 <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"></path>
                 <circle cx="12" cy="12" r="3"></circle>
               </svg>
-              <span class="ui-toolbar-button-label">Preview</span>
+              <span class="ui-toolbar-button-label">Visual</span>
             </button>
 
             <div class="toolbar-status-cluster" role="group" aria-label="Workspace status">
@@ -504,7 +504,7 @@
               <div class="pane-header">
                 <div id="markdownToolbar" class="markdown-toolbar hidden" role="toolbar" aria-label="Markdown formatting"></div>
                 <div class="pane-header-meta">
-                  <span class="pane-label">Editor</span>
+                  <span class="pane-label">Source</span>
                   <span class="pane-label-meta" id="lineInfo">Ln 1, Col 1</span>
                 </div>
                 <div class="pane-header-actions">
@@ -556,7 +556,7 @@
 
             <div class="preview-pane" id="previewPane">
               <div class="pane-header">
-                <span class="pane-label">Preview</span>
+                <span class="pane-label">Visual</span>
                 <div class="pane-header-actions">
                   <button class="ui-button ui-button--ghost ui-button--compact ui-button--toggle hidden" id="htmlPreviewMaximize" aria-label="Maximize HTML preview" title="Maximize HTML preview"></button>
                   <div id="backlinksHeaderPanel" class="backlinks-panel backlinks-panel-header hidden" data-backlinks-variant="header">

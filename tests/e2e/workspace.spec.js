@@ -308,7 +308,7 @@ test('shows the parent path and labels the desktop writing modes', async ({ page
   await openFile(page, 'projects/collabmd.md', { waitFor: 'preview' });
   await expect(page.locator('#activeFileFolder')).toHaveText('projects');
   await expect(page.locator('#activeFileName')).toHaveAttribute('title', 'projects/collabmd.md');
-  for (const [name, mode] of [['Write', 'editor'], ['Read', 'preview'], ['Split', 'split']]) {
+  for (const [name, mode] of [['Source', 'editor'], ['Visual', 'preview'], ['Split', 'split']]) {
     const button = page.locator('#toolbarViewToggle').getByRole('button', { name, exact: true });
     await button.click();
     await expect(button).toHaveAttribute('aria-pressed', 'true');
@@ -318,7 +318,7 @@ test('shows the parent path and labels the desktop writing modes', async ({ page
   await expect(page.locator('#activeFileFolder')).toBeHidden();
 });
 
-test('keeps the divider position in Split and centers the document in Write and Read', async ({ page }) => {
+test('keeps the divider position in Split and centers the document in Source and Visual', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await openFile(page, 'README.md', { waitFor: 'preview' });
   await waitForEditor(page);
@@ -344,7 +344,7 @@ test('keeps the divider position in Split and centers the document in Write and 
   await page.locator('[data-markdown-action="horizontal-rule"]').focus();
   await expect(page.locator('[data-markdown-action="horizontal-rule"]')).toBeInViewport();
 
-  await page.getByRole('button', { name: 'Write', exact: true }).click();
+  await page.getByRole('button', { name: 'Source', exact: true }).click();
   expect(await width(editor)).toBe(await width(layout));
   await expectCentered('#editorContainer .cm-editor');
   await expect(page.locator('#toggleWrapBtn')).toHaveAttribute('aria-pressed', 'true');
@@ -352,7 +352,7 @@ test('keeps the divider position in Split and centers the document in Write and 
   await expect(page.locator('#toggleWrapBtn')).toHaveAttribute('aria-pressed', 'false');
   expect(await width(page.locator('#editorContainer .cm-editor'))).toBe(await width(layout));
 
-  await page.getByRole('button', { name: 'Read', exact: true }).click();
+  await page.getByRole('button', { name: 'Visual', exact: true }).click();
   await expectCentered('#previewContent');
   await page.getByRole('button', { name: 'Split', exact: true }).click();
   expect(await width(editor)).toBe(narrowWidth);

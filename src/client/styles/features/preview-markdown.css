@@ -1,6 +1,7 @@
 /* ===== PREVIEW / MARKDOWN ===== */
 
 .preview-content {
+  --preview-body-size: var(--preview-prose-size, var(--text-sm));
   position: relative;
   min-width: 0;
   max-width: var(--preview-content-max-width, var(--preview-content-width));
@@ -9,7 +10,7 @@
   padding: var(--preview-top-padding, var(--space-8)) var(--space-6) var(--space-12);
   color: var(--color-text);
   font-family: var(--font-prose);
-  font-size: var(--preview-prose-size, var(--text-sm));
+  font-size: var(--preview-body-size);
   line-height: 1.72;
 }
 
@@ -42,20 +43,20 @@
   }
 }
 
-.preview-content h1,
-.preview-content h2,
-.preview-content h3,
-.preview-content h4,
-.preview-content h5,
-.preview-content h6 {
+/* Scale from the reading size, even when the mobile editing host is 16px. */
+.preview-content :is(h1, h2, h3, h4, h5, h6) {
+  margin: var(--space-6) 0 var(--space-2);
   font-family: var(--font-prose);
+  font-weight: 700;
+  line-height: 1.25;
   overflow-wrap: anywhere;
 }
 
 .preview-content h1 {
   margin: var(--space-8) 0 var(--space-4);
-  font-size: var(--preview-title-size, var(--text-xl));
+  font-size: var(--preview-title-size, max(var(--text-xl), 2 * var(--preview-body-size)));
   font-weight: 750;
+  line-height: 1.15;
   letter-spacing: -0.04em;
 }
 
@@ -69,24 +70,25 @@
 
 .preview-content h2 {
   margin: var(--space-8) 0 var(--space-3);
-  font-size: var(--text-lg);
-  font-weight: 650;
-  letter-spacing: -0.02em;
+  font-size: calc(1.7 * var(--preview-body-size));
+  letter-spacing: -0.025em;
 }
 
 .preview-content h3 {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--text-base);
-  font-weight: 600;
+  font-size: calc(1.4 * var(--preview-body-size));
+  letter-spacing: -0.015em;
 }
 
-.preview-content h4,
-.preview-content h5,
+.preview-content h4 {
+  font-size: calc(1.225 * var(--preview-body-size));
+}
+
+.preview-content h5 {
+  font-size: calc(1.125 * var(--preview-body-size));
+}
+
 .preview-content h6 {
-  margin: var(--space-4) 0 var(--space-2);
-  color: var(--color-text-muted);
-  font-size: var(--text-sm);
-  font-weight: 600;
+  font-size: calc(1.0625 * var(--preview-body-size));
 }
 
 .preview-content :is(h1, h2, h3, h4, h5, h6):has(> .preview-heading-fold-button) {
