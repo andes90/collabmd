@@ -633,6 +633,8 @@ describe('export pipeline browser helpers', () => {
     expect(url.pathname).toMatch(/\/export-document\.html$/u);
     expect(url.searchParams.get('job')).toBe(jobId);
     expect(url.searchParams.get('vault')).toBe('beta');
+    expect(url.searchParams.get('action')).toBe('pdf');
+    expect(new URLSearchParams(url.hash.slice(1)).get('directory')).toBe('docs');
     dispatchExportMessage({}, jobId, 'ready');
     expect(exportWindow.postMessage).not.toHaveBeenCalled();
     dispatchExportMessage(exportWindow, jobId, 'ready');
@@ -652,7 +654,11 @@ describe('export pipeline browser helpers', () => {
     initializeExportBridge({ onError });
 
     const jobId = await exportDocument({ filePath: 'README.md', format: 'html', markdownText: '# Export', title: 'README' });
-    expect(new URL(window.open.mock.calls[0][0]).searchParams.get('job')).toBe(jobId);
+    const url = new URL(window.open.mock.calls[0][0]);
+    expect(url.searchParams.get('job')).toBe(jobId);
+    expect(url.searchParams.get('action')).toBe('html');
+    expect(new URLSearchParams(url.hash.slice(1)).get('file')).toBe('README.md');
+    expect(url.href).not.toContain('Export');
     dispatchExportMessage(exportWindow, jobId, 'closed');
     expect(onError).toHaveBeenCalledWith('Export window was closed before the export completed');
 
@@ -714,6 +720,21 @@ describe('export pipeline browser helpers', () => {
     });
 
     expect(html).toContain('data-decoded="true"');
+    expect(image.decode).toHaveBeenCalledTimes(1);
+  });
+
+  it('finishes export when an offscreen image never finishes decoding', async () => {
+    const container = document.createElement('div');
+    const image = document.createElement('img');
+    image.loading = 'lazy';
+    image.src = 'data:image/png;base64,AA==';
+    Object.defineProperty(image, 'complete', { value: true });
+    image.decode = vi.fn(() => new Promise(() => {}));
+    container.appendChild(image);
+
+    await waitForRenderedExportContent(container, { settleFrames: 0, timeoutMs: 20 });
+
+    expect(image.loading).toBe('eager');
     expect(image.decode).toHaveBeenCalledTimes(1);
   });
 

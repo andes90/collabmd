@@ -27,6 +27,8 @@ import { MERMAID_CONFIG, prepareMermaidRenderSource } from '../domain/mermaid-so
 import { downloadBlob, replaceChildrenFromHtml } from '../browser-utils.js';
 import { resolveApiUrl, resolveVaultAppUrl } from '../infrastructure/runtime-config.js';
 import { parseApiResponse } from '../infrastructure/api-client-utils.js';
+import { flattenTree } from '../presentation/file-tree-state.js';
+import { openExportChannel } from './export-channel.js';
 
 const EXPORT_PAGE_SOURCE = 'collabmd-export-page';
 const EXPORT_HOST_SOURCE = 'collabmd-export-host';
@@ -277,36 +279,32 @@ async function waitForImageElement(image, {
     return;
   }
 
-  if (!image.complete) {
-    await new Promise((resolve) => {
-      let settled = false;
-      const cleanup = () => {
-        if (settled) {
-          return;
-        }
-        settled = true;
-        window.clearTimeout(timeoutId);
-        image.removeEventListener('load', handleDone);
-        image.removeEventListener('error', handleDone);
-      };
-      const handleDone = () => {
-        cleanup();
-        resolve();
-      };
-      const timeoutId = window.setTimeout(handleDone, timeoutMs);
+  // Export includes the entire document, even if the user never scrolls.
+  if (image.loading === 'lazy') image.loading = 'eager';
 
-      image.addEventListener('load', handleDone, { once: true });
-      image.addEventListener('error', handleDone, { once: true });
-
-      if (image.complete) {
-        handleDone();
+  await new Promise((resolve) => {
+    const finish = () => {
+      window.clearTimeout(timeoutId);
+      image.removeEventListener('load', decode);
+      image.removeEventListener('error', finish);
+      resolve();
+    };
+    const decode = () => {
+      if (typeof image.decode === 'function') {
+        image.decode().then(finish, finish);
+      } else {
+        finish();
       }
-    });
-  }
-
-  if (typeof image.decode === 'function') {
-    await image.decode().catch(() => {});
-  }
+    };
+    // Keep the deadline active through decode, which can also stall.
+    const timeoutId = window.setTimeout(finish, timeoutMs);
+    if (image.complete) {
+      decode();
+    } else {
+      image.addEventListener('load', decode, { once: true });
+      image.addEventListener('error', finish, { once: true });
+    }
+  });
 }
 
 async function fetchJson(url, init = {}) {
@@ -1666,72 +1664,84 @@ export async function runExportAdapter(snapshot, format) {
   await docxAdapter(snapshot);
 }
 
-export function postExportPageMessage(type, payload = {}) {
-  if (!window.opener || window.opener.closed) {
-    return;
-  }
+let exportChannel = null;
 
-  window.opener.postMessage({
-    ...payload,
-    source: EXPORT_PAGE_SOURCE,
-    type,
-  }, window.location.origin);
+export function postExportPageMessage(type, payload = {}) {
+  const message = { ...payload, source: EXPORT_PAGE_SOURCE, type };
+  if (exportChannel) {
+    exportChannel.postMessage(message);
+    if (type !== 'ready') {
+      exportChannel.close();
+      exportChannel = null;
+    }
+  } else if (window.opener && !window.opener.closed) {
+    window.opener.postMessage(message, window.location.origin);
+  }
+}
+
+function requestExportJob(jobId) {
+  const opener = window.opener && !window.opener.closed ? window.opener : null;
+  if (!opener) exportChannel = openExportChannel(jobId);
+  const receiver = exportChannel ?? window;
+  if (!opener && !exportChannel) return null;
+
+  return new Promise((resolve) => {
+    const finish = (payload) => {
+      window.clearTimeout(timeoutId);
+      receiver.removeEventListener('message', handleMessage);
+      resolve(payload);
+    };
+    const handleMessage = (event) => {
+      if (event.origin !== window.location.origin || (opener && event.source !== opener)) return;
+      const payload = event.data;
+      if (payload?.source === EXPORT_HOST_SOURCE && payload.type === 'bootstrap' && payload.jobId === jobId) {
+        finish(payload);
+      }
+    };
+    // An inactive mobile tab may be suspended for the entire print operation.
+    const timeoutId = window.setTimeout(() => finish(null), opener ? 10000 : 1500);
+    receiver.addEventListener('message', handleMessage);
+    postExportPageMessage('ready', { jobId });
+  });
 }
 
 export async function waitForBootstrapPayload() {
-  const searchParams = new URLSearchParams(window.location.search);
-  const requestedAction = searchParams.get('action');
-  const action = ['html', 'pdf'].includes(requestedAction) ? requestedAction : 'docx';
-  const filePath = searchParams.get('file') || '';
-  const jobId = searchParams.get('job') || window.name || '';
-
-  if (jobId && window.opener && !window.opener.closed) {
-    const opener = window.opener;
-    return new Promise((resolve, reject) => {
-      const timeoutId = window.setTimeout(() => {
-        cleanup();
-        reject(new Error('Timed out waiting for export data'));
-      }, 10000);
-
-      const cleanup = () => {
-        window.clearTimeout(timeoutId);
-        window.removeEventListener('message', handleMessage);
-      };
-
-      const handleMessage = (event) => {
-        if (event.origin !== window.location.origin || event.source !== opener) {
-          return;
-        }
-
-        const payload = event.data;
-        if (!payload || payload.source !== EXPORT_HOST_SOURCE || payload.type !== 'bootstrap' || payload.jobId !== jobId) {
-          return;
-        }
-
-        cleanup();
-        resolve({
-          action: ['html', 'pdf'].includes(payload.action) ? payload.action : action,
-          currentFilePath: payload.currentFilePath || '',
-          currentMarkdownText: payload.currentMarkdownText || '',
-          directoryPath: payload.directoryPath || '',
-          fileList: Array.isArray(payload.fileList) ? payload.fileList : [],
-          filePath: payload.filePath || filePath,
-          markdownText: payload.markdownText || '',
-          theme: normalizeExportTheme(payload.theme),
-          title: payload.title || '',
-        });
-      };
-
-      window.addEventListener('message', handleMessage);
-      postExportPageMessage('ready', { jobId });
-    });
+  const params = new URLSearchParams(window.location.search);
+  const target = new URLSearchParams(window.location.hash.slice(1));
+  const jobId = params.get('job') || window.name;
+  const payload = jobId ? await requestExportJob(jobId) : null;
+  const filePath = payload ? payload.filePath : target.get('file') || params.get('file');
+  const directoryPath = payload ? payload.directoryPath : target.get('directory');
+  if (!filePath && !directoryPath) {
+    throw new Error('Export data is unavailable. Start the export again from the workspace.');
   }
 
+  const requestedAction = payload?.action || params.get('action');
+  const action = ['html', 'pdf'].includes(requestedAction) ? requestedAction : 'docx';
+  if (payload) {
+    return {
+      action,
+      currentFilePath: payload.currentFilePath || '',
+      currentMarkdownText: payload.currentMarkdownText || '',
+      directoryPath,
+      fileList: Array.isArray(payload.fileList) ? payload.fileList : [],
+      filePath,
+      markdownText: payload.markdownText || '',
+      theme: normalizeExportTheme(payload.theme),
+      title: payload.title || '',
+    };
+  }
+
+  // Retain standalone file URLs. Rebuild the file list for detached jobs so
+  // embedded notes, wiki links and directory exports still resolve in this vault.
+  const files = directoryPath || jobId ? await fetchJson(resolveApiUrl('/files')) : null;
   return {
     action,
-    fileList: [],
+    directoryPath,
+    fileList: flattenTree(files?.tree ?? []).files,
     filePath,
     markdownText: filePath ? await fetchTextFile(filePath) : '',
+    savedCopy: Boolean(jobId),
     theme: 'light',
     title: '',
   };

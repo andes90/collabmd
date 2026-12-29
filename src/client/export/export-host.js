@@ -1,5 +1,6 @@
 import { createRandomUuid } from '../../domain/random-uuid.js';
 import { resolveVaultAppUrl } from '../infrastructure/runtime-config.js';
+import { openExportChannel } from './export-channel.js';
 
 const EXPORT_PAGE_SOURCE = 'collabmd-export-page';
 const EXPORT_HOST_SOURCE = 'collabmd-export-host';
@@ -54,6 +55,7 @@ function finishPendingJob(jobId, {
   }
 
   window.clearTimeout(pendingJob.timeoutId);
+  pendingJob.channel?.close();
   pendingJobs.delete(jobId);
 
   if (notifyError && message) {
@@ -70,72 +72,89 @@ export function initializeExportBridge({
     return;
   }
 
-  window.addEventListener('message', (event) => {
-    if (event.origin !== window.location.origin) {
-      return;
-    }
+  window.addEventListener('message', (event) => handleExportMessage(event));
+  exportBridgeInitialized = true;
+}
 
-    const payload = event.data;
-    if (!payload || payload.source !== EXPORT_PAGE_SOURCE) {
-      return;
-    }
+function handleExportMessage(event, channel = null) {
+  if (event.origin !== window.location.origin) {
+    return;
+  }
 
-    const jobId = String(payload.jobId ?? '').trim();
-    if (!jobId) {
-      return;
-    }
+  const payload = event.data;
+  if (!payload || payload.source !== EXPORT_PAGE_SOURCE) {
+    return;
+  }
 
-    const pendingJob = pendingJobs.get(jobId);
-    if (!pendingJob || event.source !== pendingJob.window) {
-      return;
-    }
+  const jobId = String(payload.jobId ?? '').trim();
+  if (!jobId) {
+    return;
+  }
 
-    if (payload.type === 'closed') {
+  const pendingJob = pendingJobs.get(jobId);
+  if (!pendingJob || (channel ? channel !== pendingJob.channel : event.source !== pendingJob.window)) {
+    return;
+  }
+
+  if (payload.type === 'closed') {
+    finishPendingJob(jobId, {
+      message: 'Export window was closed before the export completed',
+      notifyError: true,
+    });
+    return;
+  }
+
+  if (payload.type === 'ready') {
+    try {
+      if (channel) {
+        channel.postMessage(pendingJob.payload);
+      } else {
+        pendingJob.window.postMessage(pendingJob.payload, window.location.origin);
+        pendingJob.channel?.close();
+      }
+      pendingJob.started = true;
+    } catch (error) {
       finishPendingJob(jobId, {
-        message: 'Export window was closed before the export completed',
+        message: error instanceof Error ? error.message : 'Failed to send export data',
         notifyError: true,
       });
-      return;
     }
+    return;
+  }
 
-    if (payload.type === 'ready') {
-      try {
-        pendingJob.window?.postMessage(pendingJob.payload, window.location.origin);
-      } catch (error) {
-        finishPendingJob(jobId, {
-          message: error instanceof Error ? error.message : 'Failed to send export data',
-          notifyError: true,
-        });
-      }
-      return;
-    }
-
-    if (payload.type === 'complete' || payload.type === 'error') {
-      finishPendingJob(jobId, {
-        message: payload.type === 'error' && payload.message ? String(payload.message) : '',
-        notifyError: payload.type === 'error' && Boolean(payload.message),
-      });
-    }
-  });
-
-  exportBridgeInitialized = true;
+  if (payload.type === 'complete' || payload.type === 'error') {
+    finishPendingJob(jobId, {
+      message: payload.type === 'error' && payload.message ? String(payload.message) : '',
+      notifyError: payload.type === 'error' && Boolean(payload.message),
+    });
+  }
 }
 
 async function startExport(payload) {
   const jobId = createJobId();
   const url = new URL(resolveVaultAppUrl('/export-document.html'));
+  const bootstrap = createBootstrapPayload({ ...payload, jobId });
   url.searchParams.set('job', jobId);
+  url.searchParams.set('action', bootstrap.action);
+  // Keep paths out of the page request and never put document contents in the URL.
+  url.hash = new URLSearchParams(bootstrap.directoryPath
+    ? { directory: bootstrap.directoryPath }
+    : { file: bootstrap.filePath }).toString();
   const exportWindow = globalThis.open(url.href, '_blank');
   if (!exportWindow) {
     throw new Error('Export popup was blocked');
   }
 
+  const channel = openExportChannel(jobId);
+  if (channel) channel.onmessage = (event) => handleExportMessage(event, channel);
   pendingJobs.set(jobId, {
-    payload: createBootstrapPayload({ ...payload, jobId }),
+    channel,
+    payload: bootstrap,
     timeoutId: window.setTimeout(() => {
       finishPendingJob(jobId, {
         message: 'Export timed out before it completed',
-        notifyError: true,
+        // A fully isolated tab can finish from the vault without contacting us.
+        notifyError: pendingJobs.get(jobId)?.started,
       });
     }, EXPORT_JOB_TIMEOUT_MS),
     window: exportWindow,

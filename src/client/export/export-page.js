@@ -62,6 +62,9 @@ async function bootstrap() {
     const snapshot = payload.directoryPath
       ? await prepareDirectoryExportSnapshot(payload)
       : await prepareExportSnapshot(payload);
+    if (payload.savedCopy) {
+      snapshot.warnings.push('The editor was unavailable. This export uses the last saved version.');
+    }
     const mount = renderSnapshot(snapshot);
     if (payload.action === 'pdf') {
       mount?.querySelectorAll('details').forEach((details) => { details.open = true; });
