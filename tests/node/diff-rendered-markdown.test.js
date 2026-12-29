@@ -120,6 +120,48 @@ test('word granularity keeps tables rendered and tints only changed cell words',
   assert.match(html, /<td><del class="diff-render-del">old<\/del><ins class="diff-render-add">new<\/ins><\/td>/u);
 });
 
+test('word granularity never lets a change run cross table cell boundaries', () => {
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -4 +4 @@',
+      lines: [
+        { type: 'context', content: '| a | b | c |' },
+        { type: 'context', content: '| --- | --- | --- |' },
+        { type: 'deletion', content: '| x |old| z |' },
+        { type: 'addition', content: '| x | new | z |' },
+      ],
+    }],
+  }, { granularity: 'word' });
+
+  // A del/ins run that swallowed the pipe would split the row mid-run and
+  // shatter the table; markers must stay inside their cell.
+  assert.match(html, /<table>/u);
+  assert.match(html, /<td>x<\/td>/u);
+  assert.match(html, /<td><del class="diff-render-del">old<\/del><ins class="diff-render-add">new<\/ins><\/td>/u);
+  assert.doesNotMatch(html, /<del[^>]*>(?:(?!<\/del>)[\s\S])*<\/td>/u);
+  assert.doesNotMatch(html, /<ins[^>]*>(?:(?!<\/ins>)[\s\S])*<\/td>/u);
+});
+
+test('word granularity merges tight table rows cell by cell', () => {
+  const html = renderMarkdownDiffHtml({
+    hunks: [{
+      header: '@@ -1 +1 @@',
+      lines: [
+        { type: 'context', content: '|Name|Value|' },
+        { type: 'context', content: '|---|---|' },
+        { type: 'deletion', content: '|a|old|' },
+        { type: 'addition', content: '|a|new|' },
+      ],
+    }],
+  }, { granularity: 'word' });
+
+  assert.match(html, /<table>/u);
+  assert.match(html, /<td>a<\/td>/u);
+  assert.match(html, /<td><del class="diff-render-del">old<\/del><ins class="diff-render-add">new<\/ins><\/td>/u);
+  assert.doesNotMatch(html, /<del[^>]*>(?:(?!<\/del>)[\s\S])*<\/td>/u);
+  assert.doesNotMatch(html, /<ins[^>]*>(?:(?!<\/ins>)[\s\S])*<\/td>/u);
+});
+
 test('word granularity falls back to line marks for unpairable or structural changes', () => {
   const html = renderMarkdownDiffHtml({
     hunks: [{

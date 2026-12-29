@@ -21,6 +21,7 @@ const FENCE_LINE_RE = /^(?: {0,3}(?:`{3,}|~{3,}))/u;
 const BLOCK_PREFIX_RE = /^(?: {0,3}#{1,6}\s+| {0,3}>+\s+| *(?:[-*+]|\d{1,9}[.)])[ \t]+)/u;
 const TABLE_ROW_RE = /^ {0,3}\|/u;
 const TABLE_SEPARATOR_RE = /^ {0,3}\|?[- :|]+\|?\s*$/u;
+const TABLE_CELL_SPLIT_RE = /(?<!\\)\|/u;
 const CODE_LINE_DEL_RE = new RegExp(`^${DEL_OPEN_MARKER}([\\s\\S]*)${DEL_CLOSE_MARKER}$`, 'u');
 const CODE_LINE_INS_RE = new RegExp(`^${INS_OPEN_MARKER}([\\s\\S]*)${INS_CLOSE_MARKER}$`, 'u');
 const WORD_TOKEN_LIMIT = 1200;
@@ -402,6 +403,13 @@ function mergeWordPair(leftContent, rightContent) {
     return null;
   }
 
+  // Table rows diff cell by cell: a word-level run that contains a pipe would
+  // make the markdown table parser split cells inside the del/ins markup and
+  // shatter the table, so marker runs never cross a cell boundary.
+  if (TABLE_ROW_RE.test(leftBody) && TABLE_ROW_RE.test(rightBody)) {
+    return mergeTableCellPair(leftBody, rightBody);
+  }
+
   const ops = wordDiffTokens(leftTokens, rightTokens);
   const countWords = (tokens) => tokens.reduce((count, token) => count + (token.trim() === '' ? 0 : 1), 0);
   const sharedWords = ops.reduce((count, op) => count + (op.op === 'eq' && op.text.trim() !== '' ? 1 : 0), 0);
@@ -411,6 +419,37 @@ function mergeWordPair(leftContent, rightContent) {
   }
 
   return `${prefix}${renderWordDiffRuns(ops)}`;
+}
+
+function mergeTableCellPair(leftBody, rightBody) {
+  const leftCells = leftBody.split(TABLE_CELL_SPLIT_RE);
+  const rightCells = rightBody.split(TABLE_CELL_SPLIT_RE);
+  if (leftCells.length !== rightCells.length) {
+    return null;
+  }
+
+  const cellOps = [];
+  // Identical cell separators are shared structure; count them like the
+  // whole-line tokeniser did so a single changed cell still merges.
+  let sharedWords = leftCells.length - 1;
+  let leftWords = leftCells.length - 1;
+  let rightWords = rightCells.length - 1;
+  for (let cell = 0; cell < leftCells.length; cell += 1) {
+    const leftTokens = leftCells[cell].split(/(\s+|\d+)/u);
+    const rightTokens = rightCells[cell].split(/(\s+|\d+)/u);
+    const ops = wordDiffTokens(leftTokens, rightTokens);
+    sharedWords += ops.reduce((count, op) => count + (op.op === 'eq' && op.text.trim() !== '' ? 1 : 0), 0);
+    leftWords += leftTokens.reduce((count, token) => count + (token.trim() === '' ? 0 : 1), 0);
+    rightWords += rightTokens.reduce((count, token) => count + (token.trim() === '' ? 0 : 1), 0);
+    cellOps.push(ops);
+  }
+
+  const sideWords = Math.max(leftWords, rightWords);
+  if (sideWords > 0 && sharedWords < sideWords * WORD_MERGE_MIN_RATIO) {
+    return null;
+  }
+
+  return cellOps.map((ops) => renderWordDiffRuns(ops)).join('|');
 }
 
 function renderCodeDiffHtml(rawContent, language) {
