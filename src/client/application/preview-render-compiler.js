@@ -1,4 +1,6 @@
 import markdownIt from 'markdown-it';
+import { wikiEmbedPattern } from '../domain/wiki-embed.js';
+import { renderWikiEmbed } from './wiki-embed.js';
 import { enableMarkdownEmoji } from '../domain/markdown-emoji.js';
 import { enableMarkdownMath } from '../domain/markdown-math.js';
 import { enableMarkdownDetails } from '../domain/markdown-details.js';
@@ -12,6 +14,7 @@ import {
 } from '../../domain/wiki-link-resolver.js';
 import { classifyPublicVideoEmbed } from '../../domain/video-embed.js';
 import { assignHeadingIds, findMarkdownSection } from '../domain/markdown-headings.js';
+import { normalizePreviewTypography } from '../domain/preview-typography.js';
 import { hashString } from '../domain/preview-hash.js';
 import { highlightFence } from '../domain/highlight-runtime.js';
 import { escapeHtml } from '../domain/vault-utils.js';
@@ -19,19 +22,10 @@ import { extractYamlFrontmatter } from '../../domain/yaml-frontmatter.js';
 import { renderFrontmatterBlock } from './markdown-frontmatter.js';
 import { analyzeMarkdownComplexity } from './preview-render-profile.js';
 
-const WIKI_TEXT_PATTERN = /!\[\[([^\]|#]+\.(?:base|excalidraw|drawio|mmd|mermaid|puml|plantuml|png|jpe?g|webp|gif|svg))(?:#([^\]|]+))?(?:\|([^\]]+))?\]\]|\[\[([^\]|]+)(?:\|([^\]]+))?\]\]/gi;
+const WIKI_TEXT_PATTERN = new RegExp(wikiEmbedPattern.source + String.raw`|\[\[([^\]|]+)(?:\|([^\]]+))?\]\]`, 'gi');
 
 function renderToken(renderer, tokens, index, options, env, self) {
   return renderer?.(tokens, index, options, env, self) ?? self.renderToken(tokens, index, options);
-}
-
-function normalizePreviewTypography(content = '') {
-  return String(content)
-    .replace(/<->/g, '↔')
-    .replace(/<=>/g, '⇔')
-    .replace(/->/g, '→')
-    .replace(/<-/g, '←')
-    .replace(/=>/g, '⇒');
 }
 
 function escapePreviewText(content = '') {
@@ -53,24 +47,8 @@ function createMermaidPlaceholder({ key, sourceAttributes, sourceHash, sourceTex
   return `<div class="mermaid-shell diagram-preview-shell"${sourceAttributes} data-mermaid-key="${escapeHtml(key)}" data-mermaid-source-hash="${escapeHtml(sourceHash)}"><div class="mermaid-placeholder-card diagram-preview-placeholder-card"><div class="mermaid-placeholder-copy diagram-preview-placeholder-copy"><strong>Mermaid diagram</strong><span>Loads when visible</span></div><button type="button" class="mermaid-placeholder-btn diagram-preview-placeholder-btn" data-mermaid-key="${escapeHtml(key)}">Render</button></div><pre class="mermaid-source" hidden>${escapeHtml(sourceText)}</pre></div>`;
 }
 
-function createMermaidEmbedShell({ embedKey, label, target }) {
-  return `<span class="mermaid-shell diagram-preview-shell" data-mermaid-key="${escapeHtml(embedKey)}" data-mermaid-target="${escapeHtml(target)}" data-mermaid-label="${escapeHtml(label)}"><span class="mermaid-placeholder-card diagram-preview-placeholder-card"><span class="mermaid-placeholder-copy diagram-preview-placeholder-copy"><strong>${escapeHtml(label)}</strong><span>Loads when visible</span></span><button type="button" class="mermaid-placeholder-btn diagram-preview-placeholder-btn" data-mermaid-key="${escapeHtml(embedKey)}">Render</button></span><span class="mermaid-source" hidden></span></span>`;
-}
-
 function createPlantUmlPlaceholder({ key, sourceAttributes, sourceHash, sourceText }) {
   return `<div class="plantuml-shell diagram-preview-shell"${sourceAttributes} data-plantuml-key="${escapeHtml(key)}" data-plantuml-source-hash="${escapeHtml(sourceHash)}"><div class="plantuml-placeholder-card diagram-preview-placeholder-card"><div class="plantuml-placeholder-copy diagram-preview-placeholder-copy"><strong>PlantUML diagram</strong><span>Renders server-side when visible</span></div><button type="button" class="plantuml-placeholder-btn diagram-preview-placeholder-btn" data-plantuml-key="${escapeHtml(key)}">Render</button></div><pre class="plantuml-source" hidden>${escapeHtml(sourceText)}</pre></div>`;
-}
-
-function createPlantUmlEmbedShell({ embedKey, label, target }) {
-  return `<span class="plantuml-shell diagram-preview-shell" data-plantuml-key="${escapeHtml(embedKey)}" data-plantuml-target="${escapeHtml(target)}" data-plantuml-label="${escapeHtml(label)}"><span class="plantuml-placeholder-card diagram-preview-placeholder-card"><span class="plantuml-placeholder-copy diagram-preview-placeholder-copy"><strong>${escapeHtml(label)}</strong><span>Renders server-side when visible</span></span><button type="button" class="plantuml-placeholder-btn diagram-preview-placeholder-btn" data-plantuml-key="${escapeHtml(embedKey)}">Render</button></span><span class="plantuml-source" hidden></span></span>`;
-}
-
-function createExcalidrawPlaceholder({ embedKey, label, target }) {
-  return `<span class="excalidraw-embed-placeholder diagram-preview-shell" data-embed-key="${escapeHtml(embedKey)}" data-embed-target="${escapeHtml(target)}" data-embed-label="${escapeHtml(label)}"><span class="excalidraw-embed-placeholder-card diagram-preview-placeholder-card"><span class="excalidraw-embed-placeholder-copy diagram-preview-placeholder-copy"><strong>${escapeHtml(label)}</strong><span>Loads when visible</span></span><button type="button" class="excalidraw-embed-placeholder-btn diagram-preview-placeholder-btn" data-embed-key="${escapeHtml(embedKey)}">Load diagram</button></span></span>`;
-}
-
-function createDrawioPlaceholder({ embedKey, label, target }) {
-  return `<span class="drawio-embed-placeholder diagram-preview-shell" data-drawio-key="${escapeHtml(embedKey)}" data-drawio-target="${escapeHtml(target)}" data-drawio-label="${escapeHtml(label)}" data-drawio-mode="view"><span class="drawio-embed-placeholder-card diagram-preview-placeholder-card"><span class="drawio-embed-placeholder-copy diagram-preview-placeholder-copy"><strong>${escapeHtml(label)}</strong><span>Loads when visible</span></span><button type="button" class="drawio-embed-placeholder-btn diagram-preview-placeholder-btn" data-drawio-key="${escapeHtml(embedKey)}">Load diagram</button></span></span>`;
 }
 
 function createBasePlaceholder({ key, sourceAttributes, sourceFilePath, sourceText, viewName = '' }) {
@@ -78,13 +56,6 @@ function createBasePlaceholder({ key, sourceAttributes, sourceFilePath, sourceTe
   const viewAttribute = viewName ? ` data-base-view="${escapeHtml(viewName)}"` : '';
   return `<div class="bases-embed-placeholder diagram-preview-shell"${sourceAttributes} data-base-key="${escapeHtml(key)}" data-base-source="${escapeHtml(sourceText)}"${sourceFileAttribute}${viewAttribute}><div class="diagram-preview-placeholder-card"><div class="diagram-preview-placeholder-copy"><strong>Base view</strong><span>Loads query results when preview renders</span></div></div></div>`;
 }
-
-function createBaseFileEmbedPlaceholder({ embedKey, label, target, viewName = '', sourceFilePath = '' }) {
-  const sourceFileAttribute = sourceFilePath ? ` data-base-source-path="${escapeHtml(sourceFilePath)}"` : '';
-  const viewAttribute = viewName ? ` data-base-view="${escapeHtml(viewName)}"` : '';
-  return `<span class="bases-embed-placeholder diagram-preview-shell" data-base-key="${escapeHtml(embedKey)}" data-base-path="${escapeHtml(target)}" data-base-label="${escapeHtml(label)}"${viewAttribute}${sourceFileAttribute}><span class="diagram-preview-placeholder-card"><span class="diagram-preview-placeholder-copy"><strong>${escapeHtml(label)}</strong><span>Loads query results when preview renders</span></span></span></span>`;
-}
-
 
 function createVideoEmbedPlaceholder({
   embedKey,
@@ -156,20 +127,6 @@ function resolveLocalAttachmentUrl(source = '', {
   return `${attachmentApiPath}?path=${encodeURIComponent(resolvedPath)}`;
 }
 
-function resolveWikiImageAttachmentPath(target = '', sourceFilePath = '') {
-  const trimmed = String(target ?? '').trim().replace(/^\/+/u, '');
-  if (!trimmed) {
-    return '';
-  }
-
-  if (trimmed.startsWith('../') || trimmed.startsWith('./')) {
-    const resolved = resolveVaultRelativePath(sourceFilePath, trimmed);
-    return isImageAttachmentFilePath(resolved) ? resolved : '';
-  }
-
-  return isImageAttachmentFilePath(trimmed) ? trimmed : '';
-}
-
 function removeTokenAttr(token, name) {
   const attributeIndex = token.attrIndex(name);
   if (attributeIndex >= 0) {
@@ -179,12 +136,8 @@ function removeTokenAttr(token, name) {
 
 function renderInlineWikiText(content, {
   attachmentApiPath = '/api/attachment',
-  baseEmbedCounts,
-  drawioEmbedCounts,
-  excalidrawEmbedCounts,
+  embedCounts,
   getWikiTargetIndex,
-  mermaidEmbedCounts,
-  plantUmlEmbedCounts,
   sourceFilePath = '',
   wikiLinkAutoCreate = true,
 }) {
@@ -198,58 +151,10 @@ function renderInlineWikiText(content, {
 
     if (match[1]) {
       const target = match[1].trim();
-      const viewName = (match[2] || '').trim();
-      const label = (match[3] || target).trim();
-
-      if (/\.base$/i.test(target)) {
-        const occurrenceIndex = baseEmbedCounts.get(`${target}#${viewName}`) ?? 0;
-        baseEmbedCounts.set(`${target}#${viewName}`, occurrenceIndex + 1);
-        html += createBaseFileEmbedPlaceholder({
-          embedKey: `${target}#${viewName || 'default'}#${occurrenceIndex}`,
-          label: normalizePreviewTypography(label.replace(/\.base$/i, '')),
-          sourceFilePath,
-          target,
-          viewName,
-        });
-      } else if (/\.excalidraw$/i.test(target)) {
-        const occurrenceIndex = excalidrawEmbedCounts.get(target) ?? 0;
-        excalidrawEmbedCounts.set(target, occurrenceIndex + 1);
-        html += createExcalidrawPlaceholder({
-          embedKey: `${target}#${occurrenceIndex}`,
-          label: normalizePreviewTypography(label.replace(/\.excalidraw$/i, '')),
-          target,
-        });
-      } else if (/\.drawio$/i.test(target)) {
-        const occurrenceIndex = drawioEmbedCounts.get(target) ?? 0;
-        drawioEmbedCounts.set(target, occurrenceIndex + 1);
-        html += createDrawioPlaceholder({
-          embedKey: `${target}#${occurrenceIndex}`,
-          label: normalizePreviewTypography(label.replace(/\.drawio$/i, '')),
-          target,
-        });
-      } else if (/\.(?:mmd|mermaid)$/i.test(target)) {
-        const occurrenceIndex = mermaidEmbedCounts.get(target) ?? 0;
-        mermaidEmbedCounts.set(target, occurrenceIndex + 1);
-        html += createMermaidEmbedShell({
-          embedKey: `${target}#${occurrenceIndex}`,
-          label: normalizePreviewTypography(label.replace(/\.(?:mmd|mermaid)$/i, '')),
-          target,
-        });
-      } else if (isImageAttachmentFilePath(target)) {
-        const resolvedPath = resolveWikiImageAttachmentPath(target, sourceFilePath);
-        const alt = normalizePreviewTypography(label.replace(/\.(?:png|jpe?g|webp|gif|svg)$/i, ''));
-        html += resolvedPath
-          ? `<img src="${escapeHtml(`${attachmentApiPath}?path=${encodeURIComponent(resolvedPath)}`)}" alt="${escapeHtml(alt)}" loading="lazy" decoding="async">`
-          : `<a class="wiki-link wiki-link-new" href="#" data-wiki-target="${escapeHtml(target)}" title="${escapeHtml(`Missing "${target}"`)}">${escapePreviewText(label)}</a>`;
-      } else {
-        const occurrenceIndex = plantUmlEmbedCounts.get(target) ?? 0;
-        plantUmlEmbedCounts.set(target, occurrenceIndex + 1);
-        html += createPlantUmlEmbedShell({
-          embedKey: `${target}#${occurrenceIndex}`,
-          label: normalizePreviewTypography(label.replace(/\.(?:puml|plantuml)$/i, '')),
-          target,
-        });
-      }
+      const key = /\.base$/i.test(target) ? target + '#' + (match[2] || '').trim() : target;
+      const occurrence = embedCounts.get(key) ?? 0;
+      embedCounts.set(key, occurrence + 1);
+      html += renderWikiEmbed(match, { attachmentApiPath, sourceFilePath, occurrence });
     } else {
       const target = match[4].trim();
       const display = (match[5] || match[4]).trim();
@@ -297,6 +202,12 @@ function createMarkdownRenderer(fileList = [], {
   });
   enableMarkdownDetails(markdown);
   enableMarkdownMath(markdown);
+  const renderMath = markdown.renderer.rules.math_block;
+  markdown.renderer.rules.math_block = (tokens, index, ...args) => {
+    const html = renderMath(tokens, index, ...args);
+    const map = tokens[index].map;
+    return map ? html.replace('<p ', `<p data-source-line="${map[0] + 1}" data-source-line-end="${map[1]}" `) : html;
+  };
   enableMarkdownEmoji(markdown, WIKI_TEXT_PATTERN);
 
   markdown.core.ruler.push('collabmd-source-lines', (state) => {
@@ -320,13 +231,10 @@ function createMarkdownRenderer(fileList = [], {
     assignHeadingIds(state);
   });
 
-  const drawioEmbedCounts = new Map();
-  const excalidrawEmbedCounts = new Map();
+  const embedCounts = new Map();
   const baseCounts = new Map();
   const mermaidCounts = new Map();
-  const mermaidEmbedCounts = new Map();
   const plantUmlCounts = new Map();
-  const plantUmlEmbedCounts = new Map();
   const videoEmbedCounts = new Map();
   let wikiTargetIndex;
   const getWikiTargetIndex = () => (wikiTargetIndex ??= createWikiTargetIndex(fileList));
@@ -396,7 +304,7 @@ function createMarkdownRenderer(fileList = [], {
   markdown.renderer.rules.list_item_open = (tokens, index, options, _env, self) => {
     const inlineToken = tokens[index + 2];
     const firstChild = inlineToken?.children?.[0];
-    const marker = inlineToken?.type === 'inline' && firstChild?.type === 'text' && /^\[([ xX])\] /u.exec(firstChild.content);
+    const marker = inlineToken?.type === 'inline' && firstChild?.type === 'text' && /^\[([ xX])\](?: |$)/u.exec(inlineToken.content);
     if (marker) {
       tokens[index].attrJoin('class', 'task-list-item');
       firstChild.content = firstChild.content.slice(marker[0].length);
@@ -411,17 +319,14 @@ function createMarkdownRenderer(fileList = [], {
     const { children, meta } = tokens[index];
     const checked = meta.checked ? ' checked' : '';
     const labelId = `_task-${createRandomUuid().replaceAll('-', '')}`;
-    return `<input type="checkbox"${checked} data-task-checkbox="true" aria-labelledby="${labelId}"> <span id="${labelId}" class="task-list-label">${self.renderInline(children, options, env)}</span>`;
+    const accessibleName = children.length === 1 && children[0].content === '' ? 'aria-label="Task"' : `aria-labelledby="${labelId}"`;
+    return `<input type="checkbox"${checked} data-task-checkbox="true" ${accessibleName}> <span id="${labelId}" class="task-list-label">${self.renderInline(children, options, env)}</span>`;
   };
 
   markdown.renderer.rules.text = (tokens, index) => renderInlineWikiText(tokens[index].content, {
     attachmentApiPath,
-    baseEmbedCounts: baseCounts,
-    drawioEmbedCounts,
-    excalidrawEmbedCounts,
+    embedCounts,
     getWikiTargetIndex,
-    mermaidEmbedCounts,
-    plantUmlEmbedCounts,
     sourceFilePath,
     wikiLinkAutoCreate,
   });

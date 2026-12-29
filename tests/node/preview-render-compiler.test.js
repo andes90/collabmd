@@ -488,6 +488,13 @@ test('compilePreviewDocument falls back to raw markdown rendering when frontmatt
   assert.match(html, /<h1[^>]*data-source-line="4"[^>]*data-source-line-end="4"[^>]*id="heading"[^>]*>Heading<\/h1>/);
 });
 
+test('a blank task remains a checkbox without consuming a literal bracket prefix', () => {
+  const { html } = compilePreviewDocument({ markdownText: '- [ ] \n- [x]\n- [x]**literal**' });
+  assert.equal(html.match(/data-task-checkbox/g)?.length, 2);
+  assert.match(html, /type="checkbox" checked data-task-checkbox="true" aria-label="Task"/u);
+  assert.match(html, /\[x\]<strong>literal<\/strong>/u);
+});
+
 test('compilePreviewDocument preserves nested task list structure', () => {
   const markdown = [
     '- [ ] First todo',
@@ -656,7 +663,7 @@ test('compilePreviewDocument renders inline and display math with KaTeX', () => 
   });
 
   assert.match(html, /<span class="katex">/);
-  assert.match(html, /<p class="katex-block">/);
+  assert.match(html, /<p data-source-line="3" data-source-line-end="5" class="katex-block">/);
   assert.match(html, /application\/x-tex/);
 });
 
