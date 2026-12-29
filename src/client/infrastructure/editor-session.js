@@ -1,10 +1,12 @@
 import * as Y from 'yjs';
 
 import { createEditableContentRevision } from '../../domain/editable-content-revision.js';
+import { isMarkdownFilePath } from '../../domain/file-kind.js';
 
 import { CommentThreadStore } from './comment-thread-store.js';
 import { EditorCollaborationClient } from './editor-collaboration-client.js';
 import { EditorViewAdapter } from './editor-view-adapter.js';
+import { PreviewCursors } from './preview-cursors.js';
 
 export class EditorSession {
   constructor({
@@ -53,7 +55,10 @@ export class EditorSession {
       onDocChanged: () => this.emitContentChange(),
       onImagePaste,
       onViewportChanged: (viewport) => this.collaborationClient.setLocalViewport(viewport),
-      onSelectionChanged: () => this.onSelectionChange?.(this.getCurrentSelectionCommentAnchor()),
+      onSelectionChanged: () => {
+        this.previewCursors?.selectionChanged();
+        this.onSelectionChange?.(this.getCurrentSelectionCommentAnchor());
+      },
     });
     this.commentThreadStore = new CommentThreadStore({
       getDoc: () => this.collaborationClient.ydoc,
@@ -93,6 +98,10 @@ export class EditorSession {
       undoManager: this.pendingCollaborativeBindings.undoManager,
       ytext: this.pendingCollaborativeBindings.ytext,
     });
+    if (this.previewContent && isMarkdownFilePath(this.activeFilePath)) {
+      this.previewCursors?.destroy();
+      this.previewCursors = new PreviewCursors(this.previewContent, this);
+    }
     this.commentThreadStore.refreshComments();
     this.pendingCollaborativeBindings = null;
     this.bootstrapContent = null;
@@ -165,6 +174,8 @@ export class EditorSession {
   editPreview(...args) {
     this.previewScrollBeforeFocus = this.previewContent?.parentElement?.scrollTop;
     this.viewAdapter.editPreview(...args);
+    // The initial selection is dispatched while the preview editor mounts.
+    this.previewCursors?.selectionChanged();
   }
 
   // Safari can scroll the whole contenteditable into view when the keyboard
@@ -186,6 +197,10 @@ export class EditorSession {
     const min = pane.scrollTop + caret.bottom - bounds.bottom + margin;
     const max = pane.scrollTop + caret.top - bounds.top - margin;
     pane.scrollTop = Math.min(max, Math.max(min, initial));
+  }
+
+  refreshPreviewCursors() {
+    this.previewCursors?.refresh();
   }
 
   getUserCursor(clientId) {
@@ -226,6 +241,8 @@ export class EditorSession {
   }
 
   destroy() {
+    this.previewCursors?.destroy();
+    this.previewCursors = null;
     this.commentThreadStore.unbind();
     this.activeFilePath = '';
     this.bootstrapContent = null;
@@ -245,7 +262,8 @@ export class EditorSession {
 
     const anchor = Y.createAbsolutePositionFromRelativePosition(cursor.anchor, ydoc);
     const head = Y.createAbsolutePositionFromRelativePosition(cursor.head, ydoc);
-    if (!anchor || !head || anchor.type !== ytext || head.type !== ytext) {
+    if (!anchor || !head || anchor.type !== ytext || head.type !== ytext
+      || anchor.index > state.doc.length || head.index > state.doc.length) {
       return null;
     }
 

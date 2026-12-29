@@ -776,6 +776,7 @@ function handlePreviewContentClick(event) {
     event.preventDefault();
     heading.dataset.previewHeadingCollapsed = String(heading.dataset.previewHeadingCollapsed !== 'true');
     this.syncPreviewHeadingFoldButtons();
+    this.session?.refreshPreviewCursors?.();
     this.scrollSyncController?.invalidatePreviewBlocks?.();
     this.schedulePreviewLayoutSync?.({ delayMs: 0 });
     this.refreshCommentUiLayout?.();
@@ -985,6 +986,7 @@ function syncVimModeToggle(state) {
 
 function syncCursorNamesToggle(visible = this.preferences.getCursorNamesVisible()) {
   this.elements.editorContainer?.classList.toggle('hide-cursor-names', !visible);
+  this.elements.previewContent?.classList.toggle('hide-cursor-names', !visible);
   const label = this.elements.cursorNamesToggleLabel;
   if (label) label.textContent = visible ? 'On' : 'Off';
   const button = this.elements.toggleCursorNamesButton;

@@ -1390,3 +1390,52 @@
 .preview-source-panel:focus-within {
   border-color: var(--color-primary);
 }
+
+/* The viewer's focused pane owns presence. Drawing over the preview keeps
+   peer selections out of the document, clipboard and local undo history. */
+.editor-container.preview-has-presence .cm-ySelectionCaret,
+.preview-content.hide-cursor-names .preview-peer-name {
+  display: none;
+}
+
+.editor-container.preview-has-presence :is(.cm-ySelection, .cm-yLineSelection) {
+  background-color: transparent !important;
+}
+
+.preview-peer-layer {
+  --peer-color: var(--color-primary);
+  --peer-text: var(--color-surface);
+  position: absolute;
+  inset: 0;
+  overflow: clip;
+  pointer-events: none;
+  user-select: none;
+  z-index: 3;
+}
+
+.preview-peer-caret,
+.preview-peer-selection,
+.preview-peer-name {
+  position: absolute;
+  background-color: var(--peer-color);
+}
+
+.preview-peer-selection {
+  opacity: 0.22;
+}
+
+.preview-peer-caret {
+  width: 2px;
+}
+
+.preview-peer-name {
+  bottom: 100%;
+  max-width: 11rem;
+  padding: 1px 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--peer-text);
+  font: 600 var(--text-meta)/1.3 var(--font-body);
+  border-radius: var(--radius-2xs);
+}

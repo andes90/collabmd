@@ -377,6 +377,7 @@ export class CollabMdAppShell {
       previewElement: this.elements.previewContent,
     });
     const onPreviewLayoutChange = () => {
+      this.session?.refreshPreviewCursors?.();
       this.scrollSyncController.invalidatePreviewBlocks();
       this.applyPendingPreviewRouteAnchor({ behavior: 'auto', clearMissing: false });
       this.schedulePreviewLayoutSync({ delayMs: 0 });
@@ -414,6 +415,7 @@ export class CollabMdAppShell {
             // The escaped fence remains readable if the optional chunk is unavailable.
           });
         }
+        this.session?.refreshPreviewCursors?.();
         this.videoEmbed.reconcileEmbeds(this.elements.previewContent);
         this.basesPreview.reconcileEmbeds(this.elements.previewContent);
         this.drawioEmbed.reconcileEmbeds(this.elements.previewContent);
