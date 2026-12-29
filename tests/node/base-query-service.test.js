@@ -1319,3 +1319,38 @@ test('Base index and property catalog refresh across workspace snapshots with ma
   assert.ok(after.meta.availableProperties.some(({ id }) => id === 'note.new'));
   assert.ok(after.meta.availableProperties.every(({ id }) => id !== 'note.old'));
 });
+
+function setTestTimezone(t, timezone) {
+  const previousTimezone = process.env.TZ;
+  process.env.TZ = timezone;
+  t.after(() => {
+    if (previousTimezone === undefined) {
+      delete process.env.TZ;
+    } else {
+      process.env.TZ = previousTimezone;
+    }
+  });
+}
+
+test('Base date values without a time keep their calendar day in timezones behind UTC', (t) => {
+  setTestTimezone(t, 'America/Los_Angeles');
+  const context = createEvaluationRootContext({ currentRow: { noteProperties: {} } });
+
+  assert.equal(evaluateExpression('date("2024-01-05").format("YYYY-MM-DD")', context), '2024-01-05');
+  assert.equal(evaluateExpression('date("2024-01-06").format("YYYY-MM-DD")', context), '2024-01-06');
+  assert.equal(evaluateExpression('date("2024-01-05 10:30").format("YYYY-MM-DD HH:mm")', context), '2024-01-05 10:30');
+  assert.equal(evaluateExpression('date("2024-01-05") < date("2024-01-06")', context), true);
+});
+
+test('Base days and weeks follow the local calendar across daylight saving changes', (t) => {
+  setTestTimezone(t, 'Europe/Berlin');
+  const context = createEvaluationRootContext({ currentRow: { noteProperties: {} } });
+  const format = (expression) => evaluateExpression(`(${expression}).format("YYYY-MM-DD HH:mm")`, context);
+
+  assert.equal(format('date("2024-10-27") + "1d"'), '2024-10-28 00:00');
+  assert.equal(format('date("2024-04-01") - "1d"'), '2024-03-31 00:00');
+  assert.equal(format('date("2024-03-25 10:30") + "1w"'), '2024-04-01 10:30');
+  assert.equal(format('date("2024-10-28 10:30") - "1w"'), '2024-10-21 10:30');
+  assert.equal(format('date("2024-10-27") + "24h"'), '2024-10-27 23:00');
+  assert.equal(evaluateExpression('date("2024-04-01") - date("2024-03-31")', context), 23 * 3_600_000);
+});
