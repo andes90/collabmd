@@ -1,4 +1,4 @@
-import { autocompletion, closeBrackets, closeBracketsKeymap } from '@codemirror/autocomplete';
+import { autocompletion, closeBrackets, closeBracketsKeymap, closeCompletion } from '@codemirror/autocomplete';
 import {
   cursorDocEnd,
   defaultKeymap,
@@ -60,8 +60,11 @@ import {
 import { resolveExactTextChanges } from '../../domain/exact-text-edits.js';
 import { normalizeCommentQuote } from '../../domain/comment-threads.js';
 import { formatDocumentText } from '../domain/document-formatter.js';
-import { applyMarkdownAction, markdownCommands } from './markdown-commands.js';
+import { applyMarkdownAction, markdownCommands, selectionMarks } from './markdown-commands.js';
 import { codeLanguage } from '../domain/code-languages.js';
+import { PreviewCodeHighlighting } from './preview-code-highlighting.js';
+import { PreviewEditor } from './preview-editor.js';
+import { PreviewSourceEditor } from './preview-source-editor.js';
 import { mermaidLanguage } from '../domain/mermaid-language.js';
 import { wikiLinkCompletions, wikiLinkSuggestions } from '../domain/wiki-link-completions.js';
 import { plantUmlLanguage } from '../domain/plantuml-language.js';
@@ -508,6 +511,7 @@ export class EditorViewAdapter {
   createUpdateListener() {
     return EditorView.updateListener.of((update) => {
       if (update.docChanged) {
+        this.previewEdit?.sourceChanged(update);
         this.onDocChanged?.();
       }
 
@@ -684,6 +688,11 @@ export class EditorViewAdapter {
   }
 
   destroy() {
+    this.previewEdit?.finish(false);
+    this.previewEditor?.destroy();
+    this.previewEditor = null;
+    this.previewHighlighting?.destroy();
+    this.previewHighlighting = null;
     this.undoManager = null;
     this.teardownEditorView({ clearContainer: true });
   }
@@ -709,12 +718,14 @@ export class EditorViewAdapter {
       return;
     }
 
+    const syntaxTheme = theme === 'dark' ? oneDark : lightSyntaxTheme;
     this.editorView.dispatch({
       effects: [
         this.themeCompartment.reconfigure(createEditorTheme(theme)),
-        this.syntaxThemeCompartment.reconfigure(theme === 'dark' ? oneDark : lightSyntaxTheme),
+        this.syntaxThemeCompartment.reconfigure(syntaxTheme),
       ],
     });
+    this.previewEdit?.applyTheme?.(syntaxTheme);
   }
 
   isLineWrappingEnabled() {
@@ -823,6 +834,7 @@ export class EditorViewAdapter {
 
     const normalizedCommandId = String(commandId ?? '');
     if ((normalizedCommandId === 'undo' || normalizedCommandId === 'redo') && this.undoManager) {
+      if (this.previewEdit) return this.previewEdit.history(normalizedCommandId === 'redo');
       const applied = this.undoManager[normalizedCommandId]() != null;
       if (applied) {
         this.editorView.focus();
@@ -835,6 +847,9 @@ export class EditorViewAdapter {
       return false;
     }
 
+    if (this.previewEdit && (normalizedCommandId === 'indentMore' || normalizedCommandId === 'indentLess')) {
+      return this.previewEdit.indent(normalizedCommandId === 'indentMore');
+    }
     const applied = command(this.editorView, this.scheduleFrame);
     if (applied && normalizedCommandId !== 'openSearch') {
       this.editorView.focus();
@@ -1095,8 +1110,68 @@ export class EditorViewAdapter {
     return true;
   }
 
+  getSelectionFormatting(origin) {
+    if (!this.editorView || this.editorView.state.readOnly) return null;
+    if (origin === 'editor') {
+      return this.editorView.hasFocus && !this.previewEdit ? selectionMarks(this.editorView.state) : null;
+    }
+    return this.previewEdit?.selectionMarks?.() ?? null;
+  }
+
   applyMarkdownToolbarAction(action) {
-    return this.editorView ? applyMarkdownAction(this.editorView, action) : false;
+    return this.previewEdit ? this.previewEdit.format(action) : applyMarkdownAction(this.editorView, action);
+  }
+
+  mountPreview(host, renderEmbed) {
+    if (!host) return;
+    // Theme changes also queue a preview commit. Apply its code colors once,
+    // alongside the new DOM, using the current collaborative editor state.
+    this.previewHighlighting ??= new PreviewCodeHighlighting();
+    this.previewHighlighting.refresh(host, this.editorView.state.facet(EditorView.darkTheme) ? 'dark' : 'light');
+    if (this.previewEditor?.host === host) {
+      this.previewEditor.projection = null;
+      return;
+    }
+    this.previewEditor?.destroy();
+    this.previewEditor = new PreviewEditor(host, renderEmbed);
+  }
+
+  editPreview(host, block, event, onFinish) {
+    const source = this.editorView;
+    if (!source || source.state.readOnly || this.previewEdit) return;
+    closeCompletion(source);
+    const editor = block.matches('pre') || event.target.closest('[data-preview-source-action]') ? PreviewSourceEditor : this.previewEditor;
+    const options = {
+      syntaxTheme: source.state.facet(EditorView.darkTheme) ? oneDark : lightSyntaxTheme,
+      host, block, event, source, undoManager: this.undoManager,
+      suggestWikiLink: this.suggestWikiLink, wikiLinkCompletionSource: this.wikiLinkCompletionSource,
+      onFinish: (changed, fenceLine) => {
+        this.previewEdit = null;
+        if (changed) return onFinish(fenceLine);
+        if (block.matches('pre')) this.previewHighlighting?.observe(block.querySelector(':scope > code'));
+      },
+    };
+    this.previewEdit = editor?.open(options);
+    // A renderer plugin may produce markup that cannot be projected to
+    // rich text. Only fall back for a single, unambiguous source block.
+    if (!this.previewEdit && window.getSelection().isCollapsed) {
+      const container = block.closest('[data-preview-render-host] > *');
+      const mapped = container?.matches('.table-wrapper') ? block.closest('table') : container;
+      if (mapped?.dataset.sourceLine) this.previewEdit = PreviewSourceEditor.open({ ...options, block: mapped });
+    }
+  }
+
+  getPreviewCode(element) {
+    if (this.previewEdit?.code === element) return this.previewEdit.view.state.doc.toString();
+    return element.textContent;
+  }
+
+  finishPreviewEdit() {
+    return this.previewEdit?.finish();
+  }
+
+  isEditingPreview() {
+    return Boolean(this.previewEdit);
   }
 
   insertText(text) {

@@ -2,6 +2,7 @@ import { setDiagramActionButtonIcon } from '../presentation/diagram-action-butto
 import { PdfPreviewController } from '../application/pdf-preview-controller.js';
 import { isLargeMarkdownDocument } from '../application/preview-render-profile.js';
 import { PreviewRenderer } from '../application/preview-renderer.js';
+import { createPreviewEmbed } from '../application/app-shell/preview-editing.js';
 import { renderWebMcpDiagram } from '../application/webmcp-diagram-renderer.js';
 import { toggleQuickSwitcherInstance } from '../application/quick-switcher-loader.js';
 import { WorkspaceRouteController } from '../application/workspace-route-controller.js';
@@ -140,6 +141,10 @@ export class CollabMdAppShell {
       navigateToGitHistory,
     };
     this.preferences = new BrowserPreferencesPort();
+    // Start new visitors in Visual, preserving the previous Split default for returning users.
+    if (!this.preferences.getViewMode() && !this.preferences.getUserName()) {
+      this.preferences.setViewMode('preview');
+    }
     this.notifications = browserNotifications;
     this.gitApiClient = gitApiClient;
     this.vaultApiClient = vaultApiClient;
@@ -379,6 +384,7 @@ export class CollabMdAppShell {
     };
     let detachTableResizers;
     let staticHighlighting;
+    const hasVisualEditor = () => Boolean(this.session?.mountPreview && !this._staticPreviewDocument && isMarkdownFilePath(this.currentFilePath));
     this.previewRenderer = new PreviewRenderer({
       setActionIcon: setDiagramActionButtonIcon,
       getContent: () => this.getPreviewSource(),
@@ -396,7 +402,9 @@ export class CollabMdAppShell {
       },
       getSourceFilePath: () => this.currentFilePath,
       onAfterRenderCommit: (_previewElement, stats) => {
-        if (this.previewRenderer.renderHost?.querySelector('pre > code[class^="language-"]')) {
+        if (hasVisualEditor()) {
+          this.session?.mountPreview?.(this.previewRenderer.renderHost, (match) => createPreviewEmbed(this, match));
+        } else if (this.previewRenderer.renderHost?.querySelector('pre > code[class^="language-"]')) {
           const host = this.previewRenderer.renderHost;
           import('../infrastructure/preview-code-highlighting.js').then(({ PreviewCodeHighlighting }) => {
             if (stats.renderVersion !== this.previewRenderer.activeRenderVersion || !host.isConnected) return;
@@ -424,6 +432,7 @@ export class CollabMdAppShell {
       },
       onBeforeRenderCommit: () => {
         staticHighlighting?.destroy();
+        this.session?.finishPreviewEdit?.();
         detachTableResizers?.();
         detachTableResizers = null;
         this.videoEmbed.detachForCommit();
@@ -445,12 +454,20 @@ export class CollabMdAppShell {
       mobileBreakpointQuery: this.mobileBreakpointQuery,
       onMeasureEditor: () => this.session?.requestMeasure(),
       onPreferredViewChange: (view) => this.preferences.setViewMode(view),
-      onViewChange: () => {
+      onViewChange: (view) => {
+        this.session?.finishPreviewEdit?.();
         if (Number.isFinite(readingLine)) {
           this.session?.scrollToLine(readingLine, 0);
           readingLine = null;
         }
         if (!this.currentFilePath && !this._staticPreviewDocument) {
+          return;
+        }
+        // Reflow an up-to-date preview in place. Replacing it on a Split /
+        // Visual switch can discard the first click in the new layout.
+        if (view !== 'editor' && !this.previewRenderer.previewRenderStale
+          && isMarkdownFilePath(this.currentFilePath) && this.previewRenderer.renderedMarkdown === this.getPreviewSource()) {
+          onPreviewLayoutChange();
           return;
         }
         this.previewRenderer.queueRender();
@@ -643,6 +660,7 @@ export class CollabMdAppShell {
         clearTimeout(this._backlinkRefreshTimer);
       },
       createEditorSession: (EditorSession, options) => new EditorSession({
+        previewContent: this.elements.previewContent,
         editorContainer: this.elements.editorContainer,
         getFileList: (embed) => embed ? this.fileExplorer.flatFiles : options.getFileList(),
         initialTheme: options.theme,
@@ -719,7 +737,7 @@ export class CollabMdAppShell {
           this.layoutController.setView('editor', { persist: false });
         }
 
-        this.previewRenderer.queueRender();
+        if (!this.session?.isEditingPreview?.()) this.previewRenderer.queueRender();
       },
       onCommentsChange: (threads) => this.handleCommentThreadsChange(threads),
       onFileAwarenessChange: (users) => this.updateFileAwareness(users),

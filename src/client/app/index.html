@@ -557,6 +557,7 @@
             <div class="preview-pane" id="previewPane">
               <div class="pane-header">
                 <span class="pane-label">Visual</span>
+                <div id="previewFormatting" class="preview-formatting" role="toolbar" aria-label="Visual formatting"></div>
                 <div class="pane-header-actions">
                   <button class="ui-button ui-button--ghost ui-button--compact ui-button--toggle hidden" id="htmlPreviewMaximize" aria-label="Maximize HTML preview" title="Maximize HTML preview"></button>
                   <div id="backlinksHeaderPanel" class="backlinks-panel backlinks-panel-header hidden" data-backlinks-variant="header">
@@ -571,6 +572,13 @@
                       <div class="backlinks-list"></div>
                     </div>
                   </div>
+                  <button type="button" id="previewLock" class="ui-button ui-button--ghost ui-button--compact ui-button--toggle hidden" aria-pressed="false" aria-label="Lock visual editing" title="Lock visual editing">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <rect x="4" y="10" width="16" height="11" rx="2"></rect>
+                      <path d="M7 10V7a5 5 0 0 1 10 0"></path>
+                      <path class="lock-closed" d="M17 7v3"></path>
+                    </svg>
+                  </button>
                   <button type="button" class="ui-button ui-button--ghost ui-button--compact preview-width-toggle" popovertarget="previewWidth" aria-label="Content width" title="Content width">
                     <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M2 4v16M22 4v16M6 12h12m-9-3-3 3 3 3m6-6 3 3-3 3"></path>
@@ -610,7 +618,7 @@
                 </div>
               </div>
               <div class="preview-body">
-                <div id="previewContainer" class="preview-container">
+                <div id="previewContainer" class="preview-container" tabindex="0">
                   <div id="previewContent" class="preview-content"></div>
                   <div id="backlinksInlinePanel" class="backlinks-panel backlinks-panel-inline hidden">
                     <button type="button" class="backlinks-header" aria-expanded="false">

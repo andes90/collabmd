@@ -219,6 +219,7 @@
 }
 
 .preview-content .frontmatter-toggle {
+  margin-inline-start: auto;
   flex-shrink: 0;
   min-height: 30px;
   padding: 0 var(--space-3);
@@ -310,6 +311,8 @@
   font-size: var(--text-ui-sm);
 }
 
+.preview-content .tiptap[contenteditable="true"] p:has(> .diagram-preview-shell),
+.preview-content p:has(> .preview-source-action:first-child + .diagram-preview-shell:last-child),
 .preview-content p:has(> .excalidraw-embed-placeholder:only-child),
 .preview-content p:has(> .drawio-embed-placeholder:only-child),
 .preview-content p:has(> .bases-embed-placeholder:only-child),
@@ -1034,7 +1037,12 @@
   }
 }
 
+.editor-layout:has(.editor-container[data-editor-mode="collaborative"]) .preview-editable {
+  cursor: text;
+}
+
 .preview-content a {
+  cursor: pointer;
   color: var(--color-primary);
   text-decoration: none;
   border-bottom: 1px solid oklch(from var(--color-primary) l c h / 0.3);
@@ -1079,8 +1087,8 @@
   position: relative;
 }
 
-.preview-content .task-list-label {
-  cursor: pointer;
+.preview-content .task-list-label:empty::before {
+  content: '\200b';
 }
 
 .preview-content .task-list-item input[type='checkbox'] {
@@ -1091,6 +1099,11 @@
   accent-color: var(--color-primary);
   cursor: pointer;
   vertical-align: top;
+}
+
+.preview-content .task-list-item input:disabled,
+.preview-content .task-list-item input:disabled + .task-list-label {
+  cursor: default;
 }
 
 .preview-content blockquote {
@@ -1261,4 +1274,119 @@
     grid-template-columns: 1fr;
     gap: var(--space-1);
   }
+}
+
+.preview-content .tiptap[contenteditable="true"] {
+  /* Keep drags starting just outside the first glyph inside the editor. */
+  margin-inline: calc(-1 * var(--space-2));
+  padding-inline: var(--space-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  outline: none;
+  caret-color: currentColor;
+}
+
+.preview-content .tiptap[contenteditable="true"] li:not([data-loose]) > p {
+  max-width: none;
+  margin-bottom: 0;
+}
+
+.preview-content .tiptap[contenteditable="true"] img.ProseMirror-separator {
+  display: inline;
+  width: 0;
+  height: 0;
+  margin: 0;
+  border: none;
+  content-visibility: visible;
+}
+
+.preview-content .tiptap[contenteditable="true"] [contenteditable="false"] {
+  white-space: normal;
+}
+
+.preview-content pre .cm-editor,
+.preview-content pre .cm-scroller {
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  outline: none;
+}
+
+.preview-content pre .cm-content,
+.preview-content pre .cm-line {
+  padding: 0;
+  caret-color: currentColor;
+}
+
+/* Embedded frames use offsets relative to the preview. Keep their ancestors
+   unpositioned, including while a rich-text editor wraps the document. */
+.preview-content :has(> .preview-source-action:not(.preview-source-action--gutter)):not(.frontmatter-header, .diagram-preview-toolbar-group) {
+  position: relative;
+}
+
+.preview-content :not(.diagram-preview-toolbar-group, .frontmatter-header) > .preview-source-action:not(.preview-source-action--gutter) {
+  position: absolute;
+  inset: var(--space-1) var(--space-2) auto auto;
+  z-index: 1;
+  background: var(--color-surface);
+}
+
+/* Position in the preview gutter, clear of cell text and resize handles. */
+.preview-content .preview-source-action--gutter {
+  position: absolute;
+  margin: var(--space-2) 0 0 -24px;
+  min-width: 24px;
+  width: 24px;
+  height: 24px;
+}
+
+@media (hover: hover) {
+  .preview-content :not(:hover, .frontmatter-header, .diagram-preview-toolbar-group) > .preview-source-action:not(:focus-visible) {
+    opacity: 0;
+  }
+}
+
+.preview-source-panel {
+  margin-block: var(--space-3);
+  padding: var(--space-2);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-surface);
+}
+
+.preview-source-panel > :first-child {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+  color: var(--color-text-muted);
+}
+
+.preview-source-panel .cm-editor {
+  max-height: 40vh;
+  font-size: var(--text-sm);
+  outline: none;
+}
+
+/* Safari uses the focused editing host's font size for automatic zoom.
+   Keep the rendered blocks and code lines at their reading sizes. */
+@media (max-width: 768px), (pointer: coarse) {
+  .preview-content .tiptap[contenteditable="true"],
+  .preview-content .cm-content {
+    --preview-edit-text-size: var(--preview-body-size);
+    font-size: max(16px, var(--preview-edit-text-size));
+  }
+
+  .preview-content pre .cm-content {
+    --preview-edit-text-size: var(--text-ui-sm);
+  }
+
+  :where(.preview-content .tiptap[contenteditable="true"] > *, .preview-content .cm-line) {
+    font-size: var(--preview-edit-text-size);
+  }
+}
+
+.preview-source-panel:focus-within {
+  border-color: var(--color-primary);
 }

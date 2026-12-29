@@ -21,6 +21,63 @@
   --backlinks-dock-width: min(320px, calc(100% - var(--space-12)));
 }
 
+#previewLock[aria-pressed="false"] .lock-closed,
+.preview-formatting {
+  display: none;
+}
+
+.editor-layout[data-view="preview"] .preview-pane:has(.tiptap[contenteditable="true"]) {
+  .pane-header > .pane-label {
+    display: none;
+  }
+
+  .preview-formatting {
+    display: flex;
+    min-width: 0;
+    overflow-x: auto;
+  }
+}
+
+.preview-formatting [data-editor-command] {
+  display: none;
+}
+
+@media (max-width: 768px) {
+  .editor-layout[data-view="preview"] .preview-pane:has(.cm-focused) {
+    .pane-header > .pane-label,
+    .preview-formatting [data-preview-format] {
+      display: none;
+    }
+
+    .preview-formatting {
+      display: flex;
+    }
+  }
+
+  .preview-formatting[data-indent] [data-editor-command] {
+    display: inline-flex;
+  }
+
+  .preview-formatting .ui-icon-button {
+    min-width: clamp(36px, 11vw, 40px);
+    min-height: 40px;
+  }
+
+  .preview-formatting [data-editor-command]:disabled {
+    opacity: 0.45;
+  }
+
+  .preview-formatting .ui-icon-button svg,
+  .selection-actions .ui-icon-button svg {
+    width: 16px;
+    height: 16px;
+  }
+
+  .preview-pane:has(.tiptap[contenteditable="true"]) .pane-header-actions .ui-action-label {
+    display: none;
+  }
+}
+
 .preview-width-toggle {
   display: none;
   anchor-name: --preview-width-toggle;

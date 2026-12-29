@@ -9,6 +9,7 @@ import { EditorViewAdapter } from './editor-view-adapter.js';
 export class EditorSession {
   constructor({
     editorContainer,
+    previewContent,
     lineWrappingEnabled = true,
     vimModeEnabled = false,
     initialTheme,
@@ -23,6 +24,7 @@ export class EditorSession {
     localUser,
     getFileList,
   }) {
+    this.previewContent = previewContent;
     this.onAwarenessChange = onAwarenessChange;
     this.onCommentsChange = onCommentsChange;
     this.onContentChange = onContentChange;
@@ -160,6 +162,32 @@ export class EditorSession {
     };
   }
 
+  editPreview(...args) {
+    this.previewScrollBeforeFocus = this.previewContent?.parentElement?.scrollTop;
+    this.viewAdapter.editPreview(...args);
+  }
+
+  // Safari can scroll the whole contenteditable into view when the keyboard
+  // opens. Only move the preview scroller, using the actual insertion point.
+  revealPreviewCaret() {
+    const edit = this.viewAdapter.previewEdit;
+    const pane = this.previewContent?.parentElement;
+    const view = edit?.editor?.view ?? edit?.view;
+    if (!view || !pane || document.activeElement !== (view.contentDOM ?? view.dom)) return;
+    const initial = this.previewScrollBeforeFocus ?? pane.scrollTop;
+    this.previewScrollBeforeFocus = null;
+    const selection = view.state.selection.main ?? view.state.selection;
+    if (!selection.empty) return;
+    const caret = view.coordsAtPos(selection.head);
+    if (!caret) return;
+    const bounds = pane.getBoundingClientRect();
+    const margin = 20;
+    // Keep the pre-tap reading position whenever it still fits.
+    const min = pane.scrollTop + caret.bottom - bounds.bottom + margin;
+    const max = pane.scrollTop + caret.top - bounds.top - margin;
+    pane.scrollTop = Math.min(max, Math.max(min, initial));
+  }
+
   getUserCursor(clientId) {
     return this.collaborationClient.getUserCursor(clientId, (cursor) => this.resolveAwarenessCursor(cursor));
   }
@@ -231,10 +259,11 @@ export class EditorSession {
 
 for (const [target, methods] of [
   ['viewAdapter', [
+    'mountPreview', 'finishPreviewEdit', 'getPreviewCode', 'isEditingPreview',
     'applyMarkdownToolbarAction', 'applyTheme', ['flashExternalUpdate', 'flashRemoteRange'],
     'formatDocument', ['getCommentAnchorClientRect', 'getAnchorClientRect'],
     'getCurrentSelectionCommentAnchor', 'getCurrentSelectionLineRange', 'getScrollContainer',
-    'getSelectionChipClientRect', 'getTopVisibleLineNumber', 'insertText', 'isLineWrappingEnabled',
+    'getSelectionChipClientRect', 'getSelectionFormatting', 'getTopVisibleLineNumber', 'insertText', 'isLineWrappingEnabled',
     'isVimModeEnabled', 'replaceText', 'requestMeasure', 'revealSearchMatch', 'runEditorCommand',
     'scrollToLine', 'scrollToPosition', 'setLineWrapping', 'setVimMode',
   ]],

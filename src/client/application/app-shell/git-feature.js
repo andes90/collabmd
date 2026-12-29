@@ -251,6 +251,7 @@ export const gitFeature = {
     });
     this.workspacePreviewController.resetPreviewMode();
     this.elements.markdownToolbar?.classList.add('hidden');
+    this.elements.previewLock?.classList.add('hidden');
     this.elements.outlineToggle?.classList.toggle('hidden', data.fileKind !== 'markdown');
 
     if (data.fileKind === 'markdown' || data.fileKind === 'mermaid' || data.fileKind === 'plantuml') {

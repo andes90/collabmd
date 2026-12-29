@@ -169,18 +169,22 @@ const BLOCK_MENU_ACTIONS = Object.freeze([
   },
 ]);
 
-const INLINE_ACTIONS = Object.freeze([
+export const INLINE_ACTIONS = Object.freeze([
   { action: 'bold', label: 'Bold', title: 'Bold', icon: ICONS.bold },
   { action: 'italic', label: 'Italic', title: 'Italic', icon: ICONS.italic },
   { action: 'strikethrough', label: 'Strikethrough', title: 'Strikethrough', icon: ICONS.strikethrough },
   { action: 'code', label: 'Inline code', title: 'Inline code', icon: ICONS.code },
 ]);
 
+export const INDENT_COMMANDS = Object.freeze([
+  { commandId: 'indentLess', label: 'Outdent', title: 'Outdent', icon: ICONS.outdent },
+  { commandId: 'indentMore', label: 'Indent', title: 'Indent', icon: ICONS.indent },
+]);
+
 const MOBILE_EDIT_COMMANDS = Object.freeze([
   { commandId: 'undo', label: 'Undo', title: 'Undo', icon: ICONS.undo },
   { commandId: 'redo', label: 'Redo', title: 'Redo', icon: ICONS.redo },
-  { commandId: 'indentMore', label: 'Indent', title: 'Indent', icon: ICONS.indent },
-  { commandId: 'indentLess', label: 'Outdent', title: 'Outdent', icon: ICONS.outdent },
+  ...INDENT_COMMANDS,
 ]);
 
 const MEDIA_ACTIONS = Object.freeze([

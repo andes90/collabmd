@@ -193,6 +193,7 @@ export class WorkspacePreviewController {
     this.elements.toggleWrapButton?.classList.toggle('hidden', isCanvas);
     syncFormatDocumentButton(this.elements.editorFormatButton, filePath, isPlantUml);
     this.elements.markdownToolbar?.classList.toggle('hidden', !isMarkdown);
+    this.elements.previewLock?.classList.toggle('hidden', !(isMarkdown || isMermaid || isPlantUml));
     this.elements.exportMenuGroup?.classList.toggle('hidden', !isMarkdown);
     this.elements.htmlPreviewMaximizeButton?.classList.toggle('hidden', !isHtml);
     this.elements.outlineToggle?.classList.toggle('hidden', isDiagramFile || isImage || isPdf || isHtml || isBase);

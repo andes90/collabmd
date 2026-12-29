@@ -2,6 +2,7 @@ import { getVaultFileKind, supportsBacklinksForFilePath } from '../../../domain/
 import { copyTextToClipboard, revealDisclosureAncestors } from '../../browser-utils.js';
 import { isPlainQuickSwitcherShortcut } from '../../domain/keyboard-shortcuts.js';
 import { createFileRouteHash, isCollabMdHashRoute, isGitHashRouteType } from '../../domain/hash-routes.js';
+import { attachBlockActions, bindPreviewEditing, hasPreviewSelection, startPreviewEdit, syncEditingLock } from './preview-editing.js';
 
 const VERSION_RELOAD_TOAST_DURATION_MS = 0;
 const PREVIEW_ROUTE_ANCHOR_STABILIZE_MS = 2000;
@@ -102,6 +103,11 @@ function syncVisualViewportBounds() {
   root.toggleAttribute('data-keyboard-open', keyboardOpen);
   if (keyboardOpen || viewport.scale !== 1) root.style.setProperty('--app-viewport-height', height);
   else root.style.removeProperty('--app-viewport-height');
+
+  cancelAnimationFrame(this.previewCaretFrame);
+  if (keyboardOpen && this.session?.isEditingPreview?.()) {
+    this.previewCaretFrame = requestAnimationFrame(() => this.session?.revealPreviewCaret());
+  }
 }
 
 function initializeVisualViewportBinding() {
@@ -282,6 +288,9 @@ function bindEvents() {
   this.elements.previewContainer?.addEventListener('touchmove', cancelAnchorScroll, { passive: true });
   this.elements.previewContainer?.addEventListener('keydown', (event) => {
     if (!event.defaultPrevented && PREVIEW_SCROLL_KEYS.has(event.key)) cancelAnchorScroll();
+    if (event.target === this.elements.previewContainer && event.key === 'Enter') {
+      startPreviewEdit(this, event);
+    }
   });
   this.elements.skipToEditor?.addEventListener('click', (event) => this.focusEditor(event));
 
@@ -329,7 +338,15 @@ function bindEvents() {
   bindToolbarEvents.call(this);
   bindDialogEvents.call(this);
 
+  this.elements.markdownToolbar?.addEventListener('mousedown', (event) => {
+    // Losing focus on press moves the toolbar away before Safari sends click.
+    if (document.documentElement.hasAttribute('data-keyboard-open')
+      || this.session?.isEditingPreview?.()
+      || hasPreviewSelection(this.elements.previewContent)) event.preventDefault();
+  });
+
   this.elements.markdownToolbar?.addEventListener('click', (event) => {
+    if (!this.session?.isEditingPreview?.() && hasPreviewSelection(this.elements.previewContent)) return;
     this.handleMarkdownToolbarClick?.(event);
   });
 
@@ -380,9 +397,7 @@ function bindEvents() {
     }
   });
 
-  this.elements.previewContent?.addEventListener('click', (event) => {
-    this.handlePreviewContentClick?.(event);
-  });
+  bindPreviewEditing(this);
 
   this.elements.sidebarToggle?.addEventListener('click', () => {
     this.closeToolbarOverflowMenu();
@@ -427,6 +442,13 @@ function bindEvents() {
 
 function handleDocumentKeydown(event) {
   if (event.key === 'Escape') {
+    const chrome = this.previewRenderer?.diagramChrome;
+    const active = chrome?.syncActiveShell?.();
+    if (active) {
+      chrome.cancelActiveShell(active.matches('.mermaid-shell') ? 'mermaid' : 'plantuml');
+      active.querySelector('[aria-label="Maximize diagram"]')?.focus({ preventScroll: true });
+      return;
+    }
     this.stopFollowingUser?.();
   }
 
@@ -436,29 +458,6 @@ function handleDocumentKeydown(event) {
     event.stopPropagation();
     void this.toggleQuickSwitcher();
   }
-}
-
-function isNestedTaskListClickTarget(target, taskItem) {
-  const nestedList = target.closest('ul, ol');
-  return nestedList instanceof Element && nestedList.parentElement === taskItem;
-}
-
-function isInteractiveTaskListDescendant(target) {
-  const taskCheckbox = target.closest('input[data-task-checkbox="true"]');
-  if (taskCheckbox) {
-    return false;
-  }
-
-  return Boolean(target.closest('a, button, input, select, textarea, summary, [contenteditable="true"], [role="button"], [role="link"]'));
-}
-
-function hasTaskListTextSelection(taskItem) {
-  const selection = window.getSelection();
-  return Boolean(
-    !selection?.isCollapsed
-    && taskItem.contains(selection.anchorNode)
-    && taskItem.contains(selection.focusNode)
-  );
 }
 
 function normalizeFragmentTargetId(rawTarget = '') {
@@ -560,7 +559,7 @@ async function copyPreviewCodeBlock(button) {
   }
 
   try {
-    await copyTextToClipboard(code.textContent);
+    await copyTextToClipboard(this.session?.getPreviewCode?.(code) ?? code.textContent);
     this.toastController.show('Code copied');
   } catch {
     this.toastController.show('Failed to copy code');
@@ -631,6 +630,8 @@ function syncPreviewControls() {
   const previewContent = this.elements.previewContent;
   previewContent?.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(attachPreviewHeadingControls);
   previewContent?.querySelectorAll('pre').forEach(attachPreviewCodeCopyButton);
+  if (!this._staticPreviewDocument) attachBlockActions(this.previewRenderer?.renderHost, this);
+  syncEditingLock(this);
   applyPreviewHeadingFolds(previewContent);
 }
 
@@ -828,15 +829,9 @@ function handlePreviewContentClick(event) {
     return;
   }
 
-  const taskItem = event.target.closest('.task-list-item[data-source-line]');
-  if (!taskItem || isNestedTaskListClickTarget(event.target, taskItem) || isInteractiveTaskListDescendant(event.target)) {
-    return;
-  }
-
-  if (hasTaskListTextSelection(taskItem)) {
-    return;
-  }
-
+  if (this.visualEditingLocked || this._staticPreviewDocument) return;
+  const taskItem = event.target.closest('input[data-task-checkbox]')?.closest('.task-list-item[data-source-line]');
+  if (!taskItem) return;
   event.preventDefault();
 
   const sourceLine = Number.parseInt(taskItem.getAttribute('data-source-line') || '', 10);

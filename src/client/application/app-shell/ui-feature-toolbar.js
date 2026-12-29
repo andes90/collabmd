@@ -5,6 +5,8 @@ import {
   getMarkdownBlockMenuActions,
   getMarkdownToolbarAction,
   getMarkdownToolbarIcons,
+  INDENT_COMMANDS,
+  INLINE_ACTIONS,
   isMarkdownBlockAction,
   markdownToolbarLayout,
 } from '../../domain/markdown-toolbar-actions.js';
@@ -21,11 +23,11 @@ function normalizeToolbarAction(action) {
   return String(action ?? '').trim();
 }
 
-function renderToolbarButtons(actions) {
+function renderToolbarButtons(actions, attribute = 'data-markdown-action') {
   return actions.map((item) => (
     `<button type="button" class="ui-icon-button ui-icon-button--toolbar ui-toolbar-action" ${item.commandId
       ? `data-editor-command="${escapeHtml(item.commandId)}"`
-      : `data-markdown-action="${escapeHtml(item.action)}"`} aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.title)}">${item.icon}</button>`
+      : `${attribute}="${escapeHtml(item.action)}"`} aria-label="${escapeHtml(item.label)}" title="${escapeHtml(item.title)}">${item.icon}</button>`
   )).join('');
 }
 
@@ -100,6 +102,10 @@ function renderMarkdownToolbar() {
 
   const activeAction = this.getActiveMarkdownBlockAction();
   root.innerHTML = renderMarkdownToolbarMarkup(activeAction);
+  if (this.elements.previewFormatting) {
+    this.elements.previewFormatting.innerHTML = renderToolbarButtons(INDENT_COMMANDS)
+      + renderToolbarButtons(INLINE_ACTIONS, 'data-preview-format');
+  }
   this.syncMarkdownToolbarBlockUi();
 }
 

@@ -87,6 +87,8 @@ const ELEMENT_IDS = {
   presencePanelStatus: 'presencePanelStatus',
   previewContainer: 'previewContainer',
   previewContent: 'previewContent',
+  previewFormatting: 'previewFormatting',
+  previewLock: 'previewLock',
   reviewFileChangesButton: 'reviewFileChangesBtn',
   searchFilesButton: 'searchFilesBtn',
   shareButton: 'shareBtn',

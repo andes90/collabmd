@@ -58,3 +58,22 @@ Bootstrap entrypoints may compose across layers, but should stay thin:
   APIs directly.
 - Keep shared pure helpers under `src/domain/`.
 - Prefer feature-specific collaborators over expanding a single shell class.
+
+## Visual Markdown editing
+
+Each Markdown session owns one Tiptap editor for Visual and Split. The
+`EditorViewAdapter` mounts it when the preview renders and destroys it when the
+session closes. Its read-only `previewDisplay` NodeView holds the renderer's DOM.
+This keeps diagram hydration, folding, and other renderer mutations out of the
+editing history.
+
+On activation, `PreviewEditor` maps the selection into a rich document in the
+same editor view. Prose, lists, and table cells share this document. Each table
+cell maps to an independent source range so alignment markers, pipes, and padding
+survive edits. Protected NodeViews keep specialized blocks intact. Code fences
+and diagram sources use a scoped CodeMirror editor for literal text.
+
+`PreviewMarkdownBridge` applies text changes to the collaborative Markdown
+session. Yjs owns undo and collaboration. Switching projections must never
+write content. A source change that cannot be mapped safely ends the current
+edit and lets the renderer refresh from Markdown.

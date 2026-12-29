@@ -178,7 +178,7 @@ export class PreviewRenderer {
       return null;
     }
 
-    if (this.renderHost?.isConnected && this.renderHost.parentElement === this.previewElement) {
+    if (this.renderHost?.isConnected && this.previewElement.contains(this.renderHost)) {
       return this.renderHost;
     }
 
@@ -200,7 +200,7 @@ export class PreviewRenderer {
 
     Array.from(this.previewElement.children).forEach((child) => {
       if (
-        child === renderHost
+        child === renderHost || child.contains?.(renderHost)
         || child.dataset.drawioOverlayRoot === 'true'
         || child.dataset.excalidrawOverlayRoot === 'true'
         || child.dataset.videoOverlayRoot === 'true'

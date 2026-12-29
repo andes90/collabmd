@@ -104,6 +104,9 @@ export class DiagramChrome {
   }
 
   destroyShell(shell) {
+    // A theme change replaces the toolbar even when the shell is reused.
+    const edit = shell.querySelector?.('.diagram-preview-toolbar-group [data-preview-source-action]');
+    if (edit) shell.append(edit);
     this.shellControllers.get(shell)?.destroy?.();
     this.shellControllers.delete(shell);
     this.shellViewStates.delete(shell);
@@ -738,6 +741,8 @@ export class DiagramChrome {
 
     frame.appendChild(diagramElement);
     const sourceNode = sourceSelector ? shell.querySelector(sourceSelector) : null;
+    const edit = shell.querySelector('[data-preview-source-action]');
+    if (edit) toolbar.querySelector('.diagram-preview-toolbar-group--actions')?.prepend(edit);
     const nextChildren = sourceNode ? [sourceNode, toolbar, frame] : [toolbar, frame];
     if (sourceNode) {
       sourceNode.hidden = true;
