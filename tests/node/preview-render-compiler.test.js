@@ -1,6 +1,5 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import hljs from 'highlight.js/lib/core';
 
 import { compilePreviewDocument } from '../../src/client/application/preview-render-compiler.js';
 import { getMarkdownHeadings } from '../../src/client/domain/markdown-headings.js';
@@ -79,37 +78,13 @@ test('compilePreviewDocument only indexes vault paths on the first wiki lookup i
   assert.match(second, /class="wiki-link"[^>]*data-wiki-target="New"/u);
 });
 
-test('compilePreviewDocument uses editor-supported aliases for fenced code highlighting', () => {
-  for (const language of ['ecmascript', 'node']) {
-    const { html } = compilePreviewDocument({
-      markdownText: `\`\`\`${language}\nconst x = 1;\n\`\`\``,
-    });
-
-    assert.match(html, /<span class="hljs-keyword">const<\/span>/);
-  }
-});
-
-test('compilePreviewDocument reuses fence highlighting across prose edits', (t) => {
-  const highlight = t.mock.method(hljs, 'highlightAuto');
-  const fence = '```unknown-language\nprint("cached preview fence")\n```';
-
-  for (const prose of ['Before edit', 'After edit']) {
-    const { html } = compilePreviewDocument({ markdownText: `${prose}\n\n${fence}` });
-
-    assert.ok(html.includes(prose));
-    assert.match(html, /<span class="hljs-/);
-    assert.equal(highlight.mock.callCount(), 1);
-  }
-});
-
-test('compilePreviewDocument maps SQL dialect fences to deterministic SQL highlighting', () => {
-  for (const language of ['cql', 'mariadb', 'mssql', 'mysql', 'plsql', 'sqlite']) {
-    const { html } = compilePreviewDocument({
-      markdownText: `\`\`\`${language}\nSELECT id <=> 42 FROM users;\n\`\`\``,
-    });
-
-    assert.match(html, /<span class="hljs-operator">&lt;=&gt;<\/span>/);
-  }
+test('the preview compiler escapes code and leaves grammar loading to the display surface', () => {
+  const { html } = compilePreviewDocument({
+    markdownText: '~~~js\nconst x = "<img>";\n~~~\n\n~~~unknown\nprint(42)\n~~~',
+  });
+  assert.match(html, /class="language-js">const x = &quot;&lt;img&gt;&quot;;/u);
+  assert.match(html, /class="language-unknown">print\(42\)/u);
+  assert.doesNotMatch(html, /<span|<img/u);
 });
 
 test('compilePreviewDocument emits heading ids and keeps fragment links in-tab', () => {

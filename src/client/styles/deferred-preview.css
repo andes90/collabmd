@@ -4,4 +4,4 @@
 @import './features/diagram-preview.css';
 @import './features/preview-markdown.css';
 @import './features/backlinks.css';
-@import './overrides/highlightjs.css';
+@import './overrides/code-blocks.css';

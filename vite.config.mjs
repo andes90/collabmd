@@ -25,7 +25,7 @@ export default defineConfig(({ command }) => ({
           if (/lobby-presence|workspace-sync-client|deferred-git|deferred-preview|deferred-collab/.test(dep)) {
             return false;
           }
-          if (!filename.includes('excalidraw') && /mermaid|editor-session|quick-switcher|prettier|embedpdf|preview-render-|highlight-runtime/.test(dep)) {
+          if (!filename.includes('excalidraw') && /mermaid|editor-session|quick-switcher|prettier|embedpdf|preview-render-/.test(dep)) {
             return false;
           }
           return true;

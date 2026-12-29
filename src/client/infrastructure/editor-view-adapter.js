@@ -22,7 +22,6 @@ import {
   syntaxHighlighting,
   syntaxTree,
 } from '@codemirror/language';
-import { languages } from '@codemirror/language-data';
 import {
   findNext,
   getSearchQuery,
@@ -62,30 +61,13 @@ import { resolveExactTextChanges } from '../../domain/exact-text-edits.js';
 import { normalizeCommentQuote } from '../../domain/comment-threads.js';
 import { formatDocumentText } from '../domain/document-formatter.js';
 import { applyMarkdownAction, markdownCommands } from './markdown-commands.js';
-import { mermaidLanguage, mermaidLanguageDescription } from '../domain/mermaid-language.js';
+import { codeLanguage } from '../domain/code-languages.js';
+import { mermaidLanguage } from '../domain/mermaid-language.js';
 import { wikiLinkCompletions, wikiLinkSuggestions } from '../domain/wiki-link-completions.js';
-import { plantUmlLanguage, plantUmlLanguageDescription } from '../domain/plantuml-language.js';
-import { structurizrLanguage, structurizrLanguageDescription } from '../domain/structurizr-language.js';
+import { plantUmlLanguage } from '../domain/plantuml-language.js';
+import { structurizrLanguage } from '../domain/structurizr-language.js';
 import { handleImagePasteEvent } from './editor-paste-utils.js';
 
-const MARKDOWN_CODE_LANGUAGE_ALIASES = new Set([
-  'bash', 'c', 'c++', 'cpp', 'css', 'diff', 'html', 'java', 'javascript', 'js',
-  'json', 'jsx', 'markdown', 'md', 'python', 'py', 'rust', 'sh', 'shell', 'sql',
-  'ts', 'tsx', 'typescript', 'xml', 'yaml', 'yml',
-]);
-
-function isMarkdownCodeLanguage(language) {
-  const names = [language.name, ...(language.alias || [])]
-    .map((value) => String(value).toLowerCase());
-  return names.some((name) => MARKDOWN_CODE_LANGUAGE_ALIASES.has(name));
-}
-
-const markdownCodeLanguages = [
-  ...languages.filter(isMarkdownCodeLanguage),
-  mermaidLanguageDescription,
-  plantUmlLanguageDescription,
-  structurizrLanguageDescription,
-];
 const lightSyntaxTheme = syntaxHighlighting(defaultHighlightStyle);
 const markdownSyntax = syntaxHighlighting(HighlightStyle.define([
   { tag: tags.heading, class: 'cm-markdown-heading' },
@@ -461,7 +443,7 @@ export function createLanguageExtension(filePath) {
     return yaml();
   }
 
-  const { language, support } = markdown({ base: markdownLanguage, codeLanguages: markdownCodeLanguages });
+  const { language, support } = markdown({ base: markdownLanguage, codeLanguages: codeLanguage });
   // The default heading service would offer a truncated fold when ours returns null.
   return [language, support.filter((extension) => extension.facet !== foldService), markdownHeadingFoldService];
 }

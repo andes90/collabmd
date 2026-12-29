@@ -2,9 +2,8 @@ import baseStyles from '../styles/base.css?inline';
 import tokenStyles from '../styles/foundation/tokens.css?inline';
 import themeStyles from '../styles/foundation/themes.css?inline';
 import previewStyles from '../styles/features/preview-markdown.css?inline';
-import highlightOverrideStyles from '../styles/overrides/highlightjs.css?inline';
+import highlightOverrideStyles from '../styles/overrides/code-blocks.css?inline';
 import exportStyles from '../styles/export-document.css?inline';
-import highlightStyles from '../assets/vendor/highlight/github.min.css?inline';
 import { renderDocxMathPreview } from './docx-math-preview.js';
 import katexExportCss from 'katex/dist/katex.min.css?inline';
 import {
@@ -59,7 +58,6 @@ const HTML_EXPORT_STYLES = [
   previewStyles,
   highlightOverrideStyles,
   exportStyles,
-  highlightStyles,
   `html, body {
     height: auto;
     min-height: 100%;
@@ -1114,6 +1112,14 @@ export async function prepareExportSnapshot({
   container.className = 'preview-content export-content';
   replaceChildrenFromHtml(container, compiled.html);
 
+  if (container.querySelector('pre > code[class^="language-"]')) {
+    const highlighting = await import('../infrastructure/preview-code-highlighting.js').catch(() => null);
+    if (highlighting) {
+      snapshot.codeStyles = await new highlighting.PreviewCodeHighlighting().highlightAll(container, snapshot.theme);
+    } else {
+      snapshot.warnings.push('Code highlighting was unavailable. Code blocks use plain text.');
+    }
+  }
   await resolveExportAssets(snapshot, { container });
   if (directoryFileList.length > 0) {
     rewriteDirectoryDocumentLinks(container, {
@@ -1173,6 +1179,7 @@ export async function prepareDirectoryExportSnapshot({
   ].join('');
 
   return {
+    codeStyles: documents.find((doc) => doc.codeStyles)?.codeStyles,
     filePath: normalizedDirectoryPath,
     generatedAt: new Date().toISOString(),
     html,
@@ -1542,13 +1549,14 @@ export function buildHtmlDocument(snapshot, extraStyles = '') {
   });
 
   const theme = normalizeExportTheme(snapshot.theme);
+  const styles = [HTML_EXPORT_STYLES, snapshot.codeStyles, extraStyles].join('\n');
   return `<!DOCTYPE html>
 <html lang="en" data-theme="${theme}">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>${escapeHtml(snapshot.title)}</title>
-  <style>${HTML_EXPORT_STYLES.replace(/<\/style/giu, '<\\/style')}${extraStyles.replace(/<\/style/giu, '<\\/style')}</style>
+  <style>${styles.replace(/<\/style/giu, '<\\/style')}</style>
 </head>
 <body data-theme="${theme}">
   <main class="export-page-shell">

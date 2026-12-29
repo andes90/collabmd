@@ -378,6 +378,7 @@ export class CollabMdAppShell {
       this.refreshCommentUiLayout();
     };
     let detachTableResizers;
+    let staticHighlighting;
     this.previewRenderer = new PreviewRenderer({
       setActionIcon: setDiagramActionButtonIcon,
       getContent: () => this.getPreviewSource(),
@@ -395,6 +396,16 @@ export class CollabMdAppShell {
       },
       getSourceFilePath: () => this.currentFilePath,
       onAfterRenderCommit: (_previewElement, stats) => {
+        if (this.previewRenderer.renderHost?.querySelector('pre > code[class^="language-"]')) {
+          const host = this.previewRenderer.renderHost;
+          import('../infrastructure/preview-code-highlighting.js').then(({ PreviewCodeHighlighting }) => {
+            if (stats.renderVersion !== this.previewRenderer.activeRenderVersion || !host.isConnected) return;
+            staticHighlighting ??= new PreviewCodeHighlighting();
+            staticHighlighting.refresh(host, this.themeController.getTheme());
+          }).catch(() => {
+            // The escaped fence remains readable if the optional chunk is unavailable.
+          });
+        }
         this.videoEmbed.reconcileEmbeds(this.elements.previewContent);
         this.basesPreview.reconcileEmbeds(this.elements.previewContent);
         this.drawioEmbed.reconcileEmbeds(this.elements.previewContent);
@@ -412,6 +423,7 @@ export class CollabMdAppShell {
         this.refreshCommentUiLayout();
       },
       onBeforeRenderCommit: () => {
+        staticHighlighting?.destroy();
         detachTableResizers?.();
         detachTableResizers = null;
         this.videoEmbed.detachForCommit();

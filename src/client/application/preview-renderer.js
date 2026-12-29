@@ -256,11 +256,6 @@ export class PreviewRenderer {
   }
 
   applyTheme(theme) {
-    const highlightTheme = document.getElementById('hljs-theme');
-    if (highlightTheme) {
-      const { darkHref, lightHref } = highlightTheme.dataset;
-      highlightTheme.href = theme === 'dark' ? darkHref : lightHref;
-    }
     this.mermaidHydrator.applyTheme(theme);
   }
   markStale() {
@@ -275,13 +270,9 @@ export class PreviewRenderer {
     }
 
     this.previewRenderStale = false;
-    this._deferredPreviewStylesPromise ??= Promise.all([
-      import('./highlight-theme.js').then(({ ensureHighlightThemeStylesheet }) => {
-        ensureHighlightThemeStylesheet();
-        this.applyTheme(this.getTheme?.() ?? 'dark');
-      }),
-      import('../styles/deferred-preview.css'),
-    ]);
+    this._deferredPreviewStylesPromise ??= import('../styles/deferred-preview.css').then(() => {
+      this.applyTheme(this.getTheme?.() ?? 'dark');
+    });
     const markdownText = this.getContent();
     this.renderScheduler.cancel();
     this.mermaidHydrator.markPending();

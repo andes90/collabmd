@@ -1,4 +1,4 @@
-/* ===== OVERRIDES / HIGHLIGHTJS ===== */
+/* ===== OVERRIDES / CODE BLOCKS ===== */
 
 [data-theme="light"] .preview-content pre {
   border-color: color-mix(in oklab, var(--color-border) 78%, var(--color-primary) 22%);
@@ -19,5 +19,5 @@
 
 [data-theme="dark"] .preview-content pre code {
   background: transparent !important;
-  color: var(--color-code-text) !important;
+  color: var(--color-text) !important;
 }

@@ -16,7 +16,6 @@ import { classifyPublicVideoEmbed } from '../../domain/video-embed.js';
 import { assignHeadingIds, findMarkdownSection } from '../domain/markdown-headings.js';
 import { normalizePreviewTypography } from '../domain/preview-typography.js';
 import { hashString } from '../domain/preview-hash.js';
-import { highlightFence } from '../domain/highlight-runtime.js';
 import { escapeHtml } from '../domain/vault-utils.js';
 import { extractYamlFrontmatter } from '../../domain/yaml-frontmatter.js';
 import { renderFrontmatterBlock } from './markdown-frontmatter.js';
@@ -185,17 +184,6 @@ function createMarkdownRenderer(fileList = [], {
   wikiLinkAutoCreate = true,
 } = {}) {
   const markdown = markdownIt({
-    highlight(source, language) {
-      if (language === 'mermaid' || language === 'plantuml' || language === 'puml') {
-        return '';
-      }
-
-      try {
-        return highlightFence(source, language);
-      } catch {
-        return '';
-      }
-    },
     html: false,
     linkify: true,
     typographer: true,

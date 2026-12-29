@@ -1,70 +1,48 @@
-import hljs from 'highlight.js/lib/core';
-import bash from 'highlight.js/lib/languages/bash';
-import css from 'highlight.js/lib/languages/css';
-import javascript from 'highlight.js/lib/languages/javascript';
-import json from 'highlight.js/lib/languages/json';
-import markdown from 'highlight.js/lib/languages/markdown';
-import python from 'highlight.js/lib/languages/python';
-import sql from 'highlight.js/lib/languages/sql';
-import typescript from 'highlight.js/lib/languages/typescript';
-import xml from 'highlight.js/lib/languages/xml';
-import yaml from 'highlight.js/lib/languages/yaml';
+import { defaultHighlightStyle } from '@codemirror/language';
+import { oneDarkHighlightStyle } from '@codemirror/theme-one-dark';
+import { highlightTree } from '@lezer/highlight';
 
-export const AUTO_HIGHLIGHT_LANGUAGES = [
-  'bash',
-  'css',
-  'javascript',
-  'json',
-  'markdown',
-  'python',
-  'sql',
-  'typescript',
-  'xml',
-  'yaml',
-];
+import { codeLanguage } from './code-languages.js';
+import { escapeHtml } from './vault-utils.js';
 
-hljs.registerLanguage('bash', bash);
-hljs.registerLanguage('css', css);
-hljs.registerLanguage('javascript', javascript);
-hljs.registerLanguage('json', json);
-hljs.registerLanguage('markdown', markdown);
-hljs.registerLanguage('python', python);
-hljs.registerLanguage('sql', sql);
-hljs.registerLanguage('typescript', typescript);
-hljs.registerLanguage('xml', xml);
-hljs.registerLanguage('yaml', yaml);
-hljs.registerAliases(['cql', 'mariadb', 'mssql', 'mysql', 'plsql', 'sqlite'], { languageName: 'sql' });
-hljs.registerAliases(['ecmascript', 'node'], { languageName: 'javascript' });
+// Bound synchronous parsing and DOM expansion. Large fences still get
+// CodeMirror's incremental highlighting when opened for editing.
+const MAX_FENCE_CHARS = 20000;
+const MAX_CACHE_CHARS = 500000;
+const MAX_CACHE_ENTRIES = 200;
 
-export { hljs };
+export function fenceStyle(theme) {
+  return theme === 'dark' ? oneDarkHighlightStyle : defaultHighlightStyle;
+}
 
-// Unchanged fences re-highlight on every preview compile while typing, so
-// memoize results. Huge one-off sources bypass the cache to bound memory.
-const HIGHLIGHT_CACHE_LIMIT = 200;
-const HIGHLIGHT_CACHE_MAX_SOURCE_CHARS = 20000;
-const highlightCache = new Map();
+export class FenceHighlighter {
+  cache = new Map();
+  cacheSize = 0;
 
-export function highlightFence(source, language, { ignoreIllegals = false } = {}) {
-  const text = String(source);
-  const cacheable = text.length <= HIGHLIGHT_CACHE_MAX_SOURCE_CHARS;
-  const cacheKey = cacheable ? `${language ?? ''}\n${ignoreIllegals ? 1 : 0}\n${text}` : null;
-  if (cacheKey) {
-    const cached = highlightCache.get(cacheKey);
-    if (cached !== undefined) {
-      return cached;
+  async highlight(source, label, theme = 'light') {
+    const language = codeLanguage(label);
+    if (!language || !source || source.length > MAX_FENCE_CHARS) return null;
+    const key = `${theme}:${language.name}:${source}`;
+    if (this.cache.has(key)) return this.cache.get(key);
+
+    const support = language.support ?? await language.load();
+    let html = '';
+    let offset = 0;
+    highlightTree(support.language.parser.parse(source), fenceStyle(theme), (from, to, classes) => {
+      html += escapeHtml(source.slice(offset, from));
+      html += `<span class="${classes}">${escapeHtml(source.slice(from, to))}</span>`;
+      offset = to;
+    });
+    html += escapeHtml(source.slice(offset));
+
+    if (this.cache.size >= MAX_CACHE_ENTRIES || this.cacheSize + html.length > MAX_CACHE_CHARS) {
+      this.cache.clear();
+      this.cacheSize = 0;
     }
-  }
-
-  const result = language && hljs.getLanguage(language)
-    ? hljs.highlight(text, { ignoreIllegals, language }).value
-    : hljs.highlightAuto(text, AUTO_HIGHLIGHT_LANGUAGES).value;
-
-  if (cacheKey) {
-    if (highlightCache.size >= HIGHLIGHT_CACHE_LIMIT) {
-      highlightCache.delete(highlightCache.keys().next().value);
+    if (html.length <= MAX_CACHE_CHARS) {
+      this.cache.set(key, html);
+      this.cacheSize += html.length;
     }
-    highlightCache.set(cacheKey, result);
+    return html;
   }
-
-  return result;
 }

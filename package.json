@@ -121,7 +121,6 @@
     "@vscode/markdown-it-katex": "^1.1.2",
     "eslint": "^10.17.0",
     "globals": "^17.15.1",
-    "highlight.js": "^11.13.0",
     "katex": "^0.19.1",
     "markdown-it": "^15.2.1",
     "markdown-it-emoji": "3.1.0",

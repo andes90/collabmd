@@ -587,7 +587,7 @@ describe('export pipeline browser helpers', () => {
       const filePath = new URL(String(url), window.location.origin).searchParams.get('path');
       const content = filePath === 'docs/one.md'
         ? '# One\n\nContinue with [[two]].'
-        : '# Two\n\nDone.';
+        : '# Two\n\nDone.\n\n~~~go\nfunc hello() { println("<hello>") }\n~~~';
       return new Response(JSON.stringify({ content }), {
         headers: { 'Content-Type': 'application/json' },
         status: 200,
@@ -606,6 +606,13 @@ describe('export pipeline browser helpers', () => {
     expect(snapshot.html).not.toContain('other.md');
     expect(snapshot.html).toContain('href="#export-doc-docs-2Ftwo-md"');
     expect(globalThis.fetch).toHaveBeenCalledTimes(2);
+    const offline = new DOMParser().parseFromString(buildHtmlDocument(snapshot), 'text/html');
+    const block = offline.querySelector('code.language-go');
+    expect(block.textContent).toBe('func hello() { println("<hello>") }\n');
+    const keyword = block.querySelector('span');
+    expect(keyword.textContent).toBe('func');
+    expect(offline.querySelector('style').textContent).toContain(`.${keyword.className} {`);
+    expect(offline.querySelector('script, link[rel="stylesheet"], hello')).toBeNull();
   });
 
   function dispatchExportMessage(source, jobId, type) {

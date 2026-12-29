@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { execFile as execFileCallback } from 'node:child_process';
 import { access, cp, mkdir, mkdtemp, readFile, readdir, rm, symlink } from 'node:fs/promises';
 import { dirname, relative, resolve, sep } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { tmpdir } from 'node:os';
 import { promisify } from 'node:util';
 
@@ -121,14 +121,16 @@ describe('packed installation', () => {
     assert.ok(packagedPaths.has(`dist/client/${mainCssPath}`));
     assert.ok(packagedPaths.has(`dist/client/${excalidrawJsPath}`));
     assert.ok(packagedPaths.has(`dist/client/${excalidrawCssPath}`));
-    assert.ok(
-      Array.from(packagedPaths).some((path) => /dist\/client\/assets\/github-dark\.min-[A-Za-z0-9_-]+\.css$/u.test(path)),
-      'expected packaged build to include the dark highlight theme asset',
-    );
-    assert.ok(
-      Array.from(packagedPaths).some((path) => /dist\/client\/assets\/github\.min-[A-Za-z0-9_-]+\.css$/u.test(path)),
-      'expected packaged build to include the light highlight theme asset',
-    );
+    // The preview and exported HTML now use CodeMirror's generated theme classes.
+    const mainJs = await readFile(resolve(packageRoot, 'dist/client', mainAssetPath), 'utf8');
+    const highlightAsset = extractAssetPath(mainJs, /(preview-code-highlighting-[\w-]+\.js)/u, 'preview highlighter');
+    const { PreviewCodeHighlighting } = await import(pathToFileURL(resolve(packageRoot, 'dist/client/assets', highlightAsset)));
+    const { highlighter } = new PreviewCodeHighlighting();
+    const dark = await highlighter.highlight('const x = 1;', 'js', 'dark');
+    const light = await highlighter.highlight('const x = 1;', 'js', 'light');
+    assert.match(dark, />const<\/span>/u);
+    assert.match(light, />const<\/span>/u);
+    assert.notEqual(dark, light);
     assert.ok(packagedPaths.has('docker-compose.yml'));
     assert.ok(packagedPaths.has('scripts/cloudflare-tunnel.mjs'));
     assert.ok(packagedPaths.has('scripts/local-compose.mjs'));

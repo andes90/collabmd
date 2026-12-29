@@ -1,3 +1,4 @@
+import { PreviewCodeHighlighting } from '../infrastructure/preview-code-highlighting.js';
 import { setDiagramActionButtonIcon } from '../presentation/diagram-action-button.js';
 import { resolveVaultRelativePath } from '../../domain/vault-paths.js';
 import { resolveWikiTargetPath } from '../../domain/wiki-link-resolver.js';
@@ -26,6 +27,7 @@ export function createCanvasMarkdownPreview({
     new DrawioEmbedController(options), new ExcalidrawEmbedController(options),
   ];
   const syncLayout = () => embeds.forEach((embed) => embed.syncLayout?.());
+  const highlighting = new PreviewCodeHighlighting();
   const renderer = new PreviewRenderer({
     setActionIcon: setDiagramActionButtonIcon,
     ...options,
@@ -38,6 +40,7 @@ export function createCanvasMarkdownPreview({
     plantUmlRenderClient: vaultApiClient,
     onBeforeRenderCommit: () => embeds.forEach((embed) => embed.detachForCommit?.()),
     onAfterRenderCommit: (_element, stats) => {
+      highlighting.refresh(previewElement, getTheme());
       embeds.forEach((embed) => embed.reconcileEmbeds(previewElement, stats));
       previewElement.querySelectorAll('[data-task-checkbox]').forEach((input) => { input.disabled = true; });
     },
@@ -82,11 +85,13 @@ export function createCanvasMarkdownPreview({
   return {
     applyTheme(theme) {
       renderer.applyTheme(theme);
+      highlighting.refresh(previewElement, theme);
       embeds.forEach((embed) => embed.updateTheme?.(theme));
     },
     destroy() {
       resizeObserver.disconnect();
       previewElement.removeEventListener('click', onClick);
+      highlighting.destroy();
       renderer.destroy();
       embeds.forEach((embed) => embed.destroy());
       previewElement.remove();

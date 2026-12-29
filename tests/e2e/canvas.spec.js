@@ -655,12 +655,16 @@ test('canvas shares rich Markdown rendering and keeps diagrams independent acros
   await page.locator(`.file-tree-file[data-path="${filePath}"]`).click();
   const normalCode = page.locator('#previewContent code.language-js');
   await expect(normalCode).toBeVisible();
+  const keyword = normalCode.getByText('const', { exact: true });
+  await expect(keyword).toBeVisible();
   const normalHighlight = await normalCode.innerHTML();
+  const keywordColor = await keyword.evaluate((el) => getComputedStyle(el).color);
   const frame = await openCanvas(page);
   const preview = frame.locator('[data-node-id="file"] .canvas-file-markdown');
   const textPreview = frame.locator('[data-node-id="a"] .canvas-card-content');
   await expect(preview.locator('code.language-js')).toHaveText('const answer = 42;\n');
-  expect(await preview.locator('code.language-js').innerHTML()).toBe(normalHighlight);
+  await expect.poll(() => preview.locator('code.language-js').innerHTML()).toBe(normalHighlight);
+  await expect(preview.getByText('const', { exact: true })).toHaveCSS('color', keywordColor);
   await expect(preview.locator('.wiki-link[data-wiki-target="README"]')).toBeVisible();
   await expect(preview).not.toContainText('Excluded');
   await expect(preview.locator('.frontmatter-block')).toHaveCount(0);
