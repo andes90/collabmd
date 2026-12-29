@@ -12,7 +12,14 @@ test('renders emoji shortcodes while preserving literal code in the live preview
   await expect(wikiLink).toHaveClass('wiki-link');
   await expect(preview.locator('code')).toHaveText(':computer:');
   await preview.getByText('🕗 Weekly sync', { exact: true }).click();
+  const taskSource = preview.getByRole('textbox', { name: 'Edit Markdown' });
+  await expect(taskSource).toBeFocused();
+  await expect(taskSource).toContainText('**:clock8: Weekly sync**');
+  await expect(checkbox).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await checkbox.click();
   await expect(checkbox).toBeChecked();
+  await expect(page.locator('#editorContainer .cm-content')).toContainText('- [x] **:clock8: Weekly sync** [[README|:rocket: Guide]]');
   await wikiLink.click();
   await expect(page.locator('#activeFileName')).toContainText('README');
 });
