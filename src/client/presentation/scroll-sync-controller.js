@@ -65,7 +65,13 @@ export class ScrollSyncController {
       // Only input in the other pane transfers control of scroll synchronization.
       this.scrollInputSource = source;
       this.previewHeadingId = null;
-      this.lastInteractionSource = source === this.editorScroller ? 'editor' : 'preview';
+      // Toggling a task rerenders the same lines. Reversing the mapping here
+      // would snap Source to a rounded line. A real scroll (including a swipe
+      // starting on the checkbox) still takes over in handlePreviewScroll.
+      const taskActivation = source === this.previewContainer
+        && (event.type === 'pointerdown' || event.type === 'touchstart' || event.key === ' ')
+        && event.target?.matches?.('.task-list-item input[type="checkbox"]');
+      if (!taskActivation) this.lastInteractionSource = source === this.editorScroller ? 'editor' : 'preview';
       // A collaborator's input takes priority over pending programmatic scrolling.
       this.pendingSync = null;
       cancelAnimationFrame(this.scrollUnlockFrames.get(source));

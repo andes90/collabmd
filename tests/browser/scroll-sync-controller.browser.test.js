@@ -52,6 +52,31 @@ it('lets real input take over while layout realignment is synchronizing the othe
   }
 });
 
+it('keeps task activation separate from scrolling over the same checkbox', () => {
+  const editor = document.createElement('div');
+  const preview = document.createElement('div');
+  preview.innerHTML = compilePreviewDocument({ markdownText: '- [ ] Review' }).html;
+  const checkbox = preview.querySelector('input');
+  const controller = new ScrollSyncController({ previewContainer: preview, previewElement: preview });
+  controller.initialize();
+  controller.attachEditorScroller(editor);
+  try {
+    editor.dispatchEvent(new Event('wheel'));
+    checkbox.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true }));
+    checkbox.dispatchEvent(new KeyboardEvent('keydown', { key: ' ', bubbles: true }));
+    checkbox.dispatchEvent(new Event('touchstart', { bubbles: true }));
+    expect(controller.lastInteractionSource).toBe('editor');
+    preview.dispatchEvent(new Event('scroll'));
+    expect(controller.lastInteractionSource).toBe('preview');
+
+    editor.dispatchEvent(new Event('wheel'));
+    checkbox.dispatchEvent(new Event('wheel', { bubbles: true }));
+    expect(controller.lastInteractionSource).toBe('preview');
+  } finally {
+    controller.destroy();
+  }
+});
+
 it('does not feed a delayed editor layout scroll back into the preview', async () => {
   const preview = document.createElement('div');
   const editor = document.createElement('div');

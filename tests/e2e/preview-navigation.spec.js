@@ -83,6 +83,35 @@ async function createLinkedMentionFiles(page, {
   }
 }
 
+test('checking and unchecking a task keeps both panes still after scrolling Source', async ({ page }) => {
+  const path = 'task-scroll.md';
+  const content = Array.from({ length: 42 }, (_, index) => (
+    `## Chapter ${index}\n\nReview notes.\n\n- [ ] Check ${index}\n- [x] Test ${index}\n- [ ] Write ${index}`
+  )).join('\n\n');
+  await writeVaultFileAndResetCollab(page, { path, content });
+  await openFile(page, path);
+  const source = page.locator('#editorContainer .cm-scroller');
+  const preview = page.locator('#previewContainer');
+  const task = preview.getByRole('checkbox', { name: 'Check 41', exact: true });
+  await expect(task).toBeAttached();
+  await source.hover();
+  await page.mouse.wheel(0, 10000);
+  await expect(task).toBeInViewport({ ratio: 1 });
+
+  // Scroll sync runs on a later frame than the checkbox render.
+  const positions = () => page.evaluate(async () => {
+    for (let i = 0; i < 6; i++) await new Promise(requestAnimationFrame);
+    return ['#editorContainer .cm-scroller', '#previewContainer'].map((selector) => document.querySelector(selector).scrollTop);
+  });
+  const before = await positions();
+  for (const checked of [true, false]) {
+    await task.click();
+    await expect(task).toBeChecked({ checked });
+    await expect(source).toContainText(checked ? '- [x] Check 41' : '- [ ] Check 41');
+    expect(await positions()).toEqual(before);
+  }
+});
+
 test('keeps preview and outline aligned when scrolling list-heavy editor content', async ({ page }) => {
   await openFile(page, 'README.md');
 
