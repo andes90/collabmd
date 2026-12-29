@@ -10,7 +10,7 @@ import { WikiLinkFileController } from '../application/wiki-link-file-controller
 import { WorkspacePreviewController } from '../application/workspace-preview-controller.js';
 import { StructurizrPreviewController } from '../application/structurizr-preview-controller.js';
 import { WorkspaceCoordinator } from '../application/workspace-coordinator.js';
-import { isMarkdownFilePath } from '../../domain/file-kind.js';
+import { getVaultFileKind, isMarkdownFilePath } from '../../domain/file-kind.js';
 import { exportDirectory, exportDocument, initializeExportBridge } from '../export/export-host.js';
 import { chatFeature } from '../application/app-shell/chat-feature.js';
 import { commentsFeature } from '../application/app-shell/comments-feature.js';
@@ -468,7 +468,8 @@ export class CollabMdAppShell {
         // Reflow an up-to-date preview in place. Replacing it on a Split /
         // Visual switch can discard the first click in the new layout.
         if (view !== 'editor' && !this.previewRenderer.previewRenderStale
-          && isMarkdownFilePath(this.currentFilePath) && this.previewRenderer.renderedMarkdown === this.getPreviewSource()) {
+          && ['markdown', 'mermaid', 'plantuml'].includes(getVaultFileKind(this.currentFilePath))
+          && this.previewRenderer.renderedMarkdown === this.getPreviewSource()) {
           onPreviewLayoutChange();
           return;
         }
