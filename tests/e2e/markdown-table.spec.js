@@ -1,4 +1,4 @@
-import { expect, openFile, replaceEditorContent, test, waitForPreview } from './helpers/app-fixture.js';
+import { expect, openFile, replaceEditorContent, test } from './helpers/app-fixture.js';
 
 test('wraps long Markdown table cells within the preview', async ({ page }) => {
   await openFile(page, 'sample-full.md', { waitFor: 'preview' });
@@ -9,9 +9,8 @@ test('wraps long Markdown table cells within the preview', async ({ page }) => {
     `| Note | ${'A long sentence. '.repeat(20)} |`,
     `| Code | \`${identifier}\` |`,
   ].join('\n'));
-  await waitForPreview(page);
-
   const wrapper = page.locator('#previewContent .table-wrapper');
+  await expect(wrapper.locator('th')).toHaveText(['Item', 'Description']);
   await expect(wrapper.locator('code')).toHaveText(identifier);
   await wrapper.scrollIntoViewIfNeeded();
   expect(await wrapper.evaluate((element) => element.scrollWidth - element.clientWidth)).toBe(0);
@@ -29,6 +28,8 @@ test('resizes and resets individual preview columns without changing Markdown', 
   await replaceEditorContent(page, markdown);
   const tables = page.locator('#previewContent .table-wrapper');
   const headers = tables.first().locator('th');
+  await expect(tables).toHaveCount(2);
+  await expect(headers).toHaveText(['Item', 'Details']);
   const handle = headers.first().getByRole('separator');
   await expect(handle).toBeVisible();
   const measure = () => headers.evaluateAll((cells) => cells.map((cell) => cell.offsetWidth));
@@ -66,7 +67,7 @@ test('resizes and resets individual preview columns without changing Markdown', 
 test('keeps the last column handle in view during keyboard resizing', async ({ page }) => {
   await openFile(page, 'sample-full.md');
   await replaceEditorContent(page, '| Item | Details |\n| --- | --- |\n| A | Text |');
-  const handle = page.locator('#previewContent .table-wrapper').getByRole('separator').last();
+  const handle = page.locator('#previewContent .table-wrapper').getByRole('separator', { name: 'Resize Details column' });
   await handle.press('ArrowRight');
   await expect(handle).toBeFocused();
   await expect(handle).toBeInViewport({ ratio: 0.95 });
