@@ -46,22 +46,27 @@ function createContextFileValue(fileValue) {
   return fileValue ?? null;
 }
 
-function normalizeDuration(duration) {
-  const match = String(duration ?? '').trim().match(/^(-?\d+)\s*([smhdw])$/iu);
+function applyDateDuration(date, duration, direction) {
+  const match = duration.trim().toLowerCase().match(/^(-?\d+)\s*([smhdw])$/u);
   if (!match) {
-    return null;
+    return date;
   }
 
-  const amount = Number(match[1]);
-  const unit = match[2].toLowerCase();
-  const multiplier = {
-    d: 86_400_000,
-    h: 3_600_000,
-    m: 60_000,
-    s: 1_000,
-    w: 604_800_000,
-  }[unit];
-  return Number.isFinite(amount) && multiplier ? amount * multiplier : null;
+  const amount = direction * Number(match[1]);
+  if (!Number.isFinite(amount) || amount === 0) {
+    return date;
+  }
+
+  const unit = match[2];
+  // A local calendar day can span 23 or 25 elapsed hours.
+  if (unit === 'd' || unit === 'w') {
+    const result = new Date(date);
+    result.setDate(result.getDate() + amount * (unit === 'w' ? 7 : 1));
+    return result;
+  }
+
+  const milliseconds = { h: 3_600_000, m: 60_000, s: 1_000 }[unit];
+  return new Date(date.getTime() + amount * milliseconds);
 }
 
 const UNSAFE_PROPERTY_NAMES = new Set(['__proto__', 'constructor', 'prototype']);
@@ -368,8 +373,7 @@ function applyBinaryOperator(operator, left, right) {
   }
   if (operator === '+') {
     if (left instanceof Date && typeof right === 'string') {
-      const duration = normalizeDuration(right);
-      return duration == null ? left : new Date(left.getTime() + duration);
+      return applyDateDuration(left, right, 1);
     }
     if (typeof left === 'string' || typeof right === 'string') {
       return `${toDisplayText(left)}${toDisplayText(right)}`;
@@ -378,8 +382,7 @@ function applyBinaryOperator(operator, left, right) {
   }
   if (operator === '-') {
     if (left instanceof Date && typeof right === 'string') {
-      const duration = normalizeDuration(right);
-      return duration == null ? left : new Date(left.getTime() - duration);
+      return applyDateDuration(left, right, -1);
     }
     if (left instanceof Date && right instanceof Date) {
       return left.getTime() - right.getTime();
