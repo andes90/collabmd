@@ -2,7 +2,7 @@
   "name": "collabmd",
   "version": "0.1.63",
   "type": "module",
-  "description": "Collaborative markdown vault \u2014 like Obsidian, but online. Serve any directory of markdown files for realtime collaborative editing.",
+  "description": "Collaborative markdown vault — like Obsidian, but online. Serve any directory of markdown files for realtime collaborative editing.",
   "repository": {
     "type": "git",
     "url": "git+https://github.com/andes90/collabmd.git"
@@ -117,6 +117,9 @@
     "@modelcontextprotocol/client": "^2.6.0",
     "@playwright/test": "^1.66.1",
     "@replit/codemirror-vim": "^6.4.0",
+    "@tiptap/core": "^3.35.3",
+    "@tiptap/pm": "^3.35.3",
+    "@tiptap/starter-kit": "^3.35.3",
     "@vitest/browser-playwright": "^5.1.2",
     "@vscode/markdown-it-katex": "^1.1.2",
     "eslint": "^10.17.0",

@@ -3,7 +3,7 @@ import { defineConfig } from 'vitest/config';
 
 export default defineConfig({
   optimizeDeps: {
-    include: ['@lezer/highlight'],
+    include: ['@lezer/highlight', '@tiptap/pm/transform'],
   },
   test: {
     browser: {
