@@ -54,6 +54,8 @@ test.describe('ui visual regression', () => {
     await openFile(page, 'README.md', { userName: 'Audit User', waitFor: 'preview' });
     await expect(page.locator('#editorLayout')).toHaveAttribute('data-view', 'preview');
     await expect(page.locator('#previewContent')).toContainText('My Vault');
+    await expect(page.getByRole('button', { name: 'Lock visual editing' })).toBeVisible();
+    await expect(page.locator('#mobileViewToggle')).toContainText('Source');
 
     await expect(page).toHaveScreenshot('mobile-preview-shell.png', {
       animations: 'disabled',
