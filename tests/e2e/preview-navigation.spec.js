@@ -142,7 +142,7 @@ test('keeps preview and outline aligned when scrolling list-heavy editor content
 });
 
 for (const mobile of [false, true]) {
-  test(`keeps the selected Read heading in Write on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }) => {
+  test(`keeps the selected Visual heading in Source on ${mobile ? 'mobile' : 'desktop'}`, async ({ page }) => {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     await writeVaultFileAndResetCollab(page, {
       path: 'read-to-write.md',
@@ -170,9 +170,13 @@ for (const mobile of [false, true]) {
     await read.click();
     await page.locator('#outlineToggle').click();
     await page.locator('#outlineNav').getByRole('button', { name: 'Last', exact: true }).click();
-    await page.locator('#previewContent p', { hasText: 'Resume here' }).evaluate((el) => {
-      el.scrollIntoView({ block: 'start', behavior: 'instant' });
-    });
+    await expect(page.locator('#previewContent h2', { hasText: 'Last' })).toBeInViewport();
+    // Real scroll input releases the outline's pinned heading during layout changes.
+    const paragraph = page.locator('#previewContent p', { hasText: 'Resume here' });
+    const pane = await page.locator('#previewContainer').boundingBox();
+    await page.mouse.move(pane.x + pane.width / 2, pane.y + pane.height / 2);
+    await page.mouse.wheel(0, (await paragraph.boundingBox()).y - pane.y);
+    await expect(paragraph).toBeInViewport();
     await write.click();
     await expect(page.locator('.cm-line', { hasText: 'Resume here' })).toBeInViewport();
   });
