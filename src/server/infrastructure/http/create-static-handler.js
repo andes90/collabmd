@@ -93,11 +93,15 @@ function createStaticFileReader({ cacheEnabled = true } = {}) {
 
   return async function readStaticFile(filePath) {
     if (!cacheEnabled) {
-      return readFile(filePath);
+      return { body: await readFile(filePath) };
     }
 
     if (!cache.has(filePath)) {
-      cache.set(filePath, readFile(filePath).catch((error) => {
+      // Each production file owns at most one Brotli and one gzip variant.
+      cache.set(filePath, readFile(filePath).then((body) => ({
+        body,
+        compressedVariants: new Map(),
+      })).catch((error) => {
         cache.delete(filePath);
         throw error;
       }));
@@ -186,7 +190,7 @@ export function createStaticHandler(config, authService = null, searchService = 
       const extension = extname(filePath);
 
       sendResponse(req, res, {
-        body: file,
+        ...file,
         headers: {
           'Cache-Control': getStaticCacheControl(requestUrl.pathname, extension),
           'Content-Type': CONTENT_TYPES[extension] || 'application/octet-stream',
