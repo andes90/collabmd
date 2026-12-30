@@ -104,6 +104,13 @@ export class CanvasEditorView {
     this.stage.setAttribute('aria-label', 'Canvas. Drag to select. Space-drag to pan. Use arrow keys to move selected cards.');
     this.world = element('div', 'canvas-world');
     this.edges = svgElement('svg', { class: 'canvas-edges', 'aria-label': 'Connections' });
+    const definitions = svgElement('defs');
+    const arrow = svgElement('marker', { id: 'canvas-arrow', markerWidth: 10, markerHeight: 10,
+      refX: 9, refY: 5, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' });
+    arrow.append(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 Z', fill: 'context-stroke' }));
+    definitions.append(arrow);
+    this.edges.append(definitions);
+    this.drawnEdges = [];
     this.world.append(this.edges);
     this.cursors = element('div', 'canvas-cursors');
     this.world.append(this.cursors);
@@ -458,6 +465,9 @@ export class CanvasEditorView {
       }
     }
     const signature = JSON.stringify([node.type, node.text, node.file, node.subpath, node.url, node.background, node.backgroundStyle]);
+    const frame = [index, node.x, node.y, node.width, node.height, node.color, node.label, this.canEdit, this.selection.has(node.id)];
+    if (this.activeEditor?.id !== node.id && entry.signature === signature && frame.every((value, i) => value === entry.frame[i])) return;
+    entry.frame = frame;
     if (entry.signature !== signature) entry.headingLabel = '';
     entry.card.dataset.type = node.type;
     entry.card.style.left = `${node.x}px`;
@@ -623,19 +633,21 @@ export class CanvasEditorView {
   }
 
   renderEdges() {
-    this.edges.replaceChildren();
-    const definitions = svgElement('defs');
-    const arrow = svgElement('marker', { id: 'canvas-arrow', markerWidth: 10, markerHeight: 10,
-      refX: 9, refY: 5, orient: 'auto-start-reverse', markerUnits: 'userSpaceOnUse' });
-    arrow.append(svgElement('path', { d: 'M 0 0 L 10 5 L 0 10 Z', fill: 'context-stroke' }));
-    definitions.append(arrow);
-    this.edges.append(definitions);
+    let count = 0;
     const nodes = new Map((this.document.nodes ?? []).map((node) => [node.id, node]));
     (this.document.edges ?? []).forEach((edge) => {
+      const { id } = edge;
+      const from = nodes.get(edge.fromNode);
+      const to = nodes.get(edge.toNode);
+      if (!from || !to) return;
+      // Match by render position to preserve SVG stacking and keyboard order.
+      const frame = [id, edge.label, edge.color, edge.fromEnd, edge.toEnd, edge.fromSide, edge.toSide,
+        from.x, from.y, from.width, from.height, to.x, to.y, to.width, to.height, this.selectedEdge === id];
+      const old = this.drawnEdges[count++];
+      if (old && frame.every((value, i) => value === old.frame[i])) return;
       const geometry = canvasEdgeGeometry(edge, nodes);
-      if (!geometry) return;
-      const group = svgElement('g', { class: `canvas-edge${this.selectedEdge === edge.id ? ' is-selected' : ''}`,
-        'data-edge-id': edge.id, tabindex: 0, role: 'button', 'aria-label': `Connection ${edge.label || edge.id}` });
+      const group = svgElement('g', { class: `canvas-edge${this.selectedEdge === id ? ' is-selected' : ''}`,
+        'data-edge-id': id, tabindex: 0, role: 'button', 'aria-label': `Connection ${edge.label || id}` });
       if (edge.color) group.style.setProperty('--canvas-color', canvasColor(edge.color));
       const path = svgElement('path', { d: geometry.path, class: 'canvas-edge-line' });
       if (edge.fromEnd === 'arrow') path.setAttribute('marker-start', 'url(#canvas-arrow)');
@@ -650,7 +662,7 @@ export class CanvasEditorView {
       const select = () => {
         this.closeTextEditor();
         this.selection.clear();
-        this.selectedEdge = edge.id;
+        this.selectedEdge = id;
         this.syncSelection();
       };
       group.addEventListener('click', select);
@@ -658,8 +670,11 @@ export class CanvasEditorView {
       group.addEventListener('keydown', (event) => {
         if (event.key === 'Enter' || event.key === ' ') { event.preventDefault(); select(); }
       });
-      this.edges.append(group);
+      if (old) old.group.replaceWith(group);
+      else this.edges.append(group);
+      this.drawnEdges[count - 1] = { frame, group };
     });
+    while (this.drawnEdges.length > count) this.drawnEdges.pop().group.remove();
   }
 
   renderInspector() {

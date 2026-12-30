@@ -94,3 +94,64 @@ it('rejects an old heading choice after a collaborator changes the referenced fi
   expect(root.querySelector('[role="status"]').textContent).toContain('no longer available');
   context.picker.close();
 });
+
+it('updates moved cards and connected edges without rebuilding the rest of the board', () => {
+  const root = document.createElement('div');
+  document.body.append(root);
+  const view = new CanvasEditorView({ root, actions: { presence: vi.fn() } });
+  const nodes = ['a', 'b', 'c'].map((id, i) => ({
+    id, type: 'link', url: 'https://example.org/' + id, x: i * 300, y: 0, width: 200, height: 100,
+  }));
+  const edges = [
+    { id: 'first', fromNode: 'a', toNode: 'b' },
+    { id: 'second', fromNode: 'b', toNode: 'c' },
+  ];
+  const update = (canEdit = true) => view.update({ document: structuredClone({ nodes, edges }), canEdit, synced: true });
+  const drawn = () => [...view.edges.querySelectorAll('[data-edge-id]')];
+  try {
+    update();
+    const [first, second] = drawn();
+    const originalPath = first.querySelector('path').getAttribute('d');
+    const untouched = view.nodes.get('c').title.firstChild;
+    view.select('a');
+    nodes[0].width += 30;
+    nodes[0].x += 10;
+    update();
+    expect(drawn()[0].querySelector('path').getAttribute('d')).not.toBe(originalPath);
+    expect(drawn()[1]).toBe(second);
+    expect(view.nodes.get('c').title.firstChild).toBe(untouched);
+    expect(view.nodes.get('a').card.classList.contains('is-selected')).toBe(true);
+
+    second.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter' }));
+    edges[1].label = 'Next';
+    edges[1].fromEnd = 'arrow';
+    nodes[2].url = 'https://example.org/new';
+    update(false);
+    expect(view.nodes.get('c').resize.disabled).toBe(true);
+    expect(view.nodes.get('c').content.querySelector('a').href).toBe(nodes[2].url);
+    expect(drawn()[1].classList.contains('is-selected')).toBe(true);
+    expect(drawn()[1].querySelector('text').textContent).toBe('Next');
+    expect(drawn()[1].querySelector('path').hasAttribute('marker-start')).toBe(true);
+
+    edges.reverse();
+    nodes.reverse();
+    update();
+    expect(drawn().map((group) => group.dataset.edgeId)).toEqual(['second', 'first']);
+    expect(view.nodes.get('c').card.style.zIndex).toBe('1');
+    edges[1].toNode = 'c';
+    update();
+    const reordered = drawn();
+    update();
+    expect(drawn()[1]).toBe(reordered[1]);
+    reordered[1].dispatchEvent(new MouseEvent('click'));
+    expect(view.selectedEdge).toBe('first');
+    reordered[0].dispatchEvent(new KeyboardEvent('keydown', { key: ' ' }));
+    expect(view.selectedEdge).toBe('second');
+    edges.shift();
+    update();
+    expect(drawn().map((group) => group.dataset.edgeId)).toEqual(['first']);
+    expect(view.selectedEdge).toBeNull();
+  } finally {
+    view.destroy();
+  }
+});
