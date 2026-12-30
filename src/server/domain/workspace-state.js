@@ -534,20 +534,32 @@ export function createScopedWorkspaceState(sourceState, scopedPaths = new Set())
   };
 }
 
-function buildPrefixRenameEntries(previousState, nextState, oldPrefix, newPrefix) {
-  const renames = [];
-  previousState.metadata.forEach((entry, pathValue) => {
-    if (entry.type !== 'file' || !pathValue.startsWith(`${oldPrefix}/`)) {
-      return;
-    }
+function matchDirectoryMoves(previousMetadata, nextMetadata) {
+  const targets = new Map();
+  nextMetadata.forEach((entry, path) => {
+    if (entry.type !== 'directory' || previousMetadata.has(entry.path)) return;
+    const signature = entrySignature(entry);
+    if (!targets.has(signature)) targets.set(signature, path);
+  });
 
-    const suffix = pathValue.slice(oldPrefix.length + 1);
-    const nextPath = `${newPrefix}/${suffix}`;
-    if (nextState.metadata.get(nextPath)?.type === 'file') {
-      renames.push({ oldPath: pathValue, newPath: nextPath });
+  const moves = new Map();
+  if (!targets.size) return moves;
+  previousMetadata.forEach((entry, path) => {
+    if (entry.type !== 'directory' || nextMetadata.has(entry.path)) return;
+    const newPrefix = targets.get(entrySignature(entry));
+    if (newPrefix !== undefined) moves.set(path, { newPrefix, files: [] });
+  });
+
+  // Preserve directory order, then file order within each matching prefix,
+  // including both parent and child moves when they overlap.
+  if (!moves.size) return moves;
+  previousMetadata.forEach((entry, path) => {
+    if (entry.type !== 'file') return;
+    for (let i = path.indexOf('/'); i !== -1; i = path.indexOf('/', i + 1)) {
+      moves.get(path.slice(0, i))?.files.push(path);
     }
   });
-  return renames;
+  return moves;
 }
 
 export function detectWorkspaceStateChange(previousState, nextState) {
@@ -591,24 +603,15 @@ export function detectWorkspaceStateChange(previousState, nextState) {
     }
   });
 
-  const previousDirectories = Array.from(previousMetadata.entries())
-    .filter(([, entry]) => entry.type === 'directory' && !nextMetadata.has(entry.path));
-  const nextDirectories = Array.from(nextMetadata.entries())
-    .filter(([, entry]) => entry.type === 'directory' && !previousMetadata.has(entry.path));
-
-  previousDirectories.forEach(([oldPath, oldEntry]) => {
-    const match = nextDirectories.find(([, nextEntry]) => entrySignature(oldEntry) === entrySignature(nextEntry));
-    if (!match) {
-      return;
+  for (const [oldPrefix, { newPrefix, files }] of matchDirectoryMoves(previousMetadata, nextMetadata)) {
+    for (const oldPath of files) {
+      const newPath = newPrefix + oldPath.slice(oldPrefix.length);
+      if (nextMetadata.get(newPath)?.type !== 'file') continue;
+      renamedPaths.push({ oldPath, newPath });
+      deletedPaths.delete(oldPath);
+      addedPaths.delete(newPath);
     }
-
-    const [newPath] = match;
-    buildPrefixRenameEntries(previousState, nextState, oldPath, newPath).forEach((entry) => {
-      renamedPaths.push(entry);
-      deletedPaths.delete(entry.oldPath);
-      addedPaths.delete(entry.newPath);
-    });
-  });
+  }
 
   addedPaths.forEach((pathValue) => {
     changedPaths.add(pathValue);

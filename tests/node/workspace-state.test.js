@@ -135,6 +135,35 @@ test('Workspace State detects file and directory renames from metadata signature
   }]);
 });
 
+test('nested directory moves keep the first matching destination and directory then file order', () => {
+  const snapshot = (paths) => ({
+    metadata: new Map(paths.map(([path, inode]) => [path, {
+      path,
+      inode,
+      type: path.endsWith('.md') ? 'file' : 'directory',
+    }])),
+  });
+  const previous = snapshot([
+    ['docs/sub', 2], ['docs', 1], ['docs/z.md', 3], ['docs/sub/a.md', 3],
+    ['docs/removed.md', 3], ['docs2/other.md', 3],
+  ]);
+  const next = snapshot([
+    ['archive', 1], ['duplicate', 1], ['moved', 2],
+    ['archive/z.md', 3], ['archive/sub/a.md', 3], ['moved/a.md', 3], ['duplicate/z.md', 3],
+  ]);
+
+  assert.deepEqual(detectWorkspaceStateChange(previous, next), {
+    changedPaths: ['duplicate/z.md'],
+    deletedPaths: ['docs/removed.md', 'docs2/other.md'],
+    refreshExplorer: true,
+    renamedPaths: [
+      { oldPath: 'docs/sub/a.md', newPath: 'moved/a.md' },
+      { oldPath: 'docs/z.md', newPath: 'archive/z.md' },
+      { oldPath: 'docs/sub/a.md', newPath: 'archive/sub/a.md' },
+    ],
+  });
+});
+
 test('Workspace State exposes room patches and metadata equality rules', () => {
   const previousState = createWorkspaceStateSnapshot(
     new Map([['a.md', { fileKind: 'file', name: 'a.md', nodeType: 'file', parentPath: '', path: 'a.md', type: 'file' }]]),
