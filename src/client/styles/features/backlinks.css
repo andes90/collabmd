@@ -208,6 +208,8 @@
 
 .backlink-item {
   display: block;
+  content-visibility: auto;
+  contain-intrinsic-block-size: auto 5rem;
   width: 100%;
   padding: var(--space-3);
   border: 1px solid transparent;
@@ -243,8 +245,8 @@
   font-weight: 600;
 }
 
-.backlink-icon {
-  flex-shrink: 0;
+.backlink-file-name::before {
+  content: "";
   color: var(--color-text-muted);
 }
 
