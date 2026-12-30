@@ -628,6 +628,10 @@ test('HTTP server serves /api/files from the cached workspace tree', async (t) =
   const app = await startTestServer();
   t.after(() => app.close());
 
+  const initial = await httpRequest(`${app.baseUrl}/api/files`);
+  assert.doesNotMatch(initial.body, /cached\.md/);
+  assert.equal(initial.headers['cache-control'], 'no-store');
+
   const createResponse = await httpRequest(`${app.baseUrl}/api/file`, {
     body: JSON.stringify({ content: '# Cached\n', path: 'docs/cached.md' }),
     headers: {
@@ -645,6 +649,24 @@ test('HTTP server serves /api/files from the cached workspace tree', async (t) =
   assert.equal(treeResponse.statusCode, 200);
   assert.match(treeResponse.body, /"path":"docs\/cached\.md"/);
   assert.match(treeResponse.body, /"type":"directory"/);
+});
+
+test('file tree compression reuses a snapshot and expires with it', async (t) => {
+  const app = await startTestServer();
+  t.after(() => app.close());
+  const tree = Array.from({ length: 100 }, (_, i) => ({ name: `note-${i}.md`, type: 'file' }));
+  const coordinator = app.server.workspaceMutationCoordinator;
+  const serialize = t.mock.fn(() => tree.slice());
+  tree.toJSON = serialize;
+  t.mock.method(coordinator, 'getWorkspaceTree', () => tree);
+  const read = () => httpRequest(`${app.baseUrl}/api/files`, { headers: { 'Accept-Encoding': 'gzip' } });
+  const [first, second] = await Promise.all([read(), read()]);
+  assert.equal(first.headers['content-encoding'], 'gzip');
+  assert.deepEqual(second.bodyBuffer, first.bodyBuffer);
+  assert.equal(serialize.mock.callCount(), 1);
+  assert.equal(JSON.parse(gunzipSync(first.bodyBuffer)).tree.length, 100);
+  coordinator.getWorkspaceTree.mock.restore();
+  assert.doesNotMatch((await read()).body, /note-99/);
 });
 
 test('HTTP server renames directories and requires recursive delete for non-empty folders', async (t) => {

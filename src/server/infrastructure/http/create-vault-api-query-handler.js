@@ -176,10 +176,23 @@ const handleBaseExport = (req, res, _u, ctx) => runBaseOperation(req, res, ctx, 
   },
 });
 
+// Reconciliation replaces the tree object on every snapshot. Cache only that
+// snapshot's serialization and negotiated encodings, scoped by object identity.
+const fileTreeResponses = new WeakMap();
+
 async function handleFileTree(req, res, _requestUrl, { workspaceMutationCoordinator }) {
   try {
     const tree = workspaceMutationCoordinator.getWorkspaceTree();
-    jsonResponse(req, res, 200, { tree });
+    let response = fileTreeResponses.get(tree);
+    if (!response) {
+      response = {
+        body: Buffer.from(JSON.stringify({ tree })),
+        compressedVariants: new Map(),
+        headers: { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' },
+      };
+      fileTreeResponses.set(tree, response);
+    }
+    sendResponse(req, res, response);
   } catch (error) {
     console.error('[api] Failed to read file tree:', error.message);
     jsonResponse(req, res, 500, { error: 'Failed to read file tree' });
