@@ -29,12 +29,16 @@ function getEntryParentPath(entry = {}) {
   return getParentDirectoryPath(entry?.path ?? '');
 }
 
+function isDirectoryEntry(entry) {
+  return entry?.nodeType === 'directory' || entry?.type === 'directory';
+}
+
 function createNode(entry) {
   if (!entry?.path || !entry?.type) {
     return null;
   }
 
-  if (entry.nodeType === 'directory' || entry.type === 'directory') {
+  if (isDirectoryEntry(entry)) {
     return {
       children: [],
       name: entry.name,
@@ -57,11 +61,13 @@ function createNode(entry) {
   return node;
 }
 
+const collator = new Intl.Collator(undefined, { sensitivity: 'base' });
+
 function sortNodes(nodes = []) {
   nodes.sort((left, right) => {
     if (left.type === 'directory' && right.type !== 'directory') return -1;
     if (left.type !== 'directory' && right.type === 'directory') return 1;
-    return left.name.localeCompare(right.name, undefined, { sensitivity: 'base' });
+    return collator.compare(left.name, right.name);
   });
 
   nodes.forEach((node) => {
@@ -89,7 +95,7 @@ function sortPathsByDepth(values = [], direction = 'asc') {
       return depthDelta * factor;
     }
 
-    return left.localeCompare(right, undefined, { sensitivity: 'base' }) * factor;
+    return collator.compare(left, right) * factor;
   });
 }
 
@@ -132,12 +138,17 @@ class WorkspaceTreeModel {
   applyMapChanges(changes, entriesMap) {
     const deletePaths = [];
     const upsertPaths = [];
+    const childrenByDirectory = new Map();
 
     changes.forEach((change, pathValue) => {
       if (change.action === 'delete') {
         deletePaths.push(pathValue);
       } else {
         upsertPaths.push(pathValue);
+        const entry = entriesMap.get(pathValue);
+        if (entry?.path && entry.type && isDirectoryEntry(entry)) {
+          childrenByDirectory.set(pathValue, []);
+        }
       }
     });
 
@@ -145,8 +156,19 @@ class WorkspaceTreeModel {
       this.removeEntry(pathValue);
     });
 
+    // Rehome existing children before new siblings to preserve order on collation ties.
+    if (childrenByDirectory.size) {
+      this.entriesByPath.forEach((entry, pathValue) => {
+        childrenByDirectory.get(getEntryParentPath(entry))?.push(pathValue);
+      });
+    }
+
     sortPathsByDepth(upsertPaths).forEach((pathValue) => {
       this.upsertEntry(pathValue, entriesMap.get(pathValue));
+      childrenByDirectory.get(pathValue)?.forEach((childPath) => {
+        const child = this.nodesByPath.get(childPath);
+        if (child) this.attachNode(childPath, child, pathValue);
+      });
     });
 
     sortNodes(this.roots);
@@ -206,10 +228,6 @@ class WorkspaceTreeModel {
 
     this.entriesByPath.set(pathValue, entry);
     this.attachNode(pathValue, node, getEntryParentPath(entry));
-
-    if (node.type === 'directory') {
-      this.rehomeChildren(pathValue);
-    }
   }
 
   detachNode(pathValue, node) {
@@ -245,19 +263,6 @@ class WorkspaceTreeModel {
       siblings.push(node);
     }
     this.nodeParentPathByPath.set(pathValue, parentPath);
-  }
-
-  rehomeChildren(parentPath) {
-    this.entriesByPath.forEach((entry, pathValue) => {
-      if (getEntryParentPath(entry) !== parentPath) {
-        return;
-      }
-
-      const node = this.nodesByPath.get(pathValue);
-      if (node) {
-        this.attachNode(pathValue, node, parentPath);
-      }
-    });
   }
 }
 
