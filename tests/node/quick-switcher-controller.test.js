@@ -271,6 +271,37 @@ test('QuickSwitcherController orders empty results by modified time before recen
   ]);
 });
 
+test('QuickSwitcherController keeps stable ties at the visible cutoff as metadata and recents change', (t) => {
+  installDocumentStub(t);
+  const files = Array.from({ length: 40 }, (_, i) => i + '.md');
+  let metadata = [
+    { path: '0.md', mtimeMs: -1 },
+    { path: '1.md', mtimeMs: 'invalid' },
+    { path: '37.md', mtimeMs: '200' },
+    { path: '38.md', mtimeMs: 300 },
+    { path: '39.md', mtimeMs: 200 },
+  ];
+  let recent = ['0.md', '39.md', '36.md', '35.md'];
+  const controller = new QuickSwitcherController({
+    getFileList: () => files,
+    getFileMetadata: () => metadata,
+    getRecentFiles: () => recent,
+  });
+  controller.renderResults = () => {};
+
+  controller.filterFiles();
+  assert.deepEqual(controller.filteredFiles, [
+    '38.md', '39.md', '37.md', '36.md', '35.md', ...files.slice(1, 26),
+  ]);
+  assert.equal(controller.fileMatchCount, 40);
+  assert.equal(controller.fileResultsTruncated, true);
+
+  metadata = [{ path: '34.md', mtimeMs: 1 }];
+  recent = ['33.md'];
+  controller.filterFiles();
+  assert.deepEqual(controller.filteredFiles, ['34.md', '33.md', ...files.slice(0, 28)]);
+});
+
 test('QuickSwitcherController shows unavailable text search when ripgrep is missing', (t) => {
   const elements = installDocumentStub(t);
 
