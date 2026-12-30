@@ -213,9 +213,13 @@ export function getReactionPickerBounds(card) {
   return { picker, scroll, wrap };
 }
 
-export function overlapsAnchorRange(element, anchor) {
+export function readSourceRange(element) {
   const startLine = parseLineNumber(element?.getAttribute?.('data-source-line'));
   const endLine = parseLineNumber(element?.getAttribute?.('data-source-line-end')) ?? startLine;
+  return { element, startLine, endLine };
+}
+
+export function overlapsAnchorRange({ startLine, endLine }, anchor) {
   if (!startLine || !endLine || !anchor) {
     return false;
   }

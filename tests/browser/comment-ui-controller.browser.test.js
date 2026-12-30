@@ -493,6 +493,38 @@ describe('CommentUiController browser behavior', () => {
     expect(keys).toEqual([controller.getThreadGroups()[0].key]);
   });
 
+  it('reads leaf source ranges once per layout and resolves moved comments in DOM order', () => {
+    const setup = createController();
+    controller = setup.controller;
+    setup.previewElement.innerHTML = `
+      <p data-source-line="invalid" data-source-line-end="6"></p>
+      <div data-source-line="1" data-source-line-end="6">
+        <p data-source-line="3" data-source-line-end="5"></p>
+      </div>
+      <p data-source-line="4"></p>
+      <div class="mermaid-shell" data-source-line="5"></div>
+    `;
+    const leaf = setup.previewElement.querySelector('[data-source-line="3"]');
+    const reads = vi.spyOn(leaf, 'getAttribute');
+    leaf.getBoundingClientRect = () => createRect({ top: 30 });
+    setup.previewElement.querySelector('[data-source-line="4"]').getBoundingClientRect = () => createRect({ top: 40 });
+    setup.previewElement.querySelector('.mermaid-shell').getBoundingClientRect = () => createRect({ top: 50 });
+    const groups = [1, 3, 4, 5].map((line) => ({
+      key: String(line), anchor: { startLine: line, endLine: line },
+    }));
+    const positions = () => controller.previewHoverRegions.map(({ key, rects }) => [key, rects[0].top]);
+
+    controller.renderPreviewLayer(groups);
+    expect(reads.mock.calls).toEqual([['data-source-line'], ['data-source-line-end']]);
+    expect(positions()).toEqual([['3', 30], ['4', 30], ['5', 50]]);
+
+    leaf.dataset.sourceLine = '1';
+    leaf.dataset.sourceLineEnd = '1';
+    controller.renderPreviewLayer(groups);
+    expect(positions()).toEqual([['1', 30], ['4', 40], ['5', 50]]);
+    expect(controller.resolvePreviewTarget(groups[2].anchor).bubbleRect.top).toBe(40);
+  });
+
   it('keeps comment markers in the editor and out of the preview', () => {
     const setup = createController();
     controller = setup.controller;
