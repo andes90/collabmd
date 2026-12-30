@@ -298,8 +298,10 @@ export class WorkspaceSyncClient {
       }
 
       this.events.toArray().forEach((event) => {
+        // The retained history can include folder moves with thousands of paths.
+        if (this.seenEventIds.has(event?.id)) return;
         const normalized = normalizeWorkspaceEvent(event);
-        if (!normalized || this.seenEventIds.has(normalized.id)) {
+        if (!normalized) {
           return;
         }
 
@@ -339,10 +341,7 @@ export class WorkspaceSyncClient {
 
   primeEventCache() {
     this.events.toArray().forEach((event) => {
-      const normalized = normalizeWorkspaceEvent(event);
-      if (normalized) {
-        this.seenEventIds.add(normalized.id);
-      }
+      if (typeof event?.id === 'string') this.seenEventIds.add(event.id);
     });
   }
 

@@ -266,3 +266,45 @@ test('WorkspaceSyncClient disconnect is idempotent', (context) => {
 
   assert.equal(consoleError.mock.callCount(), 0);
 });
+
+test('WorkspaceSyncClient reads only unseen event payloads and skips history on reconnect', () => {
+  const received = [];
+  const client = new WorkspaceSyncClient({ onWorkspaceEvent: (event) => received.push(event) });
+  let reads = 0;
+  const event = (id) => ({
+    id,
+    get workspaceChange() {
+      reads++;
+      return { changedPaths: ['daily.md', 'daily.md'] };
+    },
+  });
+  const observe = () => {
+    client.provider = { disconnect() {}, destroy() {} };
+    client.entries.observe(client.handleEntriesChange);
+    client.events.observe(client.handleEventsChange);
+  };
+  try {
+    observe();
+    client.events.push([event('history'), { id: 1 }, {}]);
+    client._didInitialSync = true;
+    client.primeEventCache();
+    assert.equal(reads, 0);
+    assert.deepEqual(received, []);
+
+    client.events.push([event('a'), event('a'), event('history'), event('b')]);
+    assert.deepEqual(received.map(({ id }) => id), ['a', 'b']);
+    assert.deepEqual(received[0].workspaceChange.changedPaths, ['daily.md']);
+    assert.equal(reads, 2);
+
+    client.disconnect();
+    client.events.push([event('offline')]);
+    observe();
+    client._didInitialSync = true;
+    client.primeEventCache();
+    client.events.push([event('offline'), event('a'), { id: 1 }, event('1')]);
+    assert.deepEqual(received.map(({ id }) => id), ['a', 'b', '1']);
+    assert.equal(reads, 3);
+  } finally {
+    client.destroy();
+  }
+});
