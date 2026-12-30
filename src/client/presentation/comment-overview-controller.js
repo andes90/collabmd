@@ -42,6 +42,7 @@ export class CommentOverviewController {
     this.onOverviewChange = onOverviewChange;
     this.onThreadSelect = onThreadSelect;
     this.overview = { files: [], generatedAt: 0, totalThreadCount: 0 };
+    this.renderedFiles = null;
     this.loading = false;
     this.errorMessage = '';
     this.refreshPromise = null;
@@ -109,6 +110,14 @@ export class CommentOverviewController {
       return;
     }
 
+    // A workspace edit can refresh the timestamp without changing any threads.
+    const files = asArray(this.overview.files);
+    const snapshot = !this.errorMessage && files.length ? JSON.stringify(files) : null;
+    if (snapshot !== null && snapshot === this.renderedFiles) {
+      return;
+    }
+
+    this.renderedFiles = null;
     this.panel.replaceChildren();
     if (this.errorMessage) {
       const error = createOverviewState({
@@ -121,7 +130,7 @@ export class CommentOverviewController {
       return;
     }
 
-    if (this.loading && asArray(this.overview.files).length === 0) {
+    if (this.loading && files.length === 0) {
       const loading = createOverviewState({
         copy: 'Checking the vault for active threads…',
         title: 'Loading comments',
@@ -131,7 +140,6 @@ export class CommentOverviewController {
       return;
     }
 
-    const files = asArray(this.overview.files);
     if (files.length === 0) {
       const empty = createOverviewState({
         copy: 'Open comments from any document will appear here.',
@@ -146,6 +154,7 @@ export class CommentOverviewController {
       fragment.appendChild(this.createFileGroup(file));
     });
     this.panel.appendChild(fragment);
+    this.renderedFiles = snapshot;
   }
 
   createFileGroup(file) {
