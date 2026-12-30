@@ -8,6 +8,7 @@ import {
   normalizeGroupKeys,
   overlapsAnchorRange,
   pointIntersectsRect,
+  readSourceRange,
   serializeGroupKeys,
   toRelativeRect,
 } from './comment-ui-shared.js';
@@ -303,6 +304,16 @@ function ensurePreviewLayer() {
   return markerLayer;
 }
 
+function previewDiagramRanges(previewElement) {
+  return Array.from(previewElement.querySelectorAll('.mermaid-shell, .plantuml-shell'), readSourceRange);
+}
+
+function previewBlockRanges(previewElement) {
+  return Array.from(previewElement.querySelectorAll('[data-source-line]'))
+    .filter(isLeafSourceBlock)
+    .map(readSourceRange);
+}
+
 /** @this {any} */
 function renderPreviewLayer(groups = this.getThreadGroups()) {
   this.ensurePreviewLayer();
@@ -322,10 +333,10 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
   }
 
   const previewRect = this.previewElement.getBoundingClientRect();
+  // Read line attributes once per layout so every group sees the current preview.
   const targetContext = groups.length ? {
-    diagramShells: Array.from(this.previewElement.querySelectorAll('.mermaid-shell, .plantuml-shell')),
-    sourceBlocks: Array.from(this.previewElement.querySelectorAll('[data-source-line]'))
-      .filter((element) => isLeafSourceBlock(element)),
+    diagramShells: previewDiagramRanges(this.previewElement),
+    sourceBlocks: previewBlockRanges(this.previewElement),
   } : undefined;
   const existingHighlights = new Map(
     Array.from(this.previewHighlightLayer?.querySelectorAll('[data-comment-preview-highlight-key]') ?? [])
@@ -423,10 +434,8 @@ function resolvePreviewTarget(anchor, { diagramShells = null, sourceBlocks = nul
     return null;
   }
 
-  const diagramShell = (diagramShells ?? Array.from(
-    this.previewElement.querySelectorAll('.mermaid-shell, .plantuml-shell'),
-  ))
-    .find((element) => overlapsAnchorRange(element, anchor));
+  const diagramShell = (diagramShells ?? previewDiagramRanges(this.previewElement))
+    .find((range) => overlapsAnchorRange(range, anchor))?.element;
   if (diagramShell) {
     const rect = diagramShell.getBoundingClientRect();
     return {
@@ -436,9 +445,10 @@ function resolvePreviewTarget(anchor, { diagramShells = null, sourceBlocks = nul
     };
   }
 
-  const candidates = (sourceBlocks ?? Array.from(this.previewElement.querySelectorAll('[data-source-line]'))
-    .filter((element) => isLeafSourceBlock(element)))
-    .filter((element) => overlapsAnchorRange(element, anchor));
+  const candidates = [];
+  for (const range of sourceBlocks ?? previewBlockRanges(this.previewElement)) {
+    if (overlapsAnchorRange(range, anchor)) candidates.push(range.element);
+  }
 
   if (anchor.kind === 'text' && anchor.quote) {
     const matches = candidates
