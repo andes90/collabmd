@@ -19,3 +19,64 @@ describe('GitDiffViewController draw.io summaries', () => {
     expect(markup).toContain('~1');
   });
 });
+
+describe('GitDiffViewController stacked commit selection', () => {
+  it('tracks live section positions and preserves focus across scrolls', ({ onTestFinished }) => {
+    const controller = new GitDiffViewController();
+    const files = Array.from({ length: 128 }, (_, i) => ({ path: `doc-${i}.md`, status: 'added', hunks: [] }));
+    controller.data = { files };
+    controller.isActive = true;
+    controller.source = 'commit';
+    controller.layoutMode = 'stacked';
+    controller.setActiveFilePath(files[0].path);
+    controller.collapsedFiles = new Set(files.slice(1).map((file) => file.path));
+    controller.scrollContainer = document.createElement('div');
+    controller.content = document.createElement('div');
+    controller.scrollContainer.append(controller.content);
+    document.body.append(controller.scrollContainer);
+
+    onTestFinished(() => controller.scrollContainer.remove());
+    controller.scrollContainer.getBoundingClientRect = () => ({ top: 20 });
+    let reads = 0;
+    let scrollTop = 0;
+    const render = () => {
+      controller.render();
+      const sections = controller.content.querySelectorAll('[data-diff-section-path]');
+      sections.forEach((section, index) => {
+        section.getBoundingClientRect = () => {
+          reads++;
+          return { top: 240 + index * 50 - scrollTop };
+        };
+      });
+      return sections;
+    };
+    const select = (offset, index) => {
+      scrollTop = offset;
+      reads = 0;
+      controller.handleScrollSelection();
+      expect(reads).toBeLessThanOrEqual(7);
+      expect(controller.getCurrentFile()).toBe(files[index]);
+      expect(controller.activeFilePath).toBe(files[index].path);
+      const active = controller.content.querySelectorAll('.diff-commit-section.active, .diff-index-item.active');
+      expect(active).toHaveLength(2);
+      expect(active[0].getAttribute('aria-current')).toBe('true');
+      expect(active[0].dataset.diffIndexPath).toBe(files[index].path);
+      expect(active[1].dataset.diffSectionPath).toBe(files[index].path);
+    };
+    const sections = render();
+    const first = controller.content.querySelector('.diff-index-item');
+    first.focus();
+    select(0, 0);
+    const last = 100 + 127 * 50;
+    select(last, 127);
+    expect(document.activeElement).toBe(first);
+    expect(first.getAttribute('aria-current')).toBe('false');
+    sections[127].getBoundingClientRect = () => ({ top: 141 });
+    select(last, 126);
+    select(0, 0);
+    render();
+    select(100 + 64 * 50, 64);
+    controller.hide();
+    expect(controller.scrollTargets).toBeNull();
+  });
+});

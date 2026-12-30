@@ -450,6 +450,7 @@ export class GitDiffViewController {
     this.collapsedFiles = new Set();
     this.fileLoadPromises = new Map();
     this.renderVersion = 0;
+    this.scrollTargets = null;
     this.excalidrawPreviewPayloads = new Map();
     this.excalidrawPreviewCounter = 0;
     this.drawioPreviewPayloads = new Map();
@@ -591,6 +592,7 @@ export class GitDiffViewController {
 
   hide() {
     this.renderVersion += 1;
+    this.scrollTargets = null;
     this.isActive = false;
     this.page?.classList.add('hidden');
     if (this.content) {
@@ -783,6 +785,7 @@ export class GitDiffViewController {
       return;
     }
     this.renderVersion += 1;
+    this.scrollTargets = null;
     this.page?.classList.remove('hidden');
     if (this.content) {
       // pi-lens-ignore: ast-grep:no-inner-html-js
@@ -797,6 +800,7 @@ export class GitDiffViewController {
       return;
     }
     this.renderVersion += 1;
+    this.scrollTargets = null;
     this.page?.classList.remove('hidden');
     if (this.content) {
       // pi-lens-ignore: ast-grep:no-inner-html-js
@@ -1668,50 +1672,42 @@ export class GitDiffViewController {
       return;
     }
 
-    const sections = Array.from(this.content.querySelectorAll?.('[data-diff-section-path]') ?? []);
-    if (sections.length === 0) {
-      return;
+    // Both lists follow the file order for the lifetime of this render. The
+    // painted selection can lag currentIndex while a file request is pending.
+    if (!this.scrollTargets) {
+      const sections = Array.from(this.content.querySelectorAll('[data-diff-section-path]'));
+      this.scrollTargets = {
+        sections,
+        items: this.content.querySelectorAll('[data-diff-index-path]'),
+        selected: sections.findIndex((section) => section.classList.contains('active')),
+      };
+    }
+    const { sections, items, selected } = this.scrollTargets;
+    if (!sections.length) return;
+
+    // Stacked sections are vertically ordered. Read live positions so expanded
+    // files, diagrams and viewport changes need no geometry invalidation.
+    const threshold = this.scrollContainer.getBoundingClientRect().top + 120;
+    let index = 0;
+    let end = sections.length;
+    while (index + 1 < end) {
+      const mid = Math.floor((index + end) / 2);
+      if (sections[mid].getBoundingClientRect().top <= threshold) index = mid;
+      else end = mid;
     }
 
-    const containerRect = this.scrollContainer.getBoundingClientRect?.();
-    if (!containerRect) {
-      return;
-    }
-
-    const threshold = containerRect.top + 120;
-    let nextPath = null;
-    for (const section of sections) {
-      const rect = section.getBoundingClientRect?.();
-      if (!rect) {
-        continue;
-      }
-      const sectionPath = section.getAttribute?.('data-diff-section-path');
-      if (!sectionPath) {
-        continue;
-      }
-      if (rect.top <= threshold) {
-        nextPath = sectionPath;
-      } else if (!nextPath) {
-        nextPath = sectionPath;
-        break;
-      } else {
-        break;
-      }
-    }
-
-    if (nextPath && nextPath !== this.activeFilePath) {
-      this.setActiveFilePath(nextPath);
-      for (const section of sections) {
-        section.classList.toggle('active', section.getAttribute('data-diff-section-path') === nextPath);
-      }
-      const indexItems = this.content.querySelectorAll?.('[data-diff-index-path]') ?? [];
-      for (const item of indexItems) {
-        const active = item.getAttribute('data-diff-index-path') === nextPath;
-        item.classList.toggle('active', active);
-        item.setAttribute('aria-current', String(active));
-      }
-      this.syncToolbar();
-    }
+    const nextPath = sections[index].getAttribute('data-diff-section-path');
+    if (!nextPath || nextPath === this.activeFilePath) return;
+    this.currentIndex = index;
+    this.activeFilePath = nextPath;
+    sections[selected]?.classList.remove('active');
+    items[selected]?.classList.remove('active');
+    items[selected]?.setAttribute('aria-current', 'false');
+    sections[index].classList.add('active');
+    items[index].classList.add('active');
+    items[index].setAttribute('aria-current', 'true');
+    // The stacked toolbar shows commit totals independently of selection.
+    this.scrollTargets.selected = index;
   }
 
   async loadCurrentFile({ forceFullPatch = false } = {}) {
@@ -1935,6 +1931,7 @@ export class GitDiffViewController {
     }
 
     const version = ++this.renderVersion;
+    this.scrollTargets = null;
     this.excalidrawPreviewPayloads.clear();
     this.drawioPreviewPayloads.clear();
 
