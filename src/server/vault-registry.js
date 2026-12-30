@@ -37,6 +37,7 @@ function buildVaultContext(def, { config, testControls }) {
     workspaceStateSynchronizer: () => context.fileSystemSyncService?.flushPendingChanges?.(),
   });
   const gitService = new GitService({
+    authorNameFromUser: config.git?.authorNameFromUser,
     commandEnv: config.git?.commandEnv,
     enabled: config.gitEnabled,
     vaultDir: def.dir,

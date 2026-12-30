@@ -334,7 +334,11 @@ export const gitFeature = {
         case 'reset-file':
           return await this.gitApiClient.resetFile({ path: payload.path, requestId });
         case 'commit':
-          return await this.gitApiClient.commit({ message: payload.message, requestId });
+          return await this.gitApiClient.commit({
+            message: payload.message,
+            requestId,
+            userName: this.getStoredUserName?.() ?? null,
+          });
         default:
           throw new Error(`Unsupported git action: ${actionName}`);
       }

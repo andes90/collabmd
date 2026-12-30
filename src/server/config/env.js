@@ -351,6 +351,8 @@ function loadGitConfig(overrides = {}, { vaultRepoUrls = [] } = {}) {
     ?? process.env.GIT_AUTHOR_EMAIL
     ?? process.env.GIT_COMMITTER_EMAIL,
   );
+  const authorNameFromUser = overrides.authorNameFromUser
+    ?? normalizeOptionalString(process.env.COLLABMD_GIT_AUTHOR_NAME_FROM_USER)?.toLowerCase() === 'true';
   const sshPrivateKeyFile = resolveOptionalPath(
     remoteOverrides.sshPrivateKeyFile
     ?? process.env.COLLABMD_GIT_SSH_PRIVATE_KEY_FILE,
@@ -373,6 +375,7 @@ function loadGitConfig(overrides = {}, { vaultRepoUrls = [] } = {}) {
 
   return {
     cleanup: overrides.cleanup ?? null,
+    authorNameFromUser,
     commandEnv: overrides.commandEnv ?? null,
     enabled,
     identity: {
