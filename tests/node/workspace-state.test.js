@@ -6,7 +6,9 @@ import { tmpdir } from 'node:os';
 
 import { createWorkspaceChange } from '../../src/domain/workspace-change.js';
 import {
+  createWorkspaceEntry,
   createWorkspaceStateSnapshot,
+  createWorkspaceTree,
   deriveIncrementalWorkspaceState,
   deriveNextWorkspaceStateForApiMutation,
   detectWorkspaceStateChange,
@@ -60,6 +62,18 @@ test('Workspace State scan builds entries, metadata, and derived file lists', as
   assert.equal(Number.isFinite(state.entries.get('docs/guide.md')?.mtimeMs), true);
   assert.equal(state.scannedAt, 1);
   assert.equal(state.vaultFileCount, 4);
+});
+
+test('Workspace snapshots and trees preserve locale order and stable case and accent ties', () => {
+  const files = ['東京.md', 'Résumé.md', 'Guide.md', 'resume.md', 'guide.md', 'Öl.md', 'آب.md'];
+  const entries = new Map(files.map((path) => [path, createWorkspaceEntry(path, 'file')]));
+  entries.set('z-folder', createWorkspaceEntry('z-folder', 'directory'));
+  const expected = files.toSorted((left, right) => left.localeCompare(right, undefined, { sensitivity: 'base' }));
+
+  const snapshot = createWorkspaceStateSnapshot(entries);
+  assert.deepEqual(snapshot.filePaths, expected);
+  assert.deepEqual(snapshot.markdownPaths, expected);
+  assert.deepEqual(createWorkspaceTree(entries).map((node) => node.path), ['z-folder', ...expected]);
 });
 
 test('Workspace State derives API mutation snapshots with ancestor directories', async (t) => {

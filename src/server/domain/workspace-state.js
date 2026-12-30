@@ -5,10 +5,11 @@ import { createWorkspaceChange, createEmptyWorkspaceChange, uniquePaths } from '
 import { mapWithConcurrency } from '../shared/async-utils.js';
 
 const WORKSPACE_SCAN_CONCURRENCY = 8;
+const workspacePathCollator = new Intl.Collator(undefined, { sensitivity: 'base' });
 let workspaceSnapshotRevision = 0;
 
 export function compareWorkspacePaths(left = '', right = '') {
-  return String(left).localeCompare(String(right), undefined, { sensitivity: 'base' });
+  return workspacePathCollator.compare(String(left), String(right));
 }
 
 export function normalizeWorkspacePath(pathValue = '') {
@@ -132,7 +133,7 @@ function sortDirectoryEntries(entries = []) {
     const rightKind = getDirectoryEntryKind(right);
     if (leftKind === 'directory' && rightKind !== 'directory') return -1;
     if (leftKind !== 'directory' && rightKind === 'directory') return 1;
-    return String(left.name ?? '').localeCompare(String(right.name ?? ''), undefined, { sensitivity: 'base' });
+    return compareWorkspacePaths(left.name ?? '', right.name ?? '');
   });
 }
 
@@ -340,7 +341,7 @@ function compareWorkspaceTreeNodes(left = {}, right = {}) {
     return 1;
   }
 
-  return String(left.name ?? '').localeCompare(String(right.name ?? ''), undefined, { sensitivity: 'base' });
+  return compareWorkspacePaths(left.name ?? '', right.name ?? '');
 }
 
 function sortWorkspaceTree(nodes = []) {
