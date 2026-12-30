@@ -218,6 +218,41 @@ test('WorkspaceSyncClient preserves file modification times in tree nodes', () =
   client.ydoc.destroy();
 });
 
+test('WorkspaceSyncClient rehomes existing children in one pass before adding siblings in a batch', () => {
+  const client = new WorkspaceSyncClient();
+  const model = client.treeModel;
+  let reads = 0;
+  const tree = model.reset({
+    'other.md': {
+      name: 'other.md',
+      get path() { reads += 1; return 'other.md'; },
+      type: 'file',
+    },
+    'a/note.md': { name: 'note.md', path: 'a/note.md', type: 'file' },
+    'b/sub/guide.md': { name: 'guide.md', path: 'b/sub/guide.md', type: 'file' },
+  });
+  const note = tree.find((node) => node.path === 'a/note.md');
+  const guide = tree.find((node) => node.path === 'b/sub/guide.md');
+  reads = 0;
+
+  client._didInitialSync = true;
+  client.entries.observe(client.handleEntriesChange);
+  client.ydoc.transact(() => {
+    client.entries.set('a/Note.md', { name: 'Note.md', path: 'a/Note.md', type: 'file' });
+    for (const path of ['b/sub', 'b', 'a']) {
+      client.entries.set(path, { name: path.split('/').at(-1), path, type: 'directory' });
+    }
+  });
+
+  assert.deepEqual(tree.map((node) => node.path), ['a', 'b', 'other.md']);
+  assert.deepEqual(tree[0].children.map((node) => node.path), ['a/note.md', 'a/Note.md']);
+  assert.equal(tree[0].children[0], note);
+  assert.equal(tree[1].children[0].children[0], guide);
+  assert.ok(reads <= 1, 'unrelated paths should be read at most once per batch');
+  client.entries.unobserve(client.handleEntriesChange);
+  client.destroy();
+});
+
 test('WorkspaceSyncClient disconnect is idempotent', (context) => {
   const client = new WorkspaceSyncClient();
   const consoleError = context.mock.method(console, 'error');
