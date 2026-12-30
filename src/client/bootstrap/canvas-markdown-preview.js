@@ -40,6 +40,8 @@ export function createCanvasMarkdownPreview({
     plantUmlRenderClient: vaultApiClient,
     onBeforeRenderCommit: () => embeds.forEach((embed) => embed.detachForCommit?.()),
     onAfterRenderCommit: (_element, stats) => {
+      // Card edits replace the preview, so its compiler worker has no more work.
+      if (!renderer.renderExecutor.hasPendingJob()) renderer.renderExecutor.reset('Card rendered');
       highlighting.refresh(previewElement, getTheme());
       embeds.forEach((embed) => embed.reconcileEmbeds(previewElement, stats));
       previewElement.querySelectorAll('[data-task-checkbox]').forEach((input) => { input.disabled = true; });

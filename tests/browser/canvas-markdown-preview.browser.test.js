@@ -2,12 +2,39 @@ import { afterEach, expect, it, vi } from 'vitest';
 import mermaid from 'mermaid';
 import { DiagramChrome } from '../../src/client/application/diagram-chrome.js';
 import { MermaidPreviewHydrator } from '../../src/client/application/mermaid-preview-hydrator.js';
+import { createCanvasMarkdownPreview } from '../../src/client/bootstrap/canvas-markdown-preview.js';
 import { CanvasEditorView } from '../../src/client/presentation/canvas-editor-view.js';
 
 afterEach(() => {
   vi.restoreAllMocks();
   document.body.replaceChildren();
   document.body.className = '';
+});
+
+it('releases the card worker after rendering and keeps the preview interactive', async () => {
+  const terminate = vi.spyOn(Worker.prototype, 'terminate');
+  const onOpenFile = vi.fn();
+  const container = document.createElement('div');
+  container.className = 'canvas-card-content';
+  document.body.append(container);
+  const preview = createCanvasMarkdownPreview({
+    container,
+    getFileList: () => ['notes/Guide.md'],
+    getTheme: () => 'light',
+    markdownText: '[[Guide]]',
+    onOpenFile,
+    sourceFilePath: 'board.canvas',
+  });
+  try {
+    await vi.waitFor(() => expect(container.querySelector('.wiki-link')).toBeTruthy(), { timeout: 5000 });
+    expect(terminate).toHaveBeenCalledTimes(1);
+    preview.applyTheme('dark');
+    container.querySelector('.wiki-link').click();
+    expect(onOpenFile).toHaveBeenCalledWith('notes/Guide.md', '');
+  } finally {
+    preview.destroy();
+  }
+  expect(terminate).toHaveBeenCalledTimes(1);
 });
 
 it('renders simultaneous card diagrams independently even within the same millisecond', async () => {
