@@ -533,6 +533,37 @@ describe('File explorer reveal behavior', () => {
     expect(controller.flatFiles).toEqual(['live.md']);
   });
 
+  it('mounts large file lists on demand for focus, reveal and search', () => {
+    document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
+    const controller = new FileExplorerController({});
+    controller.view.initialize();
+    const files = Array.from({ length: 2000 }, (_, i) => ({
+      name: `note-${i}.md`, path: `note-${i}.md`, type: 'file',
+    }));
+    controller.setTree(files);
+    const item = (i) => document.querySelector(`[data-path="note-${i}.md"]`);
+    expect(controller.flatFiles).toHaveLength(files.length);
+    expect(document.querySelectorAll('.file-tree-item').length).toBeLessThan(150);
+    expect(item(40)).toBeNull();
+    item(39).focus();
+    expect(item(40)).not.toBeNull();
+    expect(item(1000)).toBeNull();
+    controller.setThreadCounts(new Map([['note-1000.md', 2]]));
+    controller.revealFile('note-1000.md');
+    expect(item(1000).classList.contains('active')).toBe(true);
+    expect(item(1000).dataset.threadCount).toBe('2');
+    const batch = item(1000).parentElement;
+    controller.view.unmountBatch(batch);
+    expect(item(1000)).not.toBeNull();
+    controller.setActiveFile('note-1.md');
+    controller.view.unmountBatch(batch);
+    expect(item(1000)).toBeNull();
+    controller.state.setSearchQuery('note-1000.md');
+    controller.renderTree();
+    expect(item(1000)).not.toBeNull();
+    expect(controller.view.fileBatches.size).toBe(0);
+  });
+
   it('keeps focused rows and search results on timestamp updates while refreshing quick-switcher metadata', () => {
     document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
     const controller = new FileExplorerController({});

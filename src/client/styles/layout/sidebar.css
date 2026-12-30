@@ -328,6 +328,11 @@ body.is-file-tree-dragging .file-tree-root-drop-zone {
   color: var(--color-danger);
 }
 
+.file-tree-batch:empty {
+  --file-count: 0;
+  height: calc(var(--file-count) * var(--control-h-sm));
+}
+
 .file-tree-item {
   position: relative;
   display: flex;
@@ -348,7 +353,8 @@ body.is-file-tree-dragging .file-tree-root-drop-zone {
   user-select: none;
   text-overflow: ellipsis;
   content-visibility: auto;
-  contain-intrinsic-size: auto var(--control-h-sm);
+  /* The intrinsic content box excludes the row’s block padding. */
+  contain-intrinsic-block-size: auto calc(var(--control-h-sm) - 2 * var(--space-1));
   transition: background var(--transition-interactive), color var(--transition-interactive);
   font-family: var(--font-body);
   font-size: var(--text-ui-sm);

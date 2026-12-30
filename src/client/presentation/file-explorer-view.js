@@ -30,6 +30,8 @@ const MOBILE_LONG_PRESS_DELAY_MS = 420;
 const MOBILE_LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 const DRAG_AUTO_EXPAND_DELAY_MS = 700;
 const SEARCH_RESULT_LIMIT = 80;
+const FILE_BATCH_SIZE = 40;
+const FILE_BATCH_THRESHOLD = 200;
 export const FILE_TREE_SEARCH_DEBOUNCE_MS = 150;
 
 function createMenuFilterInput({ container, itemSelector, placeholder, skipLabels = [] }) {
@@ -86,6 +88,15 @@ export class FileExplorerView {
     this.renderedDirectoryWrappers = new Map();
     this.renderedChildContainers = new Map();
     this.renderedFileItems = new Map();
+    this.fileBatches = new Map();
+    this.batchObserver = typeof IntersectionObserver === 'function'
+      ? new IntersectionObserver((entries) => {
+        for (const entry of entries) {
+          if (entry.isIntersecting) this.mountBatch(entry.target);
+          else this.unmountBatch(entry.target);
+        }
+      }, { root: this.treeContainer, rootMargin: '600px 0px' })
+      : null;
     this.lastRenderMode = 'tree';
     this.longPressTimer = 0;
     this.longPressContext = null;
@@ -154,6 +165,12 @@ export class FileExplorerView {
       this.handleSearchInput(event.target.value);
     });
 
+    this.treeContainer?.addEventListener('focusin', ({ target }) => {
+      // Keep native Tab and Shift+Tab traversal continuous across batch boundaries.
+      const group = target.parentElement;
+      this.mountBatch(target.nextElementSibling ?? group?.nextElementSibling);
+      this.mountBatch(target.previousElementSibling ?? group?.previousElementSibling);
+    });
     this.treeContainer?.addEventListener('click', (event) => {
       this.handleTreeClick(event);
     });
@@ -346,6 +363,7 @@ export class FileExplorerView {
   }
 
   revealFile(filePath) {
+    this.mountFileBatch(filePath);
     this.renderedFileItems.get(filePath)?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -355,6 +373,7 @@ export class FileExplorerView {
       return true;
     }
 
+    this.mountFileBatch(filePath);
     const fileItem = this.renderedFileItems.get(filePath);
     fileItem?.classList.add('active');
     return Boolean(fileItem);
@@ -515,13 +534,56 @@ export class FileExplorerView {
   }
 
   resetTreeIndexes() {
+    this.batchObserver?.disconnect();
+    this.fileBatches.clear();
     this.renderedDirectoryWrappers.clear();
     this.renderedChildContainers.clear();
     this.renderedFileItems.clear();
   }
 
+  mountFileBatch(path) {
+    if (this.renderedFileItems.has(path)) return;
+    for (const [placeholder, batch] of this.fileBatches) {
+      if (batch.nodes.some((node) => node.path === path)) {
+        this.mountBatch(placeholder);
+        return;
+      }
+    }
+  }
+
+  mountBatch(placeholder) {
+    const batch = this.fileBatches.get(placeholder);
+    if (!batch || placeholder.childElementCount) return;
+    this.renderNodes(batch.nodes, placeholder, { depth: batch.depth });
+  }
+
+  unmountBatch(placeholder) {
+    const batch = this.fileBatches.get(placeholder);
+    if (!batch || !placeholder.childElementCount
+      || placeholder.querySelector('.active, :focus, .is-dragging')) return;
+    for (const node of batch.nodes) this.renderedFileItems.delete(node.path);
+    placeholder.replaceChildren();
+  }
+
   renderNodes(nodes, container, { activeFilePath, depth, expandedDirs }) {
-    for (const node of nodes) {
+    for (let index = 0; index < nodes.length; index++) {
+      const node = nodes[index];
+      // Keep folders and both ends of the file list keyboard-accessible. Reserve
+      // space for offscreen runs of files until scrolling or a reveal needs them.
+      if (this.batchObserver && nodes.length > FILE_BATCH_THRESHOLD && index >= FILE_BATCH_SIZE
+        && index + FILE_BATCH_SIZE < nodes.length && node.type !== 'directory' && index % FILE_BATCH_SIZE === 0) {
+        const batch = nodes.slice(index, index + FILE_BATCH_SIZE);
+        if (batch.every((item) => item.type !== 'directory' && item.path !== activeFilePath)) {
+          const placeholder = document.createElement('div');
+          placeholder.className = 'file-tree-batch';
+          placeholder.style.setProperty('--file-count', batch.length);
+          this.fileBatches.set(placeholder, { nodes: batch, depth });
+          this.batchObserver.observe(placeholder);
+          container.appendChild(placeholder);
+          index += batch.length - 1;
+          continue;
+        }
+      }
       if (node.type === 'directory') {
         container.appendChild(this.createDirectoryItem(node, {
           activeFilePath,
@@ -629,6 +691,12 @@ export class FileExplorerView {
 
   clearRenderedDescendants(parentPath) {
     const prefix = `${parentPath}/`;
+    for (const [placeholder, batch] of this.fileBatches) {
+      if (batch.nodes[0].path.startsWith(prefix)) {
+        this.batchObserver.unobserve(placeholder);
+        this.fileBatches.delete(placeholder);
+      }
+    }
     Array.from(this.renderedDirectoryWrappers.keys()).forEach((pathValue) => {
       if (pathValue.startsWith(prefix)) {
         this.renderedDirectoryWrappers.delete(pathValue);
