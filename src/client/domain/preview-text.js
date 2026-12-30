@@ -93,10 +93,19 @@ const delimiters = { bold: '**', italic: '_', strike: '~~', code: '`' };
 
 export function inlineContent(model, rendered = model.text) {
   const content = [];
+  // projectInline visits outer marks before their children and emits runs in order.
+  const active = [];
+  let nextMark = 0;
   for (const run of model.runs) {
+    while (active.at(-1)?.to < run.to) active.pop();
+    while (model.marks[nextMark]?.from <= run.from) {
+      const mark = model.marks[nextMark++];
+      if (mark.to >= run.to) active.push(mark);
+    }
     const raw = model.raw.slice(run.start, run.end);
-    const marks = model.marks.filter((mark) => mark.from <= run.from && mark.to >= run.to)
-      .map((mark) => ({ type: markNames[mark.tag], attrs: { delimiter: model.raw.slice(mark.start, mark.left) } }));
+    const marks = active.map((mark) => ({
+      type: markNames[mark.tag], attrs: { delimiter: model.raw.slice(mark.start, mark.left) },
+    }));
     if (run.value === '\n' && raw !== '\n') {
       content.push({ type: 'hardBreak', attrs: { raw }, marks });
     } else if (run.link || raw !== run.value) {
