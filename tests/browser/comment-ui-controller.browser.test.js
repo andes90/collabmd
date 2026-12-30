@@ -147,6 +147,55 @@ describe('CommentUiController browser behavior', () => {
     });
   });
 
+  it('preserves unchanged drawer items and opens the latest anchor after source edits', () => {
+    const setup = createController();
+    controller = setup.controller;
+    const thread = {
+      anchor: { endIndex: 8, endLine: 2, quote: 'Note', startIndex: 4, startLine: 2 },
+      id: 'thread-1',
+      messages: [{ body: 'Existing message', createdAt: 1, id: 'message-1', userName: 'Alice' }],
+    };
+    controller.setThreads([thread]);
+    controller.setDrawerOpen(true);
+    const item = setup.commentsDrawer.querySelector('.comments-drawer-item');
+    item.focus();
+
+    const shifted = structuredClone(thread);
+    shifted.anchor.startIndex += 3;
+    shifted.anchor.endIndex += 3;
+    controller.setThreads([shifted]);
+
+    expect(setup.commentsDrawer.querySelector('.comments-drawer-item')).toBe(item);
+    expect(document.activeElement).toBe(item);
+    item.click();
+    expect(controller.activeCard.anchor).toEqual(shifted.anchor);
+    expect(item.classList.contains('is-active')).toBe(true);
+  });
+
+  it('refreshes changed drawer previews and removes resolved groups', () => {
+    const setup = createController();
+    controller = setup.controller;
+    const thread = {
+      anchor: { endLine: 2, quote: 'Note', startLine: 2 },
+      id: 'thread-1',
+      messages: [{ body: 'Original', createdAt: 1, id: 'message-1', userName: 'Alice' }],
+    };
+    controller.setThreads([thread]);
+    controller.setDrawerOpen(true);
+    const item = () => setup.commentsDrawer.querySelector('.comments-drawer-item');
+
+    thread.messages[0].body = 'Updated';
+    controller.setThreads([thread]);
+    expect(item().querySelector('.comments-drawer-item-preview').textContent).toBe('Updated');
+    thread.messages.push({ ...thread.messages[0], id: 'message-2', userName: 'Bob' });
+    controller.setThreads([thread]);
+    expect(item().textContent).toContain('Bob');
+    expect(item().textContent).toContain('2 messages');
+    controller.setThreads([]);
+    expect(item()).toBeNull();
+    expect(controller.commentsDrawerEmpty.classList.contains('hidden')).toBe(false);
+  });
+
   it('closes the comments drawer after opening a thread on mobile', () => {
     const setup = createController({ isMobile: true });
     controller = setup.controller;

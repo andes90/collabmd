@@ -69,54 +69,73 @@ function renderDrawer() {
     return;
   }
 
-  this.commentsDrawerList.replaceChildren();
+  const list = this.commentsDrawerList;
+  const items = Array.from(list.children);
   const groups = this.getThreadGroups();
   this.commentsDrawerEmpty?.classList.toggle('hidden', groups.length > 0);
-  if (groups.length === 0) {
-    return;
-  }
+  items.slice(groups.length).forEach((item) => item.remove());
 
-  const fragment = document.createDocumentFragment();
-  groups.forEach((group) => {
+  groups.forEach((group, index) => {
     const latestMessage = getLatestGroupMessage(group);
     const messageCount = group.threads.reduce(
       (count, thread) => count + (Array.isArray(thread.messages) ? thread.messages.length : 0),
       0,
     );
-    const button = createCommentOverviewThread({
+    const preview = {
       authorName: latestMessage?.userName || group.threads[0]?.createdByName || 'Anonymous',
+      lineLabel: formatAnchorLabel(group.anchor),
+      messageCount,
+      previewBody: latestMessage?.body || '',
+      quote: group.anchor?.quote || group.anchor?.excerpt || 'Source anchored comment',
+      timestamp: latestMessage?.createdAt,
+    };
+    // Source edits can move an anchor without changing its visible Markdown preview.
+    const existing = items[index];
+    const active = this.activeCard?.groupKey === group.key;
+    if (
+      existing?.commentGroup?.key === group.key
+      && Object.keys(preview).every((key) => existing.commentPreview[key] === preview[key])
+    ) {
+      existing.commentGroup = group;
+      existing.classList.toggle('is-active', active);
+      return;
+    }
+
+    const button = createCommentOverviewThread({
+      ...preview,
       buttonClassName: 'comment-overview-thread comments-drawer-item',
       footerClassName: 'comment-overview-thread-footer comments-drawer-item-footer',
       headerClassName: 'comment-overview-thread-header comments-drawer-item-header',
       lineClassName: 'comment-overview-thread-line comments-drawer-item-title',
-      lineLabel: formatAnchorLabel(group.anchor),
-      messageCount,
-      previewBody: latestMessage?.body || '',
       previewClassName: 'comment-markdown comment-overview-thread-preview comments-drawer-item-preview',
-      quote: group.anchor?.quote || group.anchor?.excerpt || 'Source anchored comment',
       quoteClassName: 'comment-overview-thread-quote comments-drawer-item-quote',
-      timestamp: latestMessage ? this.formatTimestamp(latestMessage.createdAt) : '',
+      timestamp: this.formatTimestamp(preview.timestamp),
     });
-    button.classList.toggle('is-active', this.activeCard?.groupKey === group.key);
+    button.commentGroup = group;
+    button.commentPreview = preview;
+    button.classList.toggle('is-active', active);
     button.addEventListener('pointerdown', (event) => {
       event.preventDefault();
     });
     button.addEventListener('click', () => {
-      this.onNavigateToLine?.(group.anchor?.startLine ?? 1);
+      const currentGroup = button.commentGroup;
+      this.onNavigateToLine?.(currentGroup.anchor?.startLine ?? 1);
       if (this.mobileBreakpointQuery?.matches) {
         this.setDrawerOpen(false);
       }
-      this.openThreadGroup(group, {
-        anchor: group.anchor,
+      this.openThreadGroup(currentGroup, {
+        anchor: currentGroup.anchor,
         origin: 'editor',
-        sourceRect: this.session?.getCommentAnchorClientRect?.(group.anchor)
+        sourceRect: this.session?.getCommentAnchorClientRect?.(currentGroup.anchor)
           ?? button.getBoundingClientRect(),
       });
     });
-    fragment.appendChild(button);
+    if (existing) {
+      existing.replaceWith(button);
+    } else {
+      list.appendChild(button);
+    }
   });
-
-  this.commentsDrawerList.appendChild(fragment);
 }
 
 /** @this {CommentUiRenderContext} */
