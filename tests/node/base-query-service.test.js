@@ -125,6 +125,44 @@ test('Base row cache preserves reused rows while overlapping builds change membe
   assert.equal(nextSnapshot.rowsByPath.get('source.md').file.links[0].exists, true);
 });
 
+test('Unsorted Base views stop at the matching row limit without truncating property values', async (t) => {
+  const paths = ['a.md', 'b-match.md', 'c-match.md', 'd-match.md'];
+  const service = new BaseQueryService({
+    maxResultRows: 2,
+    vaultFileStore: {
+      scanWorkspaceState: async () => createBaseSnapshot(paths),
+      readMarkdownFile: async () => '# Note',
+    },
+  });
+  const evaluateRow = t.mock.method(service, 'createRowQueryContext');
+  const source = 'views:\n  - type: table\n    order: [file.path]\n    limit: 1';
+  const result = await service.query({ search: 'match', source });
+  assert.deepEqual(result.rows.map((row) => row.path), ['b-match.md']);
+  assert.equal(evaluateRow.mock.callCount(), 2);
+
+  evaluateRow.mock.resetCalls();
+  const capped = await service.query({ source: '' });
+  assert.deepEqual(capped.rows.map((row) => row.path), paths.slice(0, 2));
+  assert.equal(evaluateRow.mock.callCount(), 2);
+
+  const { values } = await service.propertyValues({ propertyId: 'file.path', source });
+  assert.deepEqual(values.map((entry) => entry.text), paths);
+});
+
+test('Limited Base queries still report expression errors beyond the returned rows', async () => {
+  const service = new BaseQueryService({
+    maxResultRows: 1,
+    vaultFileStore: {
+      scanWorkspaceState: async () => createBaseSnapshot(['a.md', 'b.md']),
+      readMarkdownFile: async () => '# Note',
+    },
+  });
+  const expression = 'if(file.path == "a.md", true, missing())';
+  for (const source of [`filters: ${expression}`, `formulas:\n  check: ${expression}`]) {
+    await assert.rejects(service.query({ source }), /Unknown function: missing/);
+  }
+});
+
 test('Base sorted result limits preserve ranking and path ties for different input orders', async () => {
   const paths = Array.from({ length: 180 }, (_, index) => `note-${String(index).padStart(3, '0')}.md`);
   for (const order of ['ascending', 'descending', 'mixed']) {

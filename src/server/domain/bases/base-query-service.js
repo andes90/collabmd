@@ -193,9 +193,9 @@ export class BaseQueryService {
     evaluatedPropertyIds,
     snapshot,
     search = '',
+    stopAfter = null,
     thisFile,
   }) {
-    // ponytail: retain matching rows for one native sort; use bounded selection if heap profiles require it.
     const rows = [];
 
     const filePaths = snapshot.filePaths ?? [];
@@ -233,6 +233,7 @@ export class BaseQueryService {
         }
 
         rows.push(candidateRow);
+        if (rows.length === stopAfter) return rows;
       }
 
       if (chunkEnd < filePaths.length) {
@@ -334,20 +335,27 @@ export class BaseQueryService {
 
     const astCache = new Map();
     const sortChain = buildSortChain(context.activeView);
-    const requestedLimit = Number.isInteger(context.activeView.limit) && context.activeView.limit > 0
-      ? context.activeView.limit
+    let limit = Number.isInteger(this.maxResultRows) && this.maxResultRows > 0
+      ? this.maxResultRows
       : null;
+    if (Number.isInteger(context.activeView.limit) && context.activeView.limit > 0) {
+      limit = Math.min(context.activeView.limit, this.maxResultRows);
+    }
+    // Sorting needs every match, and later rows can still raise filter or formula errors.
+    const canStopEarly = sortChain.length === 0
+      && !context.definition.filters
+      && !context.activeView.filters
+      && context.definition.formulaLookup.size === 0;
     let rows = await this.collectCandidateRows({
       ...context,
       astCache,
       search,
+      stopAfter: canStopEarly ? limit : null,
     });
     rows = sortRows(rows, sortChain);
 
-    if (requestedLimit != null) {
-      rows = rows.slice(0, Math.min(requestedLimit, this.maxResultRows));
-    } else if (Number.isInteger(this.maxResultRows) && this.maxResultRows > 0) {
-      rows = rows.slice(0, this.maxResultRows);
+    if (limit != null && rows.length !== limit) {
+      rows = rows.slice(0, limit);
     }
 
     const payload = buildQueryResultPayload({
