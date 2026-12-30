@@ -69,6 +69,37 @@ function createService({
 }
 
 
+test('workspace pages reuse the unfiltered snapshot order and recheck scope, filters and cursors', (t) => {
+  const { service, entries } = createService({ extraFiles: { 'docs/B.md': '', 'docs/b.md': '', 'docs/A.png': '' } });
+  const coordinator = service.workspaceMutationCoordinator;
+  coordinator.workspaceState.revision = 1;
+  const values = t.mock.method(entries, 'values');
+  const first = service.listWorkspaceEntries(actor, { limit: 2 });
+  assert.deepEqual(first.entries.map(({ path }) => path), ['docs/A.png', 'docs/B.md']);
+  assert.equal(first.nextCursor, 'docs/B.md');
+  const second = service.listWorkspaceEntries(actor, { cursor: first.nextCursor, limit: 2 });
+  assert.deepEqual(second.entries.map(({ path }) => path), ['docs/b.md', 'notes.md']);
+  assert.equal(second.nextCursor, null);
+  assert.equal(values.mock.callCount(), 1);
+  assert.throws(() => service.listWorkspaceEntries({ scopes: [] }), { code: 'AGENT_SCOPE_REQUIRED' });
+  const filter = { kinds: ['markdown'], pathQuery: 'DOCS', prefix: 'docs' };
+  assert.deepEqual(service.listWorkspaceEntries(actor, filter).entries.map(({ path }) => path), ['docs/B.md', 'docs/b.md']);
+  assert.throws(() => service.listWorkspaceEntries(actor, { ...filter, cursor: 'docs/A.png' }), { code: 'AGENT_CURSOR_INVALID' });
+
+  const next = new Map(entries);
+  next.delete(first.nextCursor);
+  coordinator.workspaceState = { entries: next, metadata: new Map([['docs/b.md', { size: 123 }]]), revision: 2 };
+  assert.throws(() => service.listWorkspaceEntries(actor, { cursor: first.nextCursor }), { code: 'AGENT_CURSOR_INVALID' });
+  assert.equal(service.listWorkspaceEntries(actor).entries[1].size, 123);
+});
+
+test('workspace listings without a revision reflect in-place changes', () => {
+  const { service, entries } = createService();
+  assert.equal(service.listWorkspaceEntries(actor).entries.length, 1);
+  entries.clear();
+  assert.deepEqual(service.listWorkspaceEntries(actor).entries, []);
+});
+
 test('agent content service reads, edits, and creates closed documents', async () => {
   const { events, files, service } = createService();
   const read = await service.readDocument(actor, { path: 'notes.md' });
