@@ -5,6 +5,7 @@ import * as Y from 'yjs';
 
 import {
   EXCALIDRAW_ELEMENTS_KEY,
+  EXCALIDRAW_FILES_KEY,
   EXCALIDRAW_META_KEY,
   EXCALIDRAW_SCHEMA_VERSION_KEY,
   applySceneDiffToExcalidrawRoom,
@@ -324,6 +325,31 @@ test('explicit deleted-element tombstones win live diffs and stay out of persist
 
   const persistedScene = JSON.parse(serializeExcalidrawRoomScene(doc));
   assert.deepEqual(persistedScene.elements.map((element) => element.id), ['shape-a']);
+});
+
+test('serialized scenes match detached snapshots without exposing room records', () => {
+  const doc = new Y.Doc();
+  const stroke = { ...createElement('stroke', { index: 'a1' }), type: 'freedraw', points: [[0, 0], [3, 4]] };
+  replaceExcalidrawRoomScene(doc, {
+    ...createScene([createElement('deleted', { index: 'a2', isDeleted: true }), stroke]),
+    files: { image: { id: 'image', dataURL: 'data:image/png;base64,AA==' } },
+  });
+  const slot = doc.getMap(EXCALIDRAW_ELEMENTS_KEY).get('stroke');
+  slot.set('legacy', JSON.stringify({ ...stroke, version: 0, x: 9 }));
+
+  for (const includeDeleted of [true, false]) {
+    const scene = buildExcalidrawRoomScene(doc, { includeDeleted });
+    const expected = JSON.stringify(scene);
+    scene.elements[0].points[1][0] = 99;
+    scene.files.image.dataURL = 'changed';
+    assert.equal(serializeExcalidrawRoomScene(doc, { includeDeleted }), expected);
+  }
+});
+
+test('serialization keeps rejecting a nested Yjs map in place of an image record', () => {
+  const doc = new Y.Doc();
+  doc.getMap(EXCALIDRAW_FILES_KEY).set('image', new Y.Map());
+  assert.throws(() => serializeExcalidrawRoomScene(doc), { name: 'DataCloneError' });
 });
 
 test('full scene replace stamps a generation that live diffs do not', () => {

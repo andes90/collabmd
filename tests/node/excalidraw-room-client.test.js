@@ -881,6 +881,7 @@ test('ExcalidrawRoomClient applies explicit delete tombstones to live room state
   assert.equal(liveScene.elements.length, 1);
   assert.equal(liveScene.elements[0].id, 'shape-1');
   assert.equal(liveScene.elements[0].isDeleted, true);
+  assert.equal(client.getLastSceneJson(), JSON.stringify(liveScene));
 });
 
 test('ExcalidrawRoomClient ignores malformed legacy room text when structured state is authoritative', async () => {

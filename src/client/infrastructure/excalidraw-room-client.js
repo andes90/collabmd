@@ -6,13 +6,13 @@ import {
   EXCALIDRAW_FILES_KEY,
   EXCALIDRAW_META_KEY,
   applySceneDiffToExcalidrawRoom,
-  buildExcalidrawRoomScene,
   ensureExcalidrawRoomSchema,
   isExcalidrawRoomDocStructured,
   readExcalidrawReplaceGeneration,
   resolveExcalidrawExternalConflict,
   readLegacyExcalidrawRoomScene,
   replaceExcalidrawRoomScene,
+  serializeExcalidrawRoomScene,
 } from '../../domain/excalidraw-room-codec.js';
 import { encodeRoomPath } from '../domain/runtime-paths.js';
 import { attachRoomFlushTransport } from './room-flush-transport.js';
@@ -597,7 +597,7 @@ export class ExcalidrawRoomClient {
     }
 
     if (isExcalidrawRoomDocStructured(this.ydoc)) {
-      return JSON.stringify(buildExcalidrawRoomScene(this.ydoc));
+      return serializeExcalidrawRoomScene(this.ydoc, { includeDeleted: true });
     }
 
     const legacyScene = readLegacyExcalidrawRoomScene(this.ydoc);

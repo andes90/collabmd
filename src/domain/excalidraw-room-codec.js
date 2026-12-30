@@ -68,7 +68,7 @@ function getNestedMapValue(map, key, { create = false } = {}) {
   return nested;
 }
 
-function readRevisionEntry(entryValue) {
+function readRevisionEntry(entryValue, readValue = cloneJsonValue) {
   if (typeof entryValue === 'string') {
     try {
       return JSON.parse(entryValue);
@@ -81,10 +81,10 @@ function readRevisionEntry(entryValue) {
     return null;
   }
 
-  return cloneJsonValue(entryValue);
+  return readValue(entryValue);
 }
 
-function selectWinningElementFromSlot(slot) {
+function selectWinningElementFromSlot(slot, readValue) {
   if (!(slot instanceof Y.Map) || slot.size === 0) {
     return null;
   }
@@ -92,7 +92,7 @@ function selectWinningElementFromSlot(slot) {
   let winningElement = null;
   let winningKey = '';
   slot.forEach((value, key) => {
-    const candidate = readRevisionEntry(value);
+    const candidate = readRevisionEntry(value, readValue);
     if (!candidate || !candidate.id) {
       return;
     }
@@ -203,9 +203,7 @@ export function ensureExcalidrawRoomSchema(ydoc) {
   return meta;
 }
 
-export function buildExcalidrawRoomScene(ydoc, {
-  includeDeleted = true,
-} = {}) {
+function readRoomScene(ydoc, includeDeleted, readValue) {
   if (!ydoc) {
     return createEmptyScene();
   }
@@ -216,7 +214,7 @@ export function buildExcalidrawRoomScene(ydoc, {
 
   const elements = [];
   elementsMap.forEach((value) => {
-    const winningElement = selectWinningElementFromSlot(value);
+    const winningElement = selectWinningElementFromSlot(value, readValue);
     if (!winningElement) {
       return;
     }
@@ -230,7 +228,7 @@ export function buildExcalidrawRoomScene(ydoc, {
       return;
     }
 
-    files[key] = cloneJsonValue(value);
+    files[key] = readValue(value);
   });
 
   const scene = normalizeExcalidrawRoomScene({
@@ -245,10 +243,24 @@ export function buildExcalidrawRoomScene(ydoc, {
   return scene;
 }
 
+export function buildExcalidrawRoomScene(ydoc, {
+  includeDeleted = true,
+} = {}) {
+  return readRoomScene(ydoc, includeDeleted, cloneJsonValue);
+}
+
+// Synchronous JSON serialization never exposes the room's plain records to callers.
+// Keep the existing clone behavior for non-record values such as nested Yjs types.
+function readForSerialization(value) {
+  return Object.getPrototypeOf(value) === Object.prototype && typeof value.toJSON !== 'function'
+    ? value
+    : cloneJsonValue(value);
+}
+
 export function serializeExcalidrawRoomScene(ydoc, {
   includeDeleted = false,
 } = {}) {
-  const scene = buildExcalidrawRoomScene(ydoc, { includeDeleted });
+  const scene = readRoomScene(ydoc, includeDeleted, readForSerialization);
   return JSON.stringify(scene);
 }
 
