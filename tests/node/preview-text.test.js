@@ -38,6 +38,28 @@ test('preview offsets retain the original spelling of links, escapes, emoji and 
   assert.deepEqual(textChange(0, 'a🚀b', 'a🚁b'), { from: 1, to: 3, insert: '🚁' });
 });
 
+test('inline content keeps nested marks in source order across tokens and adjacent boundaries', () => {
+  const model = projectInline('**_a_ [[B|Link]] ~~x~~** b __`c` :rocket:__ *z*');
+  const parts = inlineContent(model);
+  assert.deepEqual(parts.map((part) => [
+    part.text ?? part.attrs.label,
+    part.marks.map((mark) => mark.attrs.delimiter),
+  ]), [
+    ['a', ['**', '_']], [' ', ['**']], ['Link', ['**']], [' ', ['**']], ['x', ['**', '~~']],
+    [' b ', []], ['c', ['__', '`']], [' ', ['__']], ['🚀', ['__']], [' ', []], ['z', ['*']],
+  ]);
+});
+
+test('inline content skips expired formatting as it advances through long paragraphs', () => {
+  const model = projectInline('**term**: definition. '.repeat(100));
+  const first = model.marks[0];
+  let reads = 0;
+  model.marks[0] = { ...first, get from() { reads++; return first.from; } };
+  const parts = inlineContent(model);
+  assert.equal(parts.filter((part) => part.marks.length).length, 100);
+  assert.equal(reads, 1);
+});
+
 test('replacing visible text balances delimiters even when only one endpoint is inside a mark', () => {
   const doc = schema.node('doc', null, [paragraph('Before **bold** after')]);
   function edit(start, end, text) {
