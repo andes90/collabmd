@@ -324,22 +324,12 @@ export class BaseIndexSnapshotStore {
     await this.workspaceStateSynchronizer?.();
   }
 
-  removeSnapshotPath(snapshot, filePath) {
+  removeSnapshotRow(snapshot, filePath) {
     snapshot.rawTargets.remove(filePath);
     snapshot.rowsByPath.delete(filePath);
     snapshot.forwardLinksByPath.delete(filePath);
     snapshot.backlinkSourcesByTarget.delete(filePath);
     snapshot.backlinksByPath.delete(filePath);
-    snapshot.filePaths = snapshot.filePaths.filter((candidatePath) => candidatePath !== filePath);
-  }
-
-  upsertSnapshotPath(snapshot, filePath) {
-    if (snapshot.filePaths.includes(filePath)) {
-      return;
-    }
-
-    snapshot.filePaths.push(filePath);
-    snapshot.filePaths.sort(compareVaultPaths);
   }
 
   collectImpactedSourcesForMembershipChanges(snapshot, pathValues = []) {
@@ -511,26 +501,32 @@ export class BaseIndexSnapshotStore {
         this.removeSourceBacklinkContributions(snapshot, pathValue, affectedTargetPaths);
       });
 
+      const filePaths = new Set(snapshot.filePaths);
       [...deletedFilePaths, ...removedChangedFilePaths].forEach((pathValue) => {
         this.invalidateRowRecordCachePath(pathValue);
-        this.removeSnapshotPath(snapshot, pathValue);
+        this.removeSnapshotRow(snapshot, pathValue);
+        filePaths.delete(pathValue);
       });
       renamedFileEntries.forEach((entry) => {
         this.invalidateRowRecordCachePath(entry.oldPath);
         this.invalidateRowRecordCachePath(entry.newPath);
-        this.removeSnapshotPath(snapshot, entry.oldPath);
+        this.removeSnapshotRow(snapshot, entry.oldPath);
+        filePaths.delete(entry.oldPath);
       });
-      [...createdFilePaths, ...renamedFileEntries.map((entry) => entry.newPath)].forEach((pathValue) => {
-        const nextEntry = nextState?.entries?.get(pathValue);
-        if (isWorkspaceFileEntry(nextEntry)) {
-          this.upsertSnapshotPath(snapshot, pathValue);
+
+      const addedPaths = [...createdFilePaths, ...renamedFileEntries.map((entry) => entry.newPath)];
+      // Keep existing paths first on collation ties so ambiguous wiki links resolve as before.
+      for (const path of addedPaths) {
+        if (isWorkspaceFileEntry(nextState?.entries?.get(path))) {
+          filePaths.add(path);
         }
-      });
+      }
+      snapshot.filePaths = [...filePaths];
+      if (addedPaths.length) snapshot.filePaths.sort(compareVaultPaths);
 
       snapshot.wikiTargetIndex = createWikiTargetIndex(snapshot.filePaths);
       await this.refreshSnapshotRows(snapshot, nextState, [
-        ...createdFilePaths,
-        ...renamedFileEntries.map((entry) => entry.newPath),
+        ...addedPaths,
         ...affectedSourcePaths,
       ], { targetPathAliases });
     } else {

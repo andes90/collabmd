@@ -985,6 +985,37 @@ test('BaseQueryService refreshes rename membership changes incrementally', async
   assert.equal(rowsByPathForEachCalls, 0);
 });
 
+test('BaseQueryService preserves link priority and cached rows across batched membership changes', async () => {
+  const service = new BaseQueryService({
+    vaultFileStore: {
+      readMarkdownFile: async (path) => path === 'source.md' ? '[[target]] [[old/b]]' : '# Note',
+    },
+  });
+  const previousState = createBaseSnapshot(['source.md', 'a/target.md', 'old/b.md', 'old/c.md', 'deleted.md']);
+  const nextState = createBaseSnapshot(['A/target.md', 'a/target.md', 'source.md', 'new/b.md', 'new/c.md']);
+  const store = service.snapshotStore;
+  await store.buildIndexSnapshot(previousState);
+
+  const snapshot = await service.applyWorkspaceChange({
+    changedPaths: ['A/target.md', 'new/b.md'],
+    deletedPaths: ['deleted.md'],
+    renamedPaths: [
+      { oldPath: 'old/c.md', newPath: 'new/c.md' },
+      { oldPath: 'old/b.md', newPath: 'new/b.md' },
+    ],
+  }, { previousState, nextState });
+
+  // The existing path wins when two suffix candidates compare equal.
+  assert.deepEqual(snapshot.filePaths, ['a/target.md', 'A/target.md', 'new/b.md', 'new/c.md', 'source.md']);
+  assert.deepEqual(snapshot.rowsByPath.get('source.md').file.links.map((link) => link.path), ['a/target.md', 'new/b.md']);
+  assert.deepEqual(snapshot.backlinksByPath.get('new/b.md').map((link) => link.path), ['source.md']);
+  assert.deepEqual(new Set(snapshot.rowsByPath.keys()), new Set(nextState.filePaths));
+  for (const path of ['old/b.md', 'old/c.md', 'deleted.md']) {
+    assert.equal(store.rowRecordCache.has(path), false);
+  }
+  assert.equal(store.rowRecordCache.get('new/b.md').rowRecord.row.path, 'new/b.md');
+});
+
 test('BaseQueryService exposes property metadata and respects search before limit', async (t) => {
   const { cleanup, service, writeVaultFile } = await createBaseWorkspace();
   t.after(cleanup);
