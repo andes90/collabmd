@@ -83,6 +83,20 @@ function endpoint(rows, node, offset) {
   return { row, index };
 }
 
+function collectLinks(row, links) {
+  const runs = row.inline.runs.filter((run) => run.link);
+  if (!runs.length) return;
+
+  // Preserve DOM order for repeated labels with different targets.
+  const byLabel = Map.groupBy(row.element.querySelectorAll('a'), (anchor) => anchor.textContent);
+  for (const run of runs) {
+    const link = byLabel.get(run.value)?.find((anchor) => anchor.dataset.wikiTarget
+      ? run.link.startsWith('[[' + anchor.dataset.wikiTarget)
+      : run.link.includes('(' + anchor.getAttribute('href') + ')'));
+    if (link) links.set(run.link, link);
+  }
+}
+
 // Keep a projection for this render. The source is immutable and the renderer
 // replaces block elements on commit. Folding changes visibility in place.
 export function readPreview(host, doc, schema, previous) {
@@ -120,12 +134,7 @@ export function readPreview(host, doc, schema, previous) {
       segment++;
     }
     for (const row of group) {
-      const anchors = [...row.element.querySelectorAll('a')];
-      for (const run of row.inline.runs.filter((item) => item.link)) {
-        const link = anchors.find((a) => a.textContent === run.value
-          && (a.dataset.wikiTarget ? run.link.startsWith('[[' + a.dataset.wikiTarget) : run.link.includes('(' + a.getAttribute('href') + ')')));
-        if (link) links.set(run.link, link);
-      }
+      collectLinks(row, links);
       row.group = table ? ++segment : segment;
       rows.push(row);
     }
