@@ -116,7 +116,7 @@ export function parseDateValue(value) {
   return Number.isFinite(date.getTime()) ? date : null;
 }
 
-function isDateLikeString(value) {
+export function isDateLikeString(value) {
   if (typeof value !== 'string') {
     return false;
   }

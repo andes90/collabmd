@@ -2,6 +2,7 @@ import {
   compareValues,
   createEvaluationRootContext,
   evaluateExpression,
+  isDateLikeString,
   serializeBaseValue,
   toDisplayText,
   valuesEqual,
@@ -70,6 +71,12 @@ function summarizeValues(values = [], summary, definition, snapshot, thisFile) {
     case 'unchecked':
       return values.filter((value) => value === false || value == null).length;
     case 'unique': {
+      // Set agrees with valuesEqual for plain scalars, but not dates, links, files or NaN.
+      if (meaningfulValues.every((value) => (
+        Number.isFinite(value) || typeof value === 'boolean' || (typeof value === 'string' && !isDateLikeString(value))
+      ))) {
+        return new Set(meaningfulValues).size;
+      }
       const uniqueValues = [];
       meaningfulValues.forEach((value) => {
         if (!uniqueValues.some((entry) => valuesEqual(entry, value))) {
