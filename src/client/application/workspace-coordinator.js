@@ -221,14 +221,17 @@ export class WorkspaceCoordinator {
 
     try {
       let fileOpenFinalized = false;
+      const attachEditor = () => {
+        this.attachEditorScroller(this.scrollContainerForSession(session));
+        session.applyTheme(this.getTheme());
+      };
       const readySession = async () => {
         if (fileOpenReady || loadToken !== this.stateStore.sessionLoadToken) {
           return;
         }
 
         fileOpenReady = true;
-        this.attachEditorScroller(this.scrollContainerForSession(session));
-        session.applyTheme(this.getTheme());
+        attachEditor();
         this.onFileOpenReady(session);
         session.requestMeasure();
         await this.waitForNextPaint();
@@ -264,12 +267,11 @@ export class WorkspaceCoordinator {
 
         liveSyncComplete = true;
         session.activateCollaborativeView?.();
-        this.attachEditorScroller(this.scrollContainerForSession(session));
-        session.applyTheme(this.getTheme());
         session.ensureInitialContent?.();
         if (!fileOpenReady) {
           await readySession();
         } else {
+          attachEditor();
           session.requestMeasure();
         }
         if (loadToken !== this.stateStore.sessionLoadToken) {

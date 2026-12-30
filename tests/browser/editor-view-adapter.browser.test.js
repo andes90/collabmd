@@ -322,3 +322,37 @@ describe('EditorViewAdapter markdown heading folding', () => {
     adapter.destroy();
   });
 });
+
+it('keeps the selected theme on live sync and batches initial viewport measurements', async () => {
+  const editorContainer = document.createElement('div');
+  document.body.append(editorContainer);
+  const viewports = [];
+  const adapter = new EditorViewAdapter({
+    editorContainer,
+    initialTheme: 'light',
+    onViewportChanged: (viewport) => viewports.push(viewport),
+  });
+  const ydoc = new Y.Doc();
+  const ytext = ydoc.getText('codemirror');
+  const undoManager = new Y.UndoManager(ytext);
+  try {
+    adapter.initializeProvisional({ content: '# Note', filePath: 'note.md' });
+    const initial = adapter.getState();
+    adapter.applyTheme('light');
+    expect(adapter.getState()).toBe(initial);
+    adapter.applyTheme('dark');
+    const dark = adapter.themeCompartment.get(adapter.getState());
+    expect(dark).not.toBe(adapter.themeCompartment.get(initial));
+
+    adapter.initialize({ awareness: null, filePath: 'note.md', undoManager, ytext });
+    expect(adapter.themeCompartment.get(adapter.getState())).toBe(dark);
+    expect(viewports).toHaveLength(0);
+    await nextFrame();
+    expect(viewports).toHaveLength(1);
+  } finally {
+    adapter.destroy();
+    undoManager.destroy();
+    ydoc.destroy();
+    editorContainer.remove();
+  }
+});

@@ -606,6 +606,7 @@ test('WorkspaceCoordinator skips bootstrap when live sync wins the race', async 
 
   await new Promise((resolve) => setTimeout(resolve, 60));
   assert.equal(read.mock.callCount(), 0);
+  assert.equal(events.filter((event) => event === 'apply-theme').length, 1);
   assert.equal(events.includes('show-bootstrap'), false);
   assert.ok(events.includes('activate-collab'));
 });

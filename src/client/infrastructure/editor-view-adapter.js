@@ -400,6 +400,10 @@ function createEditorTheme(theme) {
   }, { dark: theme === 'dark' });
 }
 
+// CodeMirror installs a stylesheet for each distinct theme extension.
+const darkEditorTheme = createEditorTheme('dark');
+const lightEditorTheme = createEditorTheme('light');
+
 const MARKDOWN_HEADING_NODE_PATTERN = /^(?:ATX|Setext)Heading(\d)$/;
 
 const markdownHeadingFoldService = Prec.high(foldService.of((state, lineStart, lineEnd) => {
@@ -425,6 +429,8 @@ const markdownHeadingFoldService = Prec.high(foldService.of((state, lineStart, l
   return null;
 }));
 
+let markdownExtensions;
+
 export function createLanguageExtension(filePath) {
   if (isHtmlFilePath(filePath)) {
     return html();
@@ -446,9 +452,11 @@ export function createLanguageExtension(filePath) {
     return yaml();
   }
 
+  if (markdownExtensions) return markdownExtensions;
   const { language, support } = markdown({ base: markdownLanguage, codeLanguages: codeLanguage });
   // The default heading service would offer a truncated fold when ours returns null.
-  return [language, support.filter((extension) => extension.facet !== foldService), markdownHeadingFoldService];
+  markdownExtensions = [language, support.filter((extension) => extension.facet !== foldService), markdownHeadingFoldService];
+  return markdownExtensions;
 }
 
 function getSelectionBounds(selection) {
@@ -475,7 +483,7 @@ export class EditorViewAdapter {
     const fileList = getFileList ?? (() => []);
     this.suggestWikiLink = wikiLinkSuggestions(fileList);
     this.wikiLinkCompletionSource = wikiLinkCompletions(fileList);
-    this.initialTheme = initialTheme;
+    this.theme = initialTheme;
     this.lineInfoElement = lineInfoElement;
     this.lineWrappingEnabled = lineWrappingEnabled;
     this.vimModeEnabled = Boolean(vimModeEnabled);
@@ -500,7 +508,7 @@ export class EditorViewAdapter {
         callback();
       }));
     };
-    this.handleScroll = () => {
+    this.scheduleViewportChange = () => {
       if (!this.pendingFrames.has('viewport')) this.scheduleFrame('viewport', () => this.emitViewportChange());
     };
     this.handleLocalInputActivity = () => {
@@ -560,8 +568,8 @@ export class EditorViewAdapter {
         'aria-label': 'Markdown editor',
       }),
       createLanguageExtension(filePath),
-      this.themeCompartment.of(createEditorTheme(this.initialTheme)),
-      this.syntaxThemeCompartment.of(this.initialTheme === 'dark' ? oneDark : lightSyntaxTheme),
+      this.themeCompartment.of(this.theme === 'dark' ? darkEditorTheme : lightEditorTheme),
+      this.syntaxThemeCompartment.of(this.theme === 'dark' ? oneDark : lightSyntaxTheme),
       this.lineWrappingCompartment.of(this.lineWrappingEnabled ? EditorView.lineWrapping : []),
       remoteUpdateFlashField,
       this.createUpdateListener(),
@@ -607,7 +615,7 @@ export class EditorViewAdapter {
     this.editorView?.contentDOM?.removeEventListener('keydown', this.handleLocalInputActivity);
     this.editorView?.contentDOM?.removeEventListener('paste', this.handleLocalInputActivity);
     this.editorView?.contentDOM?.removeEventListener('compositionstart', this.handleLocalInputActivity);
-    this.editorView?.scrollDOM?.removeEventListener('scroll', this.handleScroll);
+    this.editorView?.scrollDOM?.removeEventListener('scroll', this.scheduleViewportChange);
     this.editorView?.destroy();
     this.editorView = null;
 
@@ -625,7 +633,7 @@ export class EditorViewAdapter {
       this.teardownEditorView();
       this.clearEditorDom({ preserveLoadingIndicator: true });
       this.editorView = new EditorView({ parent: this.editorContainer, state });
-      this.editorView.scrollDOM.addEventListener('scroll', this.handleScroll, { passive: true });
+      this.editorView.scrollDOM.addEventListener('scroll', this.scheduleViewportChange, { passive: true });
       this.editorView.contentDOM.addEventListener('beforeinput', this.handleLocalInputActivity);
       this.editorView.contentDOM.addEventListener('keydown', this.handleLocalInputActivity);
       this.editorView.contentDOM.addEventListener('paste', this.handleLocalInputActivity);
@@ -640,7 +648,7 @@ export class EditorViewAdapter {
     this.editorContainer.dataset.editorMode = editorMode;
     this.updateCursorInfo(this.editorView.state);
     this.onSelectionChanged?.(this.editorView.state);
-    this.emitViewportChange();
+    this.scheduleViewportChange();
 
     if (this.vimModeEnabled && editorMode !== 'provisional') {
       void this.applyVimExtension();
@@ -714,6 +722,8 @@ export class EditorViewAdapter {
   }
 
   applyTheme(theme) {
+    if (theme === this.theme) return;
+    this.theme = theme;
     if (!this.editorView) {
       return;
     }
@@ -721,7 +731,7 @@ export class EditorViewAdapter {
     const syntaxTheme = theme === 'dark' ? oneDark : lightSyntaxTheme;
     this.editorView.dispatch({
       effects: [
-        this.themeCompartment.reconfigure(createEditorTheme(theme)),
+        this.themeCompartment.reconfigure(theme === 'dark' ? darkEditorTheme : lightEditorTheme),
         this.syntaxThemeCompartment.reconfigure(syntaxTheme),
       ],
     });
