@@ -572,6 +572,15 @@ describe('export pipeline browser helpers', () => {
     expect(html).toContain('line&nbsp;three');
   });
 
+  it('trims DOCX element boundaries while preserving fragment, inline and textarea spacing', async () => {
+    const html = await buildDocxHtmlDocument({
+      html: '  <span>  <b>One</b>\n  <i>two</i>  </span><textarea>  \n  </textarea>  ',
+      title: 'Spacing',
+    });
+
+    expect(html).toContain('<main> <span><b>One</b> <i>two</i></span><textarea>  \n  </textarea> </main>');
+  });
+
   it('emits a compact DOCX wrapper without phantom whitespace', async () => {
     const html = await buildDocxHtmlDocument({ html: '<p>Hi</p>', title: 'A & B' });
 
