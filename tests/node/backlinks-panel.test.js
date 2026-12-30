@@ -278,7 +278,7 @@ function installDocumentStub(t) {
   };
 }
 
-function createBacklinksPanel(t, responses, { onBeforeToggle, onFileSelect } = {}) {
+function createBacklinksPanel(t, responses, { mobileBreakpointQuery, onBeforeToggle, onFileSelect } = {}) {
   const documentHarness = installDocumentStub(t);
 
   const dock = createPanelStructure({ includeDockWrapper: true });
@@ -290,6 +290,7 @@ function createBacklinksPanel(t, responses, { onBeforeToggle, onFileSelect } = {
     headerPanelElement: header.root,
     inlinePanelElement: inline.root,
     loadBacklinks: async (filePath) => responses[filePath] ?? [],
+    mobileBreakpointQuery,
     onBeforeToggle,
     onFileSelect,
     panelElement: dock.root,
@@ -346,15 +347,24 @@ test('BacklinksPanel renders the mention count and collapses again when the file
   assert.equal(inline.toggle.textContent, 'Linked Mentions');
   assert.equal(dock.count.textContent, '2');
   assert.equal(inline.count.textContent, '2');
-  assert.equal(dock.list.querySelectorAll('.backlink-item').length, 2);
-  assert.equal(inline.list.querySelectorAll('.backlink-item').length, 2);
+  assert.equal(dock.list.children.length, 0);
+  assert.equal(inline.list.children.length, 0);
+  assert.equal(dock.body.getAttribute('inert'), '');
+  assert.deepEqual(panel.relatedFiles('projects/collabmd.md'), ['README.md', 'daily/2026-03-05.md']);
 
   dock.header.click();
+  assert.equal(dock.list.querySelectorAll('.backlink-item').length, 2);
+  assert.equal(inline.list.querySelectorAll('.backlink-item').length, 2);
+  assert.equal(dock.body.getAttribute('inert'), null);
   assert.equal(beforeToggleCalls, 1);
   assert.equal(dock.panel.classList.contains('expanded'), true);
   assert.equal(inline.panel.classList.contains('expanded'), true);
 
-  await panel.load('showcase.md');
+  const loading = panel.load('showcase.md');
+  assert.equal(dock.list.children.length, 0);
+  assert.equal(inline.list.children.length, 0);
+  await loading;
+  assert.equal(dock.list.children.length, 0);
 
   assert.equal(dock.panel.classList.contains('expanded'), false);
   assert.equal(header.panel.classList.contains('expanded'), false);
@@ -439,6 +449,7 @@ test('BacklinksPanel strips supported vault extensions from backlink item labels
   });
 
   await panel.load('diagrams/flow.mmd');
+  dock.header.click();
 
   const names = dock.list.querySelectorAll('.backlink-item')
     .map((item) => item.querySelector('.backlink-file-name')?.innerHTML ?? '');
@@ -446,4 +457,47 @@ test('BacklinksPanel strips supported vault extensions from backlink item labels
   assert.equal(names[0].includes('tasks'), true);
   assert.equal(names[1].includes('architecture.drawio'), false);
   assert.equal(names[1].includes('architecture'), true);
+});
+
+test('BacklinksPanel builds each visible list once until the mentions change', async (t) => {
+  const files = [];
+  const responses = { 'doc.md': [{ file: 'first.md', contexts: ['Link'] }] };
+  let resize;
+  const mobileBreakpointQuery = {
+    matches: false,
+    addEventListener(type, handler) {
+      if (type === 'change') resize = handler;
+    },
+  };
+  const { dock, header, inline, panel } = createBacklinksPanel(t, responses, {
+    mobileBreakpointQuery,
+    onFileSelect: (file) => files.push(file),
+  });
+
+  await panel.load('doc.md');
+  dock.header.click();
+  const first = dock.list.children[0];
+  assert.ok(first);
+  assert.equal(inline.list.children.length, 0);
+  panel.close();
+  dock.header.click();
+  assert.equal(dock.list.children[0], first);
+
+  mobileBreakpointQuery.matches = true;
+  resize();
+  assert.equal(inline.list.children.length, 1);
+  responses['doc.md'] = [{ file: 'second.md', contexts: ['Updated'] }];
+  await panel.load('doc.md');
+  assert.equal(dock.list.children.length, 0);
+  assert.equal(inline.list.children[0].textContent, 'Updated');
+  inline.list.children[0].click();
+  assert.deepEqual(files, ['second.md']);
+
+  mobileBreakpointQuery.matches = false;
+  resize();
+  panel.setDisplayMode('header');
+  assert.equal(header.list.children.length, 0);
+  header.header.click();
+  assert.equal(header.list.children[0].textContent, 'Updated');
+  assert.equal(dock.list.children.length, 0);
 });

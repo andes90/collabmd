@@ -13,6 +13,7 @@ export class BacklinksPanel {
     headerPanelElement = null,
     inlinePanelElement = null,
     loadBacklinks = null,
+    mobileBreakpointQuery = documentRef?.defaultView?.matchMedia?.('(max-width: 768px)'),
     onBeforeToggle = null,
     onFileSelect,
     panelElement,
@@ -22,6 +23,7 @@ export class BacklinksPanel {
     this.panelRoot = panelElement;
     this.inlinePanel = inlinePanelElement;
     this.loadBacklinks = loadBacklinks;
+    this.mobileBreakpointQuery = mobileBreakpointQuery;
     this.onBeforeToggle = onBeforeToggle;
     this.onFileSelect = onFileSelect;
 
@@ -101,6 +103,7 @@ export class BacklinksPanel {
   }
 
   bindEvents() {
+    this.mobileBreakpointQuery?.addEventListener('change', () => this._applyExpandState());
     this.panels.forEach((refs) => {
       refs.header?.addEventListener('click', () => {
         if (this._backlinks.length === 0) return;
@@ -124,19 +127,12 @@ export class BacklinksPanel {
   }
 
   async load(filePath) {
-    const fileChanged = filePath !== this._currentFile;
-    this._currentFile = filePath;
-
-    if (fileChanged) {
+    if (!filePath || filePath !== this._currentFile) {
+      this._currentFile = filePath;
       this._outgoing = [];
       this._backlinks = [];
-      this._expanded = false;
-    }
-
-    if (!filePath) {
-      this._backlinks = [];
       this._render();
-      return;
+      if (!filePath) return;
     }
 
     this._fetchController?.abort();
@@ -222,11 +218,7 @@ export class BacklinksPanel {
       refs.toggle.textContent = label;
       refs.header?.classList.toggle('backlinks-header-empty', !shouldShowPanel);
 
-      if (!shouldShowPanel) {
-        refs.list.innerHTML = '';
-      } else {
-        this._renderList(refs.list);
-      }
+      refs.list.innerHTML = '';
     });
 
     this._applyExpandState();
@@ -242,9 +234,6 @@ export class BacklinksPanel {
   }
 
   _renderList(listElement) {
-    if (!listElement) return;
-    listElement.innerHTML = '';
-
     const fragment = this.documentRef?.createDocumentFragment?.();
     const target = fragment ?? listElement;
 
@@ -274,10 +263,6 @@ export class BacklinksPanel {
     const nameRow = this.documentRef.createElement('div');
     nameRow.className = 'backlink-file-name';
     nameRow.innerHTML = `
-      <svg class="backlink-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
-        <polyline points="14 2 14 8 20 8"/>
-      </svg>
       <span>${escapeHtml(fileName)}</span>
       ${dirPath ? `<span class="backlink-dir">${escapeHtml(dirPath)}</span>` : ''}
     `;
@@ -303,6 +288,10 @@ export class BacklinksPanel {
   _applyExpandState() {
     this.panels.forEach((refs) => {
       const expanded = this._expanded && this._backlinks.length > 0 && this._shouldShowPanel(refs);
+      // A breakpoint change can reveal a different list while the panel stays open.
+      const visible = !this.mobileBreakpointQuery
+        || this.mobileBreakpointQuery.matches === (refs.panel === this.inlinePanel);
+      if (expanded && visible && !refs.list.children.length) this._renderList(refs.list);
       refs.panel.classList.toggle('expanded', expanded);
       refs.header?.setAttribute('aria-expanded', String(expanded));
       refs.header?.setAttribute('aria-disabled', String(this._backlinks.length === 0));
