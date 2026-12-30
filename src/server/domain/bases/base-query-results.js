@@ -2,10 +2,9 @@ import {
   compareValues,
   createEvaluationRootContext,
   evaluateExpression,
-  isDateLikeString,
   serializeBaseValue,
   toDisplayText,
-  valuesEqual,
+  uniqueValues,
 } from './base-expression-runtime.js';
 
 function summarizeValues(values = [], summary, definition, snapshot, thisFile) {
@@ -70,21 +69,8 @@ function summarizeValues(values = [], summary, definition, snapshot, thisFile) {
       return meaningfulValues.map(Number).filter(Number.isFinite).reduce((sum, value) => sum + value, 0);
     case 'unchecked':
       return values.filter((value) => value === false || value == null).length;
-    case 'unique': {
-      // Set agrees with valuesEqual for plain scalars, but not dates, links, files or NaN.
-      if (meaningfulValues.every((value) => (
-        Number.isFinite(value) || typeof value === 'boolean' || (typeof value === 'string' && !isDateLikeString(value))
-      ))) {
-        return new Set(meaningfulValues).size;
-      }
-      const uniqueValues = [];
-      meaningfulValues.forEach((value) => {
-        if (!uniqueValues.some((entry) => valuesEqual(entry, value))) {
-          uniqueValues.push(value);
-        }
-      });
-      return uniqueValues.length;
-    }
+    case 'unique':
+      return uniqueValues(meaningfulValues).length;
     default:
       return null;
   }

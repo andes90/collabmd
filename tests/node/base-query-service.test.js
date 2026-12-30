@@ -490,6 +490,20 @@ test('BaseQueryService supports grouping and summaries for properties omitted fr
   );
 });
 
+test('Unique formulas preserve first values, date equality and mixed timestamp comparisons', (t) => {
+  setTestTimezone(t, 'America/Los_Angeles');
+  const unique = (items) => evaluateExpression('note.items.unique()', createEvaluationRootContext({
+    currentRow: { noteProperties: { items } },
+  }));
+  const day = new Date(2024, 0, 5);
+  assert.deepEqual(unique(['20240105', day, '2024-01-05', day.toISOString(), 'other', 'other']), ['20240105', 'other']);
+  assert.deepEqual(unique(['20241340', '20241340', '2024-13-40', '2024-13-40']), ['20241340', '20241340', '2024-13-40']);
+  assert.deepEqual(unique([day.getTime(), day, '20240105']), [day.getTime(), '20240105']);
+  assert.deepEqual(unique([day, day.getTime(), '20240105']), [day]);
+  assert.deepEqual(unique([-0, 0, '0', false, false, null, '']), [-0, '0', false, null, '']);
+  assert.deepEqual(unique([NaN, NaN]), [NaN, NaN]);
+});
+
 test('Unique summaries distinguish scalar types and preserve date equality across groups', async () => {
   const values = [1, '1', 1, '', null, '20240105', '2024-01-05'];
   const paths = values.map((_, index) => `note-${index}.md`);
