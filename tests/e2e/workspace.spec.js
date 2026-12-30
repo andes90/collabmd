@@ -284,6 +284,24 @@ test('sidebar shows vault file tree', async ({ page }) => {
   await expect(page.locator('#fileTree')).toContainText('README');
 });
 
+test('workspace worker applies live explorer changes without refreshing the HTTP tree', async ({ page }) => {
+  let requests = 0;
+  page.on('request', (request) => {
+    if (new URL(request.url()).pathname.endsWith('/files')) requests++;
+  });
+  const workerReady = page.waitForEvent('worker', { predicate: (worker) => worker.url().includes('workspace-sync-worker') });
+  await openFile(page, 'README.md');
+  await workerReady;
+  const file = page.locator('#fileTree [data-path="remote.md"]');
+  const created = await page.request.post('/api/file', { data: { path: 'remote.md', content: '# Remote' } });
+  expect(created.ok()).toBeTruthy();
+  await expect(file).toBeVisible();
+  const deleted = await page.request.delete('/api/file?path=remote.md');
+  expect(deleted.ok()).toBeTruthy();
+  await expect(file).toHaveCount(0);
+  expect(requests).toBe(1);
+});
+
 test('aligns icons in the vertical sidebar and switches panels from the keyboard', async ({ page }) => {
   await openHome(page);
   const tabs = page.locator('#sidebarTabs');

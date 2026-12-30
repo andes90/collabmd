@@ -84,7 +84,7 @@ export function createLazyLobbyPresence(options = {}) {
 
 export function createLazyWorkspaceSyncClient(options = {}) {
   return createLazyClient(async () => {
-    const { WorkspaceSyncClient } = await import('../infrastructure/workspace-sync-client.js');
-    return new WorkspaceSyncClient(options);
+    const { BrowserWorkspaceSync } = await import('../infrastructure/browser-workspace-sync.js');
+    return new BrowserWorkspaceSync(options);
   });
 }

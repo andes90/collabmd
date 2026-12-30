@@ -99,7 +99,7 @@ function sortPathsByDepth(values = [], direction = 'asc') {
   });
 }
 
-class WorkspaceTreeModel {
+export class WorkspaceTreeModel {
   constructor() {
     this.entriesByPath = new Map();
     this.nodesByPath = new Map();
@@ -120,11 +120,9 @@ class WorkspaceTreeModel {
       }
     });
 
-    sortPathsByDepth(Array.from(this.nodesByPath.keys())).forEach((pathValue) => {
-      const node = this.nodesByPath.get(pathValue);
-      if (node) {
-        this.attachNode(pathValue, node, getEntryParentPath(this.entriesByPath.get(pathValue)));
-      }
+    // Every node already exists, so a child can attach before its parent.
+    this.nodesByPath.forEach((node, pathValue) => {
+      this.attachNode(pathValue, node, getParentDirectoryPath(node.path));
     });
 
     sortNodes(this.roots);
@@ -267,9 +265,8 @@ class WorkspaceTreeModel {
     const siblings = parentPath
       ? this.nodesByPath.get(parentPath)?.children
       : this.roots;
-    if (!siblings.includes(node)) {
-      siblings.push(node);
-    }
+    // nodeParentPathByPath already guards against duplicate membership.
+    siblings.push(node);
     this.nodeParentPathByPath.set(pathValue, parentPath);
   }
 }
@@ -277,9 +274,11 @@ class WorkspaceTreeModel {
 export class WorkspaceSyncClient {
   constructor({
     onTreeChange = () => {},
+    onEntriesChange = null,
     onWorkspaceEvent = () => {},
   } = {}) {
     this.onTreeChange = onTreeChange;
+    this.onEntriesChange = onEntriesChange;
     this.onWorkspaceEvent = onWorkspaceEvent;
     this.ydoc = new Y.Doc();
     this.entries = this.ydoc.getMap('entries');
@@ -294,6 +293,10 @@ export class WorkspaceSyncClient {
         return;
       }
 
+      if (this.onEntriesChange) {
+        this.onEntriesChange(this.entries, event.changes.keys);
+        return;
+      }
       const { tree, metadataOnly } = this.treeModel.applyMapChanges(event.changes.keys, this.entries);
       this.onTreeChange(tree, {
         changedPaths: Array.from(event.changes.keys.keys()),
@@ -321,13 +324,13 @@ export class WorkspaceSyncClient {
     };
   }
 
-  connect() {
+  connect(wsBaseUrl = resolveWsBaseUrl()) {
     if (this.provider) {
       return;
     }
 
     this._didInitialSync = false;
-    this.provider = new WebsocketProvider(resolveWsBaseUrl(), WORKSPACE_ROOM_NAME, this.ydoc, {
+    this.provider = new WebsocketProvider(wsBaseUrl, WORKSPACE_ROOM_NAME, this.ydoc, {
       disableBc: true,
       maxBackoffTime: 5000,
     });
@@ -342,6 +345,10 @@ export class WorkspaceSyncClient {
 
       this._didInitialSync = true;
       this.primeEventCache();
+      if (this.onEntriesChange) {
+        this.onEntriesChange(this.entries, null);
+        return;
+      }
       this.onTreeChange(this.treeModel.reset(this.entries.toJSON()), {
         changedPaths: [],
         reset: true,
