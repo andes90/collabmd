@@ -24,12 +24,13 @@ test('WorkspaceSyncClient updates timestamps without sorting until a file change
   client.entries.set(note.path, { ...note, mtimeMs: 2 });
   assert.equal(notifications.length, 1);
   assert.equal(notifications[0].tree, tree);
-  assert.deepEqual(notifications[0].meta, { changedPaths: ['a.md'], reset: false });
+  assert.deepEqual(notifications[0].meta, { changedPaths: ['a.md'], metadataOnly: true, reset: false });
   assert.equal(tree[0], first);
   assert.equal(first.mtimeMs, 2);
   assert.equal(reads, 0);
 
   client.entries.set(note.path, { ...note, name: 'z.md' });
+  assert.equal(notifications.at(-1).meta.metadataOnly, false);
   assert.equal(tree[1], first);
   assert.equal(tree[1].name, 'z.md');
 
@@ -39,6 +40,15 @@ test('WorkspaceSyncClient updates timestamps without sorting until a file change
   client.entries.delete('docs');
   client.entries.set(child.path, { ...child, mtimeMs: 3 });
   assert.deepEqual(tree.map((node) => node.name), ['a.md', 'b.md', 'z.md']);
+  assert.equal(notifications.at(-1).meta.metadataOnly, false);
+
+  client.ydoc.transact(() => {
+    client.entries.set(child.path, { ...child, mtimeMs: 4 });
+    client.entries.delete('b.md');
+  });
+  assert.equal(notifications.at(-1).meta.metadataOnly, false);
+  client.entries.set(child.path, { ...child, type: 'image' });
+  assert.equal(notifications.at(-1).meta.metadataOnly, false);
 });
 
 test('WorkspaceSyncClient incrementally applies workspace entry add, rename, and delete changes', () => {

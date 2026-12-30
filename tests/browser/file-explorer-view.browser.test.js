@@ -502,6 +502,35 @@ describe('File explorer reveal behavior', () => {
     ]);
   });
 
+  it('keeps focused rows and search results on timestamp updates while refreshing quick-switcher metadata', () => {
+    document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
+    const controller = new FileExplorerController({});
+    const tree = [{ name: 'guide.md', path: 'guide.md', type: 'file', mtimeMs: 1 }];
+    const update = { changedPaths: ['guide.md'], metadataOnly: true };
+    controller.setTree(tree);
+    controller.setActiveFile('guide.md');
+    for (const query of ['', 'guide']) {
+      controller.state.setSearchQuery(query);
+      controller.renderTree();
+      const row = document.querySelector('.file-tree-file.active');
+      row.focus();
+      const previous = controller.fileEntries;
+      tree[0].mtimeMs++;
+      controller.setTree(tree, update);
+      expect(document.activeElement).toBe(row);
+      expect(document.querySelector('.file-tree-file.active')).toBe(row);
+      expect(controller.fileEntries).not.toBe(previous);
+      expect(controller.fileEntries[0].mtimeMs).toBe(tree[0].mtimeMs);
+    }
+
+    const replacement = [{ name: 'other.md', path: 'other.md', type: 'file' }];
+    controller.setTree(replacement, update);
+    expect(document.querySelector('.file-tree-file')).toBeNull();
+    replacement.push(tree[0]);
+    controller.setTree(replacement, { ...update, reset: true });
+    expect(document.querySelector('.file-tree-file.active')?.dataset.path).toBe('guide.md');
+  });
+
   it('reveals an unfiltered quick-switcher file without rebuilding the tree', () => {
     document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
     const controller = new FileExplorerController({});
