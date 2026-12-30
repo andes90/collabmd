@@ -112,6 +112,7 @@ export class GitPanelController {
     this.refreshTimer = null;
     this.searchQuery = '';
     this.panelMode = 'changes';
+    this.renderedChanges = null;
     this.collapsedSections = new Set();
     this.selection = {
       commitHash: null,
@@ -934,6 +935,7 @@ export class GitPanelController {
       return;
     }
 
+    this.renderedChanges = null;
     const semantics = alert
       ? ' role="alert"'
       : status
@@ -966,6 +968,13 @@ export class GitPanelController {
       this.renderEmpty('Git is unavailable for this vault.');
       return;
     }
+
+    // Preserve focused controls across identical polls and repeated file navigation.
+    const changes = this.panelMode === 'changes' ? JSON.stringify([
+      this.status, this.pullBackups, this.selection, this.pendingActionKey,
+      this.searchQuery, [...this.collapsedSections],
+    ]) : null;
+    if (changes !== null && changes === this.renderedChanges) return;
 
     const branch = this.status.branch ?? {};
     const branchLabel = escapeHtml(branch.name || 'HEAD');
@@ -1009,5 +1018,6 @@ export class GitPanelController {
       </div>
       ${this.panelMode === 'history' ? this.renderHistoryPanel() : this.renderChangesPanel()}
     `;
+    this.renderedChanges = changes;
   }
 }
