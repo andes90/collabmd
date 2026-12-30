@@ -1014,6 +1014,20 @@ test('BaseQueryService preserves link priority and cached rows across batched me
     assert.equal(store.rowRecordCache.has(path), false);
   }
   assert.equal(store.rowRecordCache.get('new/b.md').rowRecord.row.path, 'new/b.md');
+
+  // Removing the winner must update both the live row and its cached copy, even with unchanged metadata.
+  const remaining = createBaseSnapshot(['A/target.md', 'source.md', 'new/b.md']);
+  const updated = await service.applyWorkspaceChange({
+    deletedPaths: ['a/target.md'],
+    changedPaths: ['new/c.md'],
+  }, { previousState: nextState, nextState: remaining });
+  assert.deepEqual(updated.filePaths, remaining.filePaths);
+  assert.equal(updated.rowsByPath.get('source.md').file.links[0].path, 'A/target.md');
+  assert.equal(updated.backlinksByPath.has('a/target.md'), false);
+
+  const rebuilt = await store.buildIndexSnapshot(remaining);
+  assert.deepEqual(rebuilt.rowsByPath, updated.rowsByPath);
+  assert.deepEqual(rebuilt.backlinksByPath, updated.backlinksByPath);
 });
 
 test('BaseQueryService exposes property metadata and respects search before limit', async (t) => {
