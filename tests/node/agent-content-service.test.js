@@ -780,3 +780,41 @@ test('text edits reject a live change during revision hashing before applying of
     replacements: [{ oldText: 'Hello world', newText: 'Hello agent' }],
   }), { code: 'AGENT_REVISION_CONFLICT' });
 });
+
+test('agent inspections share wiki targets only within a snapshot and keep proposed self-links private', async (t) => {
+  const { entries, service } = createService({
+    content: '[[Guide]] [[folder]] [[Draft]]',
+    extraFiles: { 'z/Guide.md': '[[notes]]', 'a/Guide.md': 'Plain text' },
+  });
+  entries.set('folder.md', { nodeType: 'directory', path: 'folder.md' });
+  const coordinator = service.workspaceMutationCoordinator;
+  coordinator.workspaceState.revision = 1;
+  const values = t.mock.method(entries, 'values');
+  const inspect = async () => {
+    const result = await service.inspectDocumentReferences(actor, { path: 'notes.md' });
+    return result.wikiLinks.map((link) => link.resolvedPath);
+  };
+  await service.validateDocument(actor, { path: 'a/Guide.md' });
+  assert.equal(values.mock.callCount(), 0);
+  assert.deepEqual(await inspect(), ['z/Guide.md', null, null]);
+  await service.validateDocument(actor, { path: 'z/Guide.md' });
+  assert.equal(values.mock.callCount(), 1);
+
+  const proposed = service.inspectMarkdownContent('Draft.md', '[[Draft]]');
+  assert.equal(proposed.wikiLinks[0].resolvedPath, 'Draft.md');
+  assert.deepEqual(await inspect(), ['z/Guide.md', null, null]);
+
+  const next = new Map(entries);
+  next.delete('z/Guide.md');
+  next.set('Draft.md', { nodeType: 'file', path: 'Draft.md' });
+  coordinator.workspaceState = { entries: next, revision: 2 };
+  assert.deepEqual(await inspect(), ['a/Guide.md', null, 'Draft.md']);
+});
+
+test('agent inspection observes changes to unrevisioned entries', () => {
+  const { service, entries } = createService();
+  const resolveOther = () => service.inspectMarkdownContent('notes.md', '[[other]]').wikiLinks[0].resolvedPath;
+  assert.equal(resolveOther(), null);
+  entries.set('other.md', { nodeType: 'file', path: 'other.md' });
+  assert.equal(resolveOther(), 'other.md');
+});
