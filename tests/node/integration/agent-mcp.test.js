@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
 import { request } from 'node:http';
+import { connect } from 'node:net';
 import { join } from 'node:path';
 import test from 'node:test';
 
@@ -39,6 +41,67 @@ async function callWebMcpTool(app, name, input) {
   });
   return { body: await response.json(), response };
 }
+
+async function readRawHttpResponse(socket) {
+  let buffer = Buffer.alloc(0);
+  const readMore = async () => {
+    const [chunk] = await once(socket, 'data');
+    buffer = Buffer.concat([buffer, chunk]);
+  };
+  while (!buffer.includes('\r\n\r\n')) await readMore();
+  const headEnd = buffer.indexOf('\r\n\r\n');
+  const [statusLine, ...headerLines] = buffer.subarray(0, headEnd).toString('latin1').split('\r\n');
+  buffer = buffer.subarray(headEnd + 4);
+  const headers = new Map(headerLines.map((line) => {
+    const colon = line.indexOf(':');
+    return [line.slice(0, colon).trim().toLowerCase(), line.slice(colon + 1).trim()];
+  }));
+  if (String(headers.get('transfer-encoding') || '').includes('chunked')) {
+    while (!buffer.subarray(-5).equals(Buffer.from('0\r\n\r\n', 'latin1'))) await readMore();
+  } else if (headers.has('content-length')) {
+    while (buffer.length < Number(headers.get('content-length'))) await readMore();
+  }
+  return { body: buffer.toString('utf8'), headers, statusLine };
+}
+
+test('MCP honors Connection close and retires the socket after responding', async (t) => {
+  const app = await startTestServer({ agentAccess: { enabled: true } });
+  const { port } = app;
+  const host = new URL(app.baseUrl).hostname;
+  const socket = connect(port, host);
+  t.after(() => { socket.destroy(); return app.close(); });
+
+  const body = JSON.stringify({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: {
+      capabilities: {},
+      clientInfo: { name: 'collabmd-test', version: '1.0.0' },
+      protocolVersion: '2025-06-18',
+    },
+  });
+  socket.write([
+    'POST /mcp HTTP/1.1',
+    `Host: ${host}:${port}`,
+    'Connection: close',
+    'Content-Type: application/json',
+    'Accept: application/json, text/event-stream',
+    `Content-Length: ${Buffer.byteLength(body)}`,
+    '',
+    body,
+  ].join('\r\n'));
+
+  const response = await readRawHttpResponse(socket);
+  assert.match(response.statusLine, /^HTTP\/1\.1 200/);
+  assert.equal(response.headers.get('connection'), 'close');
+  assert.match(response.body, /"result"/u);
+
+  // RFC 9112 §9.6: the server must close the connection after responding;
+  // otherwise the close-tokened socket is reused by a proxy and the next
+  // request on it is rejected with a bodyless 400.
+  await once(socket, 'end');
+});
 
 
 
