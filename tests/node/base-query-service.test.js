@@ -452,6 +452,35 @@ test('BaseQueryService supports grouping and summaries for properties omitted fr
   );
 });
 
+test('Unique summaries distinguish scalar types and preserve date equality across groups', async () => {
+  const values = [1, '1', 1, '', null, '20240105', '2024-01-05'];
+  const paths = values.map((_, index) => `note-${index}.md`);
+  const service = new BaseQueryService({
+    vaultFileStore: {
+      scanWorkspaceState: async () => createBaseSnapshot(paths),
+      readMarkdownFile: async (path) => {
+        const index = paths.indexOf(path);
+        return `---\ncategory: ${index < 5 ? 'scalar' : 'date'}\nitem: ${JSON.stringify(values[index])}\n---\n`;
+      },
+    },
+  });
+
+  const result = await service.query({ source: [
+    'views:',
+    '  - type: table',
+    '    order: [file.path]',
+    '    groupBy: note.category',
+    '    summaries:',
+    '      note.item: unique',
+  ].join('\n') });
+
+  assert.deepEqual(result.groups.map((group) => [group.label, group.summaries[0].value.value]), [
+    ['scalar', 2],
+    ['date', 1],
+  ]);
+  assert.equal(result.summaries[0].value.value, 3);
+});
+
 test('BaseQueryService returns distinct values for hidden properties', async (t) => {
   const { cleanup, service, writeVaultFile } = await createBaseWorkspace();
   t.after(cleanup);
