@@ -445,6 +445,7 @@ describe('FileExplorerView drag and drop', () => {
 
 describe('File explorer reveal behavior', () => {
   afterEach(() => {
+    vi.useRealTimers();
     vi.restoreAllMocks();
     document.body.innerHTML = '';
   });
@@ -499,6 +500,43 @@ describe('File explorer reveal behavior', () => {
     expect(controller.state.getSearchMatches()).toEqual([
       { name: 'guide.pdf', path: 'docs/guide.pdf', type: 'pdf' },
     ]);
+  });
+
+  it('reveals an unfiltered quick-switcher file without rebuilding the tree', () => {
+    document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
+    const controller = new FileExplorerController({});
+    controller.setTree([
+      { name: 'guide.md', path: 'guide.md', type: 'file' },
+      { name: 'notes.md', path: 'notes.md', type: 'file' },
+    ]);
+    controller.setActiveFile('guide.md');
+    const guide = document.querySelector('[data-path="guide.md"]');
+    const notes = document.querySelector('[data-path="notes.md"]');
+    const scroll = vi.spyOn(notes, 'scrollIntoView');
+
+    controller.revealFile('notes.md', { clearSearch: true });
+
+    expect(guide.isConnected).toBe(true);
+    expect(guide.classList.contains('active')).toBe(false);
+    expect(document.querySelector('.file-tree-file.active')).toBe(notes);
+    expect(scroll).toHaveBeenCalledWith({ block: 'nearest' });
+  });
+
+  it('cancels a pending tree search when revealing a quick-switcher file', () => {
+    vi.useFakeTimers();
+    document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
+    const controller = new FileExplorerController({});
+    controller.view.initialize();
+    controller.setTree([{ name: 'guide.md', path: 'guide.md', type: 'file' }]);
+    const input = document.getElementById('fileSearchInput');
+    input.value = 'missing';
+    input.dispatchEvent(new Event('input'));
+
+    controller.revealFile('guide.md', { clearSearch: true });
+    vi.runAllTimers();
+
+    expect(input.value).toBe('');
+    expect(document.querySelector('.file-tree-file.active')?.dataset.path).toBe('guide.md');
   });
 
   it('clears tree search before revealing a quick-switcher file', () => {

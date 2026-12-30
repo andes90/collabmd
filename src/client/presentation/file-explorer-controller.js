@@ -123,13 +123,15 @@ export class FileExplorerController {
   }
 
   revealFile(filePath, { clearSearch = false } = {}) {
-    if (clearSearch) {
+    if (clearSearch && (this.state.searchQuery || this.view.pendingSearchValue !== null)) {
       this.state.setSearchQuery('');
       this.view.cancelPendingSearch();
+      this.state.setActiveFile(filePath);
+      this.renderTree({ reset: true });
+    } else {
+      this.setActiveFile(filePath);
     }
 
-    this.state.setActiveFile(filePath);
-    this.renderTree({ reset: clearSearch });
     this.view.revealFile(filePath);
   }
 
