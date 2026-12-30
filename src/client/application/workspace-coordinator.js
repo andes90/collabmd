@@ -13,6 +13,7 @@ import {
   supportsBacklinksForFilePath,
 } from '../../domain/file-kind.js';
 
+const BOOTSTRAP_READ_DELAY_MS = 40;
 const BOOTSTRAP_RENDER_DELAY_MS = 150;
 
 function delay(ms) {
@@ -174,9 +175,14 @@ export class WorkspaceCoordinator {
     }
     let fileOpenReady = false;
     let liveSyncComplete = false;
-    const bootstrapPromise = this.loadBootstrapContent
-      ? this.loadBootstrapContent(filePath).catch(() => null)
-      : Promise.resolve(null);
+    // Local live sync usually supplies the note before the read-only fallback
+    // could be displayed. Keep most of the 150 ms window for slower connections.
+    const bootstrapPromise = (async () => {
+      if (!this.loadBootstrapContent) return null;
+      if (isMarkdownFilePath(filePath)) await delay(BOOTSTRAP_READ_DELAY_MS);
+      if (liveSyncComplete || loadToken !== this.stateStore.sessionLoadToken) return null;
+      return this.loadBootstrapContent(filePath);
+    })().catch(() => null);
 
     const EditorSession = await this.loadEditorSessionClass();
     if (loadToken !== this.stateStore.sessionLoadToken) {
@@ -274,7 +280,10 @@ export class WorkspaceCoordinator {
       })();
 
       const bootstrapVisibilityPromise = (async () => {
-        const bootstrapContent = await bootstrapPromise;
+        const bootstrapContent = await Promise.race([
+          bootstrapPromise,
+          liveSyncPromise.then(() => null),
+        ]);
         if (
           bootstrapContent === null
           || liveSyncComplete

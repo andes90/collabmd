@@ -563,9 +563,10 @@ test('WorkspaceCoordinator shows bootstrap content before live sync completes', 
   assert.ok(events.indexOf('show-bootstrap') < events.indexOf('open-ready'));
 });
 
-test('WorkspaceCoordinator skips bootstrap when live sync wins the race', async () => {
+test('WorkspaceCoordinator skips bootstrap when live sync wins the race', async (t) => {
+  const read = t.mock.fn(async () => '# Bootstrap\n');
   const { coordinator, events } = createCoordinator({
-    loadBootstrapContent: async () => '# Bootstrap\n',
+    loadBootstrapContent: read,
     session: {
       activateCollaborativeView() {
         events.push('activate-collab');
@@ -603,6 +604,25 @@ test('WorkspaceCoordinator skips bootstrap when live sync wins the race', async 
 
   await coordinator.openFile('README.md');
 
+  await new Promise((resolve) => setTimeout(resolve, 60));
+  assert.equal(read.mock.callCount(), 0);
   assert.equal(events.includes('show-bootstrap'), false);
   assert.ok(events.includes('activate-collab'));
+});
+
+test('live sync completes the open even when the fallback read is still pending', async () => {
+  const pending = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  const { coordinator, session, events } = createCoordinator({
+    loadBootstrapContent() {
+      started.resolve();
+      return pending.promise;
+    },
+  });
+  session.waitForInitialSync = () => started.promise;
+  const opened = await coordinator.openFile('README.md');
+  assert.equal(opened, true);
+  pending.resolve('# Older content');
+  assert.equal(events.includes('show-bootstrap'), false);
+  assert.equal(events.includes('activate-collab'), true);
 });
