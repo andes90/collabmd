@@ -7,6 +7,40 @@ function snapshotTree(tree) {
   return JSON.parse(JSON.stringify(tree));
 }
 
+test('WorkspaceSyncClient updates timestamps without sorting until a file changes order', (t) => {
+  const notifications = [];
+  const client = new WorkspaceSyncClient({ onTreeChange: (tree, meta) => notifications.push({ tree, meta }) });
+  t.after(() => client.destroy());
+  const note = { path: 'a.md', name: 'a.md', type: 'file', mtimeMs: 1 };
+  client.entries.set(note.path, note);
+  client.entries.set('b.md', { path: 'b.md', name: 'b.md', type: 'file' });
+  const tree = client.treeModel.reset(client.entries.toJSON());
+  const first = tree[0];
+  let reads = 0;
+  Object.defineProperty(tree[1], 'name', { get() { reads++; return 'b.md'; } });
+  client._didInitialSync = true;
+  client.entries.observe(client.handleEntriesChange);
+
+  client.entries.set(note.path, { ...note, mtimeMs: 2 });
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].tree, tree);
+  assert.deepEqual(notifications[0].meta, { changedPaths: ['a.md'], reset: false });
+  assert.equal(tree[0], first);
+  assert.equal(first.mtimeMs, 2);
+  assert.equal(reads, 0);
+
+  client.entries.set(note.path, { ...note, name: 'z.md' });
+  assert.equal(tree[1], first);
+  assert.equal(tree[1].name, 'z.md');
+
+  client.entries.set('docs', { path: 'docs', name: 'docs', type: 'directory' });
+  const child = { path: 'docs/a.md', name: 'a.md', type: 'file' };
+  client.entries.set(child.path, child);
+  client.entries.delete('docs');
+  client.entries.set(child.path, { ...child, mtimeMs: 3 });
+  assert.deepEqual(tree.map((node) => node.name), ['a.md', 'b.md', 'z.md']);
+});
+
 test('WorkspaceSyncClient incrementally applies workspace entry add, rename, and delete changes', () => {
   const treeSnapshots = [];
   const changeMetadata = [];

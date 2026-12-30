@@ -163,15 +163,23 @@ class WorkspaceTreeModel {
       });
     }
 
+    // File metadata updates do not affect sibling order. A missing parent can
+    // still move an otherwise unchanged file back to the root.
+    let needsSort = deletePaths.length > 0 || childrenByDirectory.size > 0;
     sortPathsByDepth(upsertPaths).forEach((pathValue) => {
-      this.upsertEntry(pathValue, entriesMap.get(pathValue));
+      const entry = entriesMap.get(pathValue);
+      const node = this.nodesByPath.get(pathValue);
+      const parent = this.nodeParentPathByPath.get(pathValue);
+      needsSort ||= !entry || !node || node.path !== entry.path || node.type !== entry.type || node.name !== entry.name;
+      this.upsertEntry(pathValue, entry);
+      needsSort ||= parent !== this.nodeParentPathByPath.get(pathValue);
       childrenByDirectory.get(pathValue)?.forEach((childPath) => {
         const child = this.nodesByPath.get(childPath);
         if (child) this.attachNode(childPath, child, pathValue);
       });
     });
 
-    sortNodes(this.roots);
+    if (needsSort) sortNodes(this.roots);
     return this.roots;
   }
 
