@@ -40,6 +40,24 @@ const MAX_REPLACEMENTS = 20;
 const MAX_REPLACEMENT_CHARACTERS = 50_000;
 const EMBEDDABLE_KINDS = new Set(['base', 'drawio', 'excalidraw', 'image', 'mermaid', 'plantuml']);
 
+const wikiTargetsBySnapshot = new WeakMap();
+
+function getInspectionWikiTargets(state, sourcePath) {
+  // Validation can run before creation. Keep that extra self-link target local
+  // to the request, and only share indexes for immutable workspace snapshots.
+  const cacheable = state?.revision != null && state.entries?.get?.(sourcePath)?.nodeType === 'file';
+  const cached = cacheable && wikiTargetsBySnapshot.get(state);
+  if (cached) return cached;
+
+  const filePaths = Array.from(state?.entries?.values?.() ?? [])
+    .filter((entry) => entry.nodeType !== 'directory')
+    .map((entry) => entry.path);
+  if (!cacheable) filePaths.push(sourcePath);
+  const index = createWikiTargetIndex(filePaths);
+  if (cacheable) wikiTargetsBySnapshot.set(state, index);
+  return index;
+}
+
 function assertValidAgentBaseContent(path, content) {
   if (!isBaseFilePath(path)) return;
   try {
@@ -497,14 +515,10 @@ export class AgentContentService {
   }
 
   inspectMarkdownContent(normalizedPath, content) {
-    const entries = Array.from(this.workspaceMutationCoordinator?.workspaceState?.entries?.values?.() ?? []);
-    const filePaths = entries
-      .filter((entry) => entry.nodeType !== 'directory')
-      .map((entry) => entry.path);
-    const references = collectMarkdownReferences(content, {
+    const references = content.includes('[') ? collectMarkdownReferences(content, {
       sourceFilePath: normalizedPath,
-      wikiTargetIndex: createWikiTargetIndex([...filePaths, normalizedPath]),
-    });
+      wikiTargetIndex: getInspectionWikiTargets(this.workspaceMutationCoordinator?.workspaceState, normalizedPath),
+    }) : [];
     const toPublicReference = (reference) => ({
       exists: Boolean(reference.resolvedPath),
       kind: getVaultFileKind(reference.resolvedPath || reference.targetPath),
