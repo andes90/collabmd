@@ -188,7 +188,7 @@ export class WorkspaceCoordinator {
       lineWrappingEnabled: this.getLineWrappingEnabled(),
       localUser: this.getLocalUser(),
       vimModeEnabled: this.getVimModeEnabled(),
-      onAwarenessChange: (users) => this.onFileAwarenessChange(users),
+      onAwarenessChange: () => this.onFileAwarenessChange(),
       onConnectionChange: (state) => this.onConnectionChange(state),
       onCommentsChange: (threads) => this.onCommentsChange?.(threads),
       onContentChange: () => {

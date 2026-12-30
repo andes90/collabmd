@@ -39,11 +39,10 @@ export class EditorSession {
 
     this.collaborationClient = new EditorCollaborationClient({
       localUser,
-      onAwarenessChange: (users) => this.onAwarenessChange?.(users),
+      onAwarenessChange: () => this.onAwarenessChange?.(),
       onConnectionChange,
       onInitialSync: () => this.emitContentChange(),
       preferredUserName,
-      resolveAwarenessCursor: (cursor) => this.resolveAwarenessCursor(cursor),
     });
     this.viewAdapter = new EditorViewAdapter({
       editorContainer,
@@ -84,7 +83,7 @@ export class EditorSession {
       this.activateCollaborativeView();
     }
 
-    this.onAwarenessChange?.(this.collaborationClient.collectUsers((cursor) => this.resolveAwarenessCursor(cursor)));
+    this.onAwarenessChange?.();
   }
 
   activateCollaborativeView() {
