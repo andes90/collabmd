@@ -97,6 +97,24 @@ function collectLinks(row, links) {
   }
 }
 
+// A native selection only needs the top-level blocks it crosses. Keep intervening
+// protected blocks so the bridge still rejects selections across source boundaries.
+export function readPreviewRange(host, doc, schema, range) {
+  const blockAt = (node) => {
+    while (node && node !== host && node.parentNode !== host) node = node.parentNode;
+    return node !== host && node?.nodeType === 1 ? node : null;
+  };
+  const first = blockAt(range.startContainer);
+  const last = blockAt(range.endContainer);
+  if (!first || !last) return null;
+  const children = [];
+  for (let block = first; block; block = block.nextElementSibling) {
+    children.push(block);
+    if (block === last) break;
+  }
+  return projectBlocks(children, doc, schema);
+}
+
 // Keep a projection for this render. The source is immutable and the renderer
 // replaces block elements on commit. Folding changes visibility in place.
 export function readPreview(host, doc, schema, previous) {
@@ -105,6 +123,10 @@ export function readPreview(host, doc, schema, previous) {
     && children.every((child, i) => child === previous.children[i] && child.hidden === previous.hidden[i])) {
     return previous;
   }
+  return projectBlocks(children, doc, schema);
+}
+
+function projectBlocks(children, doc, schema) {
   const content = [];
   const rows = [];
   const elements = [];

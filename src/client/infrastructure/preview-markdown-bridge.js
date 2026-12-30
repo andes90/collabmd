@@ -97,8 +97,17 @@ export class PreviewMarkdownBridge {
   }
 
   position(pos) {
-    const row = this.rows.find((item) => item.start <= pos && pos <= item.end);
-    return row ? row.pos + editorOffset(row.inline, pos - row.from) : null;
+    // Comment endpoints are looked up on every edit. Rows are in source order,
+    // with gaps for separators and protected blocks.
+    let lo = 0;
+    let hi = this.rows.length;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (this.rows[mid].end < pos) lo = mid + 1;
+      else hi = mid;
+    }
+    const row = this.rows[lo];
+    return row && row.start <= pos ? row.pos + editorOffset(row.inline, pos - row.from) : null;
   }
 
   restore(tr, { anchor, head }) {

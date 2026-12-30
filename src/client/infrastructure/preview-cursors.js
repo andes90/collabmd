@@ -71,11 +71,13 @@ function renderedPoint(blocks, doc, pos) {
   return inlinePoint(task ?? block, previewRow(raw.slice(skip), from + skip, task ? 'li' : block.localName), pos);
 }
 
-function cursorPoint(getBlocks, doc, edit, pos) {
+function cursorPoint(getBlocks, doc, edit, pos, caret) {
   const mapped = edit?.bridge?.position(pos);
   if (mapped != null) {
     const view = edit.editor.view;
-    return { ...view.domAtPos(mapped), rect: view.coordsAtPos(mapped) };
+    const point = view.domAtPos(mapped);
+    if (caret) point.rect = view.coordsAtPos(mapped);
+    return point;
   }
   if (edit?.region) {
     const offset = pos - edit.region.from;
@@ -100,6 +102,14 @@ function caretRect(point) {
   return range.getBoundingClientRect();
 }
 
+function textRange(start, end) {
+  if (!start?.node || !end?.node) return null;
+  const range = document.createRange();
+  range.setStart(start.node, start.offset);
+  range.setEnd(end.node, end.offset);
+  return range;
+}
+
 function drawCursor(layer, bounds, user, head, anchor, backward) {
   const caret = caretRect(head);
   if (caret.bottom <= caret.top) return;
@@ -117,11 +127,8 @@ function drawCursor(layer, bounds, user, head, anchor, backward) {
     group.append(mark);
     return mark;
   };
-  if (anchor?.node && head.node) {
-    const [start, end] = backward ? [head, anchor] : [anchor, head];
-    const range = document.createRange();
-    range.setStart(start.node, start.offset);
-    range.setEnd(end.node, end.offset);
+  const range = backward ? textRange(head, anchor) : textRange(anchor, head);
+  if (range) {
     for (const rect of range.getClientRects()) {
       if (rect.width) place(rect, 'preview-peer-selection').style.width = rect.width + 'px';
     }
@@ -183,6 +190,7 @@ export class PreviewCursors {
 
   refresh() {
     this.blocks = null;
+    this.ranges = null;
     this.schedule();
   }
 
@@ -195,6 +203,36 @@ export class PreviewCursors {
     });
   };
 
+  pointMapper(host) {
+    const { viewAdapter } = this.session;
+    const doc = viewAdapter.getDoc();
+    const edit = viewAdapter.previewEdit;
+    // A fresh render invalidates the static index. Mounted editors can
+    // temporarily replace some of those nodes, so only reuse it in read mode.
+    let blocks;
+    const getBlocks = () => edit ? (blocks ??= host.querySelectorAll(mappedBlock))
+      : (this.blocks ??= host.querySelectorAll(mappedBlock));
+    return (pos, caret = false) => doc && pos >= 0 && pos <= doc.length ? cursorPoint(getBlocks, doc, edit, pos, caret) : null;
+  }
+
+  range(anchor) {
+    const { startIndex, endIndex } = anchor;
+    const { viewAdapter } = this.session;
+    // A live Range follows reflow. Reuse it only for the same rendered document
+    // and offsets, never across editor transactions or renderer commits.
+    const doc = viewAdapter.getDoc();
+    const edit = viewAdapter.previewEdit;
+    const projection = edit?.editor?.state.doc;
+    const cache = edit?.region ? null : (this.ranges ??= new WeakMap());
+    const hit = cache?.get(anchor);
+    if (hit && hit.doc === doc && hit.projection === projection && hit.startIndex === startIndex && hit.endIndex === endIndex
+      && !hit.range.collapsed && this.content.contains(hit.range.commonAncestorContainer)) return hit.range;
+    const point = this.pointMapper(this.content);
+    const range = textRange(point(startIndex), point(endIndex));
+    if (range) cache?.set(anchor, { doc, projection, startIndex, endIndex, range });
+    return range;
+  }
+
   paint() {
     const host = this.content.querySelector('[data-preview-render-host], .tiptap[contenteditable="true"]');
     const visible = host && this.content.clientWidth && (this.inPreview || !this.source.clientWidth);
@@ -205,14 +243,7 @@ export class PreviewCursors {
       this.blocks = null;
       return;
     }
-    const { viewAdapter } = this.session;
-    const doc = viewAdapter.getDoc();
-    const edit = viewAdapter.previewEdit;
-    // A fresh render invalidates the static index. Mounted editors can
-    // temporarily replace some of those nodes, so only reuse it in read mode.
-    let blocks = edit ? null : this.blocks;
-    const getBlocks = () => (blocks ??= host.querySelectorAll(mappedBlock));
-    const point = (pos) => cursorPoint(getBlocks, doc, edit, pos);
+    const point = this.pointMapper(host);
     const bounds = this.content.getBoundingClientRect();
     const fragment = document.createDocumentFragment();
     for (const [id, state] of this.awareness.getStates()) {
@@ -220,12 +251,11 @@ export class PreviewCursors {
       const cursor = this.session.getUserCursor(id);
       if (!cursor) continue;
       const { cursorAnchor, cursorHead } = cursor;
-      const head = point(cursorHead);
+      const head = point(cursorHead, true);
       if (!head) continue;
       const anchor = cursorAnchor === cursorHead ? null : point(cursorAnchor);
       drawCursor(fragment, bounds, state.user, head, anchor, cursorAnchor > cursorHead);
     }
-    this.blocks = edit ? null : blocks;
     this.source.classList.toggle('preview-has-presence', Boolean(fragment.childElementCount));
     this.layer.replaceChildren(fragment);
     if (this.layer.childElementCount && !this.layer.isConnected) this.content.append(this.layer);

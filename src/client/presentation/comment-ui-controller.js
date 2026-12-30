@@ -99,18 +99,9 @@ export class CommentUiController {
       if (this.activeCard?.mode === 'create' && this.activeCard.origin === 'preview') {
         return;
       }
-      const selection = window.getSelection();
-      let previewSelection = null;
-      if (this.supported && this.fileKind === 'markdown' && selection?.rangeCount && !selection.isCollapsed
-        && this.previewElement?.contains(selection.anchorNode) && this.previewElement.contains(selection.focusNode)) {
-        // Freshly split paragraphs don't have source-line attributes yet.
-        // Tiptap already maps their selection to the exact Markdown offsets.
-        const anchor = this.session?.getSelectionFormatting?.('preview')
-          && this.session.getCurrentSelectionCommentAnchor();
-        previewSelection = isTextSelectionAnchor(anchor)
-          ? { anchor, range: selection.getRangeAt(0).cloneRange() }
-          : createPreviewSelection(selection, this.previewElement, this.session?.getText?.() ?? '');
-      }
+      const previewSelection = this.supported && this.fileKind === 'markdown'
+        ? createPreviewSelection(window.getSelection(), this.previewElement, this.session)
+        : null;
       if (!previewSelection && !this.previewSelection) {
         return;
       }

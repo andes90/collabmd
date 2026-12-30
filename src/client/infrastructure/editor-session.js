@@ -198,6 +198,37 @@ export class EditorSession {
     pane.scrollTop = Math.min(max, Math.max(min, initial));
   }
 
+  getPreviewSelectionCommentAnchor(range) {
+    const { previewEdit: edit, previewEditor } = this.viewAdapter;
+    const doc = this.viewAdapter.getDoc();
+    let offsets;
+    if (edit) {
+      // selectionchange can precede Tiptap mirroring the selection to CodeMirror.
+      const view = edit.editor?.view ?? edit.view;
+      if (!(view.contentDOM ?? view.dom).contains(range.commonAncestorContainer)) return null;
+      const anchor = view.posAtDOM(range.startContainer, range.startOffset);
+      const head = view.posAtDOM(range.endContainer, range.endOffset);
+      offsets = edit.bridge ? edit.bridge.selection({ anchor, head })
+        : { anchor: edit.region.from + anchor, head: edit.region.from + head };
+    } else if (previewEditor?.host.contains(range.commonAncestorContainer)) {
+      // Locked and touch selections can stay in the renderer without opening an editor.
+      const projected = previewEditor.projectSelection(doc, null, { type: 'selection', range });
+      offsets = projected?.bridge.selection(projected.selection);
+    }
+    if (!offsets || offsets.anchor === offsets.head) return null;
+    const startIndex = Math.min(offsets.anchor, offsets.head);
+    const endIndex = Math.max(offsets.anchor, offsets.head);
+    return {
+      anchorKind: 'text', startIndex, endIndex,
+      startLine: doc.lineAt(startIndex).number,
+      endLine: doc.lineAt(endIndex - 1).number,
+    };
+  }
+
+  getPreviewCommentRange(anchor) {
+    return this.previewCursors?.range(anchor);
+  }
+
   refreshPreviewCursors() {
     this.previewCursors?.refresh();
   }

@@ -221,13 +221,28 @@ function openThreadFromOverview(threadId) {
     return false;
   }
 
-  this.onNavigateToLine?.(group.anchor?.startLine ?? 1);
-  this.openThreadGroup(group, {
-    anchor: group.anchor,
-    origin: 'editor',
-    sourceRect: this.session?.getCommentAnchorClientRect?.(group.anchor) ?? null,
-  });
+  this.navigateToThread(group);
   return true;
+}
+
+function navigateToThread(group, button) {
+  const { anchor } = group;
+  if (!this.editorContainer?.getBoundingClientRect().width && this.previewContainer) {
+    const rect = this.resolvePreviewTarget(anchor)?.bubbleRect;
+    if (rect) {
+      const pane = this.previewContainer.getBoundingClientRect();
+      this.previewContainer.scrollTop += rect.top - pane.top - pane.height * 0.2;
+    }
+    this.openThreadGroup(group, { anchor, origin: 'preview', sourceRect: rect });
+    return;
+  }
+
+  this.onNavigateToLine?.(anchor?.startLine ?? 1);
+  this.openThreadGroup(group, {
+    anchor,
+    origin: 'editor',
+    sourceRect: this.session?.getCommentAnchorClientRect?.(anchor) ?? button?.getBoundingClientRect() ?? null,
+  });
 }
 
 /** @this {CommentUiStateContext} */
@@ -287,6 +302,7 @@ export const commentUiStateMethods = {
   closeDrawer,
   getThreadGroups,
   handleEditorContentChange,
+  navigateToThread,
   openThreadFromOverview,
   scheduleSelectionReveal,
   setCurrentFile,

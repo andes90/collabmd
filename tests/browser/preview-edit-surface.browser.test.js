@@ -3,7 +3,8 @@ import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import { expect, it } from 'vitest';
 
-import { previewExtensions, readPreview } from '../../src/client/infrastructure/preview-edit-surface.js';
+import { PreviewCursors } from '../../src/client/infrastructure/preview-cursors.js';
+import { previewExtensions, readPreview, readPreviewRange } from '../../src/client/infrastructure/preview-edit-surface.js';
 
 const schema = getSchema([StarterKit, ...previewExtensions({ rows: [] })]);
 
@@ -48,4 +49,49 @@ it('keeps the first matching wiki target or href when labels repeat', () => {
   expect(links.get('[More](/b)')).toBe(second);
   expect(links.get('[[Guide#Intro|More]]')).toBe(wiki);
   expect(links.get('[[Guide|More]]')).toBe(wiki);
+});
+
+it('projects only the selected blocks and keeps protected boundaries between them', () => {
+  const host = document.createElement('div');
+  host.innerHTML = '<p data-source-line="1" data-source-line-end="1">Before</p>'
+    + '<p data-source-line="3" data-source-line-end="3"><strong>First</strong></p>'
+    + '<hr><p data-source-line="7" data-source-line-end="7">Last</p>'
+    + '<p data-source-line="9" data-source-line-end="9">After</p>';
+  const doc = Text.of(['Before', '', '**First**', '', '---', '', 'Last', '', 'After']);
+  const range = document.createRange();
+  range.setStart(host.querySelector('strong').firstChild, 1);
+  range.setEnd(host.children[3].firstChild, 3);
+  const { rows, children } = readPreviewRange(host, doc, schema, range);
+  expect(children).toEqual([...host.children].slice(1, 4));
+  expect(rows.map((row) => row.from)).toEqual([doc.line(3).from, doc.line(7).from]);
+  expect(rows[0].inline.runs[0].start).toBe(2);
+  expect(rows[0].group).not.toBe(rows[1].group);
+});
+
+it('reuses comment ranges during scrolling and remaps after edits and preview replacement', () => {
+  const pane = document.createElement('div');
+  const host = document.createElement('div');
+  pane.append(host);
+  host.innerHTML = '<p data-source-line="1" data-source-line-end="1">Note Note</p>';
+  let doc = Text.of(['Note Note']);
+  const cursors = new PreviewCursors(host, {
+    awareness: { on() {}, off() {}, getStates: () => new Map() },
+    viewAdapter: { editorContainer: document.createElement('div'), getDoc: () => doc },
+  });
+  try {
+    const anchor = { startIndex: 5, endIndex: 9 };
+    const range = cursors.range(anchor);
+    expect(range.startOffset).toBe(5);
+    expect(cursors.range(anchor)).toBe(range);
+    anchor.startIndex = 0;
+    anchor.endIndex = 4;
+    expect(cursors.range(anchor).startOffset).toBe(0);
+    doc = Text.of(['**Note** Note']);
+    expect(cursors.range(anchor).toString()).toBe('No');
+    host.replaceChildren(host.firstChild.cloneNode(true));
+    cursors.refresh();
+    expect(cursors.range(anchor).startContainer).toBe(host.firstChild.firstChild);
+  } finally {
+    cursors.destroy();
+  }
 });

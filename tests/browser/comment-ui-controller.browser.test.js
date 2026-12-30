@@ -151,7 +151,7 @@ describe('CommentUiController browser behavior', () => {
     const setup = createController();
     controller = setup.controller;
     const thread = {
-      anchor: { endIndex: 8, endLine: 2, quote: 'Note', startIndex: 4, startLine: 2 },
+      anchor: { kind: 'text', endIndex: 8, endLine: 2, quote: 'Note', startIndex: 4, startLine: 2 },
       id: 'thread-1',
       messages: [{ body: 'Existing message', createdAt: 1, id: 'message-1', userName: 'Alice' }],
     };
@@ -170,6 +170,17 @@ describe('CommentUiController browser behavior', () => {
     item.click();
     expect(controller.activeCard.anchor).toEqual(shifted.anchor);
     expect(item.classList.contains('is-active')).toBe(true);
+  });
+
+  it('groups comments by the selected occurrence of a repeated phrase', () => {
+    controller = createController().controller;
+    const thread = (id, startIndex) => ({
+      id,
+      anchor: { kind: 'text', quote: 'Note', startLine: 1, endLine: 1, startIndex, endIndex: startIndex + 4 },
+    });
+    controller.setThreads([thread('a', 0), thread('b', 5), thread('c', 0)]);
+    expect(controller.getThreadGroups().map((group) => group.threads.map((item) => item.id)))
+      .toEqual([['a', 'c'], ['b']]);
   });
 
   it('refreshes changed drawer previews and removes resolved groups', () => {

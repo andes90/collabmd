@@ -64,6 +64,7 @@ export function formatAnchorLabel(anchor) {
 }
 
 export function getAnchorGroupKey(anchor = {}) {
+  if (isTextSelectionAnchor(anchor)) return `text::${anchor.startIndex}::${anchor.endIndex}`;
   return [
     anchor.kind || anchor.anchorKind || 'line',
     anchor.startLine ?? 0,
@@ -244,7 +245,7 @@ function selectedSourceBlocks(range, previewElement) {
   return blocks.filter((element) => isLeafSourceBlock(element) && range.intersectsNode(element));
 }
 
-export function createPreviewSelection(selection, previewElement, sourceText = '') {
+export function createPreviewSelection(selection, previewElement, session) {
   if (
     !selection
     || selection.isCollapsed
@@ -265,11 +266,20 @@ export function createPreviewSelection(selection, previewElement, sourceText = '
     return null;
   }
 
+  const mapped = session?.getPreviewSelectionCommentAnchor?.(range);
+  if (mapped) {
+    return {
+      anchor: { ...mapped, anchorQuote: quote, kind: 'text', quote, fallbackToLines: false },
+      range: range.cloneRange(),
+    };
+  }
+
   const blocks = selectedSourceBlocks(range, previewElement);
   if (blocks.length === 0) {
     return null;
   }
 
+  const sourceText = session?.getText?.() ?? '';
   const sourceLines = String(sourceText).split('\n');
   const startLine = Math.min(Math.max(Math.min(
     ...blocks.map((element) => parseLineNumber(element.getAttribute('data-source-line')) ?? sourceLines.length),

@@ -135,5 +135,8 @@ test('maps nested ordered tasks and resumes the parent numbering before a protec
     assert.equal(doc.resolve(pos).parent.textContent, row.inline.text);
     assert.deepEqual(bridge.selection({ anchor: pos, head: pos }), { anchor: row.from, head: row.from });
   }
+  assert.equal(bridge.position(source.line(5).from), null);
+  assert.equal(bridge.position(source.length), doc.content.size - 1);
+  assert.equal(bridge.position(source.length + 1), null);
   assert.equal(bridge.selection({ anchor: bridge.position(rows[3].from), head: bridge.position(rows[4].from) }), null);
 });

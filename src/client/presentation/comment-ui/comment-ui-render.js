@@ -26,7 +26,7 @@ import {
  * @property {() => void} renderCard
  * @property {() => void} scheduleLayoutRefresh
  * @property {(value: number) => string} formatTimestamp
- * @property {(group: any, options: { anchor: any, origin: string, sourceRect: DOMRect }) => void} openThreadGroup
+ * @property {(group: any, button: HTMLButtonElement) => void} navigateToThread
  */
 
 /** @this {CommentUiRenderContext} */
@@ -93,7 +93,7 @@ function renderDrawer() {
     const existing = items[index];
     const active = this.activeCard?.groupKey === group.key;
     if (
-      existing?.commentGroup?.key === group.key
+      existing?.commentGroup?.threads[0].id === group.threads[0].id
       && Object.keys(preview).every((key) => existing.commentPreview[key] === preview[key])
     ) {
       existing.commentGroup = group;
@@ -119,16 +119,10 @@ function renderDrawer() {
     });
     button.addEventListener('click', () => {
       const currentGroup = button.commentGroup;
-      this.onNavigateToLine?.(currentGroup.anchor?.startLine ?? 1);
       if (this.mobileBreakpointQuery?.matches) {
         this.setDrawerOpen(false);
       }
-      this.openThreadGroup(currentGroup, {
-        anchor: currentGroup.anchor,
-        origin: 'editor',
-        sourceRect: this.session?.getCommentAnchorClientRect?.(currentGroup.anchor)
-          ?? button.getBoundingClientRect(),
-      });
+      this.navigateToThread(currentGroup, button);
     });
     if (existing) {
       existing.replaceWith(button);

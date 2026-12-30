@@ -56,6 +56,68 @@ test('offers one selection toolbar and keeps the selection in its original pane'
   await expect(popup).toBeHidden();
 });
 
+test('anchors a Visual comment to the selected occurrence while composing and reopening', async ({ page }) => {
+  const root = await setup(page, 'Before target after target');
+  await page.locator('.view-btn[data-view="preview"]').click();
+  const paragraph = root.locator('p');
+  await paragraph.click();
+  await page.keyboard.press('End');
+  for (let i = 0; i < 6; i++) await page.keyboard.press('Shift+ArrowLeft');
+  await page.getByRole('button', { name: 'Comment on selected preview text' }).click();
+  const input = page.locator('.comment-card-input');
+  await expect(input).toBeFocused();
+  const highlight = root.locator('.comment-preview-highlight');
+  const aligned = () => paragraph.evaluate((element) => {
+    const range = document.createRange();
+    range.setStart(element.firstChild, 20);
+    range.setEnd(element.firstChild, 26);
+    const text = range.getBoundingClientRect();
+    const mark = document.querySelector('.comment-preview-highlight')?.getBoundingClientRect();
+    return mark && Math.abs(mark.x - text.x) < 2 && Math.abs(mark.width - text.width) < 2;
+  });
+  await expect.poll(aligned).toBe(true);
+  await expect(page.locator('.comment-card-quote')).toHaveText('target');
+  await input.fill('Second occurrence');
+  await page.getByRole('button', { name: 'Post comment' }).click();
+  await expect(input).toBeHidden();
+  await expect.poll(aligned).toBe(true);
+  await page.locator('#commentsToggle').click();
+  await page.locator('.comments-drawer-item').click();
+  await expect(highlight).toHaveClass(/is-active/);
+  await expect.poll(aligned).toBe(true);
+  await expect.poll(async () => {
+    const card = await page.locator('.comment-card').boundingBox();
+    const mark = await highlight.boundingBox();
+    return Math.abs(card.x - mark.x);
+  }).toBeLessThan(2);
+});
+
+test('keeps a locked Visual selection across Markdown formatting anchored to the rendered words', async ({ page }) => {
+  const root = await setup(page, 'First **target** here and **target** here.');
+  await page.locator('#previewLock').click();
+  const paragraph = root.locator('p');
+  await paragraph.evaluate((element) => {
+    const strong = element.querySelector('strong:last-of-type');
+    window.getSelection().setBaseAndExtent(strong.nextSibling, 5, strong.firstChild, 0);
+  });
+  await page.getByRole('button', { name: 'Comment on selected preview text' }).click();
+  await expect(page.locator('.comment-card-quote')).toHaveText('target here');
+  await expect(page.locator('.comment-card-anchor-note')).toHaveCount(0);
+  await page.locator('.comment-card-input').fill('Formatted selection');
+  await page.getByRole('button', { name: 'Post comment' }).click();
+  await expect(page.locator('.comment-card-input')).toBeHidden();
+  await expect.poll(() => paragraph.evaluate((element) => {
+    const strong = element.querySelector('strong:last-of-type');
+    const range = document.createRange();
+    range.setStart(strong.firstChild, 0);
+    range.setEnd(strong.nextSibling, 5);
+    const text = range.getBoundingClientRect();
+    const marks = [...document.querySelectorAll('.comment-preview-highlight')].map((mark) => mark.getBoundingClientRect());
+    return Math.abs(Math.min(...marks.map((mark) => mark.left)) - text.left) < 2
+      && Math.abs(Math.max(...marks.map((mark) => mark.right)) - text.right) < 2;
+  })).toBe(true);
+});
+
 test('formats a newly created paragraph and dismisses the popup when selection collapses', async ({ page }) => {
   const root = await setup(page, 'Start');
   await root.locator('p').click();

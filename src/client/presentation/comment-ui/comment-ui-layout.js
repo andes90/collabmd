@@ -5,6 +5,7 @@ import {
   createRectFromRects,
   findUniqueQuoteRange,
   isLeafSourceBlock,
+  isTextSelectionAnchor,
   normalizeGroupKeys,
   overlapsAnchorRange,
   pointIntersectsRect,
@@ -334,10 +335,7 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
 
   const previewRect = this.previewElement.getBoundingClientRect();
   // Read line attributes once per layout so every group sees the current preview.
-  const targetContext = groups.length ? {
-    diagramShells: previewDiagramRanges(this.previewElement),
-    sourceBlocks: previewBlockRanges(this.previewElement),
-  } : undefined;
+  const targetContext = {};
   const existingHighlights = new Map(
     Array.from(this.previewHighlightLayer?.querySelectorAll('[data-comment-preview-highlight-key]') ?? [])
       .map((highlight) => [highlight.dataset.commentPreviewHighlightKey, highlight]),
@@ -367,10 +365,12 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
   };
 
   if (creatingPreviewComment) {
-    const selectionRects = Array.from(this.activeCard.previewRange?.getClientRects?.() ?? []);
-    const highlightRects = selectionRects.length > 0
-      ? selectionRects
-      : [this.resolvePreviewTarget(this.activeCard.anchor, targetContext)?.bubbleRect].filter(Boolean);
+    let highlightRects = Array.from(this.activeCard.previewRange?.getClientRects?.() ?? []);
+    // Focusing the composer replaces the editable DOM with the rendered preview.
+    if (!highlightRects.length) {
+      const target = this.resolvePreviewTarget(this.activeCard.anchor, targetContext);
+      if (target) highlightRects = target.highlightRects.length ? target.highlightRects : [target.bubbleRect];
+    }
     highlightRects.forEach((rect, index) => {
       renderHighlight({
         isActive: true,
@@ -429,12 +429,12 @@ function clearPreviewSelection() {
 }
 
 /** @this {any} */
-function resolvePreviewTarget(anchor, { diagramShells = null, sourceBlocks = null } = {}) {
+function resolvePreviewTarget(anchor, context = {}) {
   if (!this.previewElement || !anchor) {
     return null;
   }
 
-  const diagramShell = (diagramShells ?? previewDiagramRanges(this.previewElement))
+  const diagramShell = (context.diagramShells ??= previewDiagramRanges(this.previewElement))
     .find((range) => overlapsAnchorRange(range, anchor))?.element;
   if (diagramShell) {
     const rect = diagramShell.getBoundingClientRect();
@@ -445,8 +445,17 @@ function resolvePreviewTarget(anchor, { diagramShells = null, sourceBlocks = nul
     };
   }
 
+  if (isTextSelectionAnchor(anchor)) {
+    const range = this.session?.getPreviewCommentRange?.(anchor);
+    const rects = Array.from(range?.getClientRects() ?? []).filter((rect) => rect.width && rect.height);
+    if (rects.length) {
+      return { bubbleRect: createRectFromRects(rects), highlightRects: rects, hoverRects: rects };
+    }
+  }
+
   const candidates = [];
-  for (const range of sourceBlocks ?? previewBlockRanges(this.previewElement)) {
+  context.sourceBlocks ??= previewBlockRanges(this.previewElement);
+  for (const range of context.sourceBlocks) {
     if (overlapsAnchorRange(range, anchor)) candidates.push(range.element);
   }
 

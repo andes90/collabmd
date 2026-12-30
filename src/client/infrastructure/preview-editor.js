@@ -3,7 +3,7 @@ import { EditorState, TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 
 import { applyMarkdownAction, shortcuts, slashCommands } from './markdown-commands.js';
-import { previewExtensions, readPreview, readSelection, toggleTask } from './preview-edit-surface.js';
+import { previewExtensions, readPreview, readPreviewRange, readSelection, toggleTask } from './preview-edit-surface.js';
 import { PreviewMarkdownBridge } from './preview-markdown-bridge.js';
 import { EditorSuggestionMenu } from './editor-suggestion-menu.js';
 import { moveCell } from './preview-table.js';
@@ -69,14 +69,25 @@ export class PreviewEditor {
     this.displayState = state;
   }
 
+  projectSelection(source, block, event) {
+    const preview = event.range
+      ? readPreviewRange(this.host, source, this.editor.schema, event.range)
+      : readPreview(this.host, source, this.editor.schema, this.projection);
+    if (!preview) return null;
+    const endpoints = readSelection(preview.rows, block, event);
+    if (!endpoints) return null;
+    const bridge = new PreviewMarkdownBridge(preview.doc, source, preview.rows);
+    const position = ({ row, index }) => bridge.rows[preview.rows.indexOf(row)].pos + index;
+    const selection = TextSelection.create(preview.doc, position(endpoints.anchor), position(endpoints.head));
+    return { preview, bridge, selection };
+  }
+
   // Only the renderer and the source session can supply a new projection.
   // Installing it directly avoids dispatching a synthetic edit to Yjs.
   open({ source, block, event, undoManager, onFinish, suggestWikiLink }) {
-    const { view, schema } = this.editor;
-    const preview = readPreview(this.host, source.state.doc, schema, this.projection);
-    const endpoints = readSelection(preview.rows, block, event);
-    if (!endpoints) return null;
-    this.projection = preview;
+    const { view } = this.editor;
+    const projected = this.projectSelection(source.state.doc, block, event);
+    if (!projected) return null;
     this.suggestWikiLink = suggestWikiLink;
     this.source = source;
     this.undoManager = undoManager;
@@ -84,10 +95,10 @@ export class PreviewEditor {
     this.onFinish = onFinish;
     this.changed = false;
     this.original = [...this.host.childNodes];
+    const { preview, bridge, selection } = projected;
+    this.projection = preview;
+    this.bridge = bridge;
     const { doc } = preview;
-    this.bridge = new PreviewMarkdownBridge(doc, source.state.doc, preview.rows);
-    const position = ({ row, index }) => this.bridge.rows[preview.rows.indexOf(row)].pos + index;
-    const selection = TextSelection.create(doc, position(endpoints.anchor), position(endpoints.head));
     undoManager?.stopCapturing();
     view.updateState(EditorState.create({ doc, selection, plugins: this.displayState.plugins }));
     this.closed = false;
