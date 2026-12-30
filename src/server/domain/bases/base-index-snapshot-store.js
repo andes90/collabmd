@@ -124,7 +124,7 @@ export class BaseIndexSnapshotStore {
     this.indexSnapshot = null;
     this.lastWorkspaceState = null;
     this.rowRecordCache = new Map();
-    this.rowRecordCacheFileSetSignature = '';
+    this.rowRecordCacheFilePaths = null;
     this.rowRecordCacheGeneration = 0;
   }
 
@@ -358,6 +358,8 @@ export class BaseIndexSnapshotStore {
         metadataSignature: createRowMetadataSignature(filePath, workspaceState),
         rowRecord: cloneSnapshotRowRecord(rowRecord),
       });
+      // Keep incoming links on the live row only. Changed targets are refreshed below.
+      rowRecord.row.file.backlinks = snapshot.backlinksByPath.get(filePath) ?? [];
       snapshot.rowsByPath.set(filePath, rowRecord.row);
       snapshot.forwardLinksByPath.set(filePath, rowRecord.forwardLinks);
       snapshot.rawTargets.set(filePath, rowRecord.rawTargetKeys);
@@ -365,11 +367,13 @@ export class BaseIndexSnapshotStore {
   }
 
   prepareRowRecordCache(filePaths) {
-    const signature = JSON.stringify(filePaths);
-    if (signature !== this.rowRecordCacheFileSetSignature) {
+    // Membership changes replace the ordered path list. Content edits reuse it.
+    const previous = this.rowRecordCacheFilePaths;
+    if (filePaths === previous) return this.rowRecordCacheGeneration;
+    this.rowRecordCacheFilePaths = filePaths;
+    if (filePaths.length !== previous?.length || filePaths.some((path, index) => path !== previous[index])) {
       // Link resolution depends on every target path, including previously missing files.
       this.rowRecordCache.clear();
-      this.rowRecordCacheFileSetSignature = signature;
       this.rowRecordCacheGeneration += 1;
     }
     return this.rowRecordCacheGeneration;
@@ -540,10 +544,8 @@ export class BaseIndexSnapshotStore {
       this.addSourceBacklinkContributions(snapshot, pathValue, affectedTargetPaths);
     });
     snapshot.workspaceState = nextState;
-    this.refreshSerializedBacklinks(snapshot, [
-      ...snapshot.filePaths.filter((filePath) => !snapshot.backlinksByPath.has(filePath)),
-      ...affectedTargetPaths,
-    ]);
+    // Full builds initialize every path. New and renamed paths are already affected targets.
+    this.refreshSerializedBacklinks(snapshot, affectedTargetPaths);
     return snapshot;
   }
 }
