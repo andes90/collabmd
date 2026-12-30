@@ -46,6 +46,25 @@ test('BacklinkIndex serves cached contexts without additional file reads', async
   assert.equal(vaultFileStore.readCount, readsAfterBuild);
 });
 
+test('BacklinkIndex preserves every occurrence and exact context text across lines and edits', async () => {
+  const first = '📚 [[target]] and [[other]] then [[target.md]]';
+  const second = 'Unpaired surrogate \uD800 before [[target]].';
+  const vaultFileStore = new StubVaultStore([
+    ['source.md', `  ${first}  \r\n[[missing]]\n\t${second}\n`],
+    ['target.md', '# Target'],
+    ['other.md', '# Other'],
+  ]);
+  const index = new BacklinkIndex({ vaultFileStore });
+
+  await index.build();
+  assert.deepEqual(await index.getBacklinks('target.md'), [{ contexts: [first, first, second], file: 'source.md' }]);
+  assert.deepEqual(await index.getBacklinks('other.md'), [{ contexts: [first], file: 'source.md' }]);
+
+  index.updateFile('source.md', second);
+  assert.deepEqual(await index.getBacklinks('target.md'), [{ contexts: [second], file: 'source.md' }]);
+  assert.deepEqual(await index.getBacklinks('other.md'), []);
+});
+
 test('BacklinkIndex remaps backlink contexts when target file is renamed', async () => {
   const vaultFileStore = new StubVaultStore([
     ['a.md', 'Line one [[b]].\nLine two [[b]].'],

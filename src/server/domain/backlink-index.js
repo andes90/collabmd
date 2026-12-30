@@ -23,6 +23,11 @@ import { mapWithConcurrency } from '../shared/async-utils.js';
 
 const BACKLINK_BUILD_CONCURRENCY = 8;
 
+// V8 slices can otherwise keep the entire source document alive in the index.
+function copyIndexText(text) {
+  return Buffer.from(text, 'utf16le').toString('utf16le');
+}
+
 export class BacklinkIndex {
   constructor({
     rebuildDelayMs = 150,
@@ -474,8 +479,7 @@ export class BacklinkIndex {
 
   _indexFile(filePath, content, { targetPathAliases = new Map() } = {}) {
     const headings = collectMarkdownOutline(content);
-    // V8 slices can otherwise keep the entire source document alive in the index.
-    for (const heading of headings) heading.text = Buffer.from(heading.text, 'utf16le').toString('utf16le');
+    for (const heading of headings) heading.text = copyIndexText(heading.text);
     if (headings.length) this.headings.set(filePath, headings);
     else this.headings.delete(filePath);
     const resolvedTargets = new Set();
@@ -487,6 +491,8 @@ export class BacklinkIndex {
       wikiTargetIndex: this._wikiTargetIndex,
     });
 
+    let contextLine = 0;
+    let context;
     for (const reference of references) {
       if (reference.rawTargetKey) {
         rawTargetKeys.add(reference.rawTargetKey);
@@ -502,7 +508,11 @@ export class BacklinkIndex {
       if (!contextsByTarget.has(resolved)) {
         contextsByTarget.set(resolved, []);
       }
-      contextsByTarget.get(resolved).push(reference.context);
+      if (contextLine !== reference.line) {
+        contextLine = reference.line;
+        context = copyIndexText(reference.context);
+      }
+      contextsByTarget.get(resolved).push(context);
     }
 
     this.contextsBySource.delete(filePath);
