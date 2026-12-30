@@ -85,6 +85,17 @@ export class WorkspaceRouteController {
       return;
     }
 
+    return this.openFileRoute(route, focusNewNote);
+  }
+
+  async openFileRoute(route, focusNewNote) {
+    // Server search can find a new file before the workspace push reaches the explorer.
+    if (Number.isFinite(route.line) && !this.fileExplorer.flatFiles.includes(route.filePath)) {
+      const token = ++this.disconnectToken;
+      await this.fileExplorer.refresh();
+      if (token !== this.disconnectToken || !this.getIsTabActive()) return;
+    }
+
     if (this.preserveSidebarTabRoutePath === route.filePath) {
       this.preserveSidebarTabRoutePath = null;
     } else {

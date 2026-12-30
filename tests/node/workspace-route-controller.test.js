@@ -527,3 +527,33 @@ test('WorkspaceRouteController navigates instead of fast-revealing when draw.io 
   assert.equal(events.some(([type]) => type === 'explorer-reveal'), false);
   assert.equal(events.some(([type]) => type === 'sidebar-visibility'), false);
 });
+
+test('a search match ahead of the explorer refreshes once before opening', async () => {
+  const route = { filePath: 'new.md', type: 'file', line: 5 };
+  const { controller, events } = createController({ navigation: { getHashRoute: () => route } });
+  controller.fileExplorer.flatFiles = [];
+  controller.fileExplorer.refresh = async () => {
+    events.push(['refresh']);
+    controller.fileExplorer.flatFiles.push(route.filePath);
+  };
+
+  await controller.handleHashChange();
+  await controller.handleHashChange();
+  assert.deepEqual(events.filter(([name]) => name === 'refresh' || name === 'open-file'), [
+    ['refresh'], ['open-file', 'new.md'], ['open-file', 'new.md'],
+  ]);
+});
+
+test('a pending search refresh cannot reopen a match after navigating away', async () => {
+  const pending = Promise.withResolvers();
+  const { controller, events } = createController({
+    navigation: { getHashRoute: () => ({ filePath: 'new.md', type: 'file', line: 5 }) },
+  });
+  controller.fileExplorer.flatFiles = [];
+  controller.fileExplorer.refresh = () => pending.promise;
+  const opening = controller.handleHashChange();
+  await controller.openFile('other.md');
+  pending.resolve();
+  await opening;
+  assert.deepEqual(events.filter(([name]) => name === 'open-file'), [['open-file', 'other.md']]);
+});
