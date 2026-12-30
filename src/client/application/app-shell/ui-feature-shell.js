@@ -1,4 +1,4 @@
-import { getVaultFileKind, supportsBacklinksForFilePath } from '../../../domain/file-kind.js';
+import { getVaultFileKind, isMarkdownFilePath, supportsBacklinksForFilePath } from '../../../domain/file-kind.js';
 import { copyTextToClipboard, revealDisclosureAncestors } from '../../browser-utils.js';
 import { isPlainQuickSwitcherShortcut } from '../../domain/keyboard-shortcuts.js';
 import { createFileRouteHash, isCollabMdHashRoute, isGitHashRouteType } from '../../domain/hash-routes.js';
@@ -33,6 +33,14 @@ async function initialize() {
   this.layoutController.initialize();
   this.scrollSyncController.initialize();
   this.fileExplorer.initialize();
+  const explorerRefresh = this.fileExplorer.refresh();
+  const initialRoute = this.navigation.getHashRoute();
+  if (initialRoute.type === 'file' && isMarkdownFilePath(initialRoute.filePath)) {
+    // Load code in parallel with the explorer. Opening still requires a valid vault path.
+    void this.loadEditorSessionClass().catch(() => {});
+    this.previewRenderer.renderExecutor.ensureWorker();
+  }
+
   this.gitPanel.initialize();
   this.gitDiffView.initialize();
   this.fileHistoryView.initialize();
@@ -68,7 +76,7 @@ async function initialize() {
     this.elements.sidebarTabs?.classList.remove('hidden');
   }
 
-  this.fileExplorerReadyPromise = this.fileExplorer.refresh().then(() => {
+  this.fileExplorerReadyPromise = explorerRefresh.then(() => {
     this.fileExplorerReady = true;
     void this.commentsOverview?.refresh?.();
     if (isGitHashRouteType(this.navigation.getHashRoute().type)) {

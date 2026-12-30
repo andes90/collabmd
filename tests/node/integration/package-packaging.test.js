@@ -123,7 +123,8 @@ describe('packed installation', () => {
     assert.ok(packagedPaths.has(`dist/client/${excalidrawCssPath}`));
     // The preview and exported HTML now use CodeMirror's generated theme classes.
     const mainJs = await readFile(resolve(packageRoot, 'dist/client', mainAssetPath), 'utf8');
-    const highlightAsset = extractAssetPath(mainJs, /(preview-code-highlighting-[\w-]+\.js)/u, 'preview highlighter');
+    // Match the public import, since the editor also preloads its shared implementation chunk.
+    const highlightAsset = extractAssetPath(mainJs, /import\(\s*[`'"]\.\/(preview-code-highlighting-[\w-]+\.js)[`'"]/u, 'preview highlighter');
     const { PreviewCodeHighlighting } = await import(pathToFileURL(resolve(packageRoot, 'dist/client/assets', highlightAsset)));
     const { highlighter } = new PreviewCodeHighlighting();
     const dark = await highlighter.highlight('const x = 1;', 'js', 'dark');

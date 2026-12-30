@@ -15,6 +15,8 @@ export default defineConfig(({ command }) => ({
     modulePreload: {
       polyfill: false,
       resolveDependencies: (filename, deps) => {
+        // Discover the editor's static imports together, only when an editor is requested.
+        if (filename.includes('editor-session-')) return deps;
         if (!/excalidraw|drawio|export/i.test(filename)) {
           return [];
         }
