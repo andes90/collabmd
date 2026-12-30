@@ -31,6 +31,25 @@ const FILE_RESULT_ID_PREFIX = 'quick-switcher-file-';
 const TEXT_RESULT_ID_PREFIX = 'quick-switcher-text-';
 export const FILE_FILTER_DEBOUNCE_MS = 150;
 
+function mostRecentlyModified(entries, modifiedTimes, recentRanks) {
+  const top = [];
+  for (const { filePath } of entries) {
+    const modified = modifiedTimes.get(filePath) ?? 0;
+    const last = top[MAX_VISIBLE_RESULTS - 1];
+    if (last && modified < last.modified) continue;
+
+    const rank = recentRanks.get(filePath) ?? NO_RECENT_FILE_RANK;
+    if (last && modified === last.modified && rank >= last.rank) continue;
+
+    // Insert after ties so equal timestamps and ranks keep the original file order.
+    const index = top.findIndex((item) => modified > item.modified
+      || (modified === item.modified && rank < item.rank));
+    top.splice(index === -1 ? top.length : index, 0, { filePath, modified, rank });
+    if (top.length > MAX_VISIBLE_RESULTS) top.pop();
+  }
+  return top.map((entry) => entry.filePath);
+}
+
 function getRawFileName(filePath) {
   return String(filePath ?? '').split('/').pop() || String(filePath ?? '');
 }
@@ -360,18 +379,7 @@ export class QuickSwitcherController {
     }
     const recentRanks = this.cachedRecentRanks;
     if (!query) {
-      this.filteredFiles = [...this.fileCorpus]
-        .sort((left, right) => {
-          const modifiedDelta = (modifiedTimes.get(right.filePath) ?? 0) - (modifiedTimes.get(left.filePath) ?? 0);
-          if (modifiedDelta !== 0) {
-            return modifiedDelta;
-          }
-
-          return (recentRanks.get(left.filePath) ?? NO_RECENT_FILE_RANK)
-            - (recentRanks.get(right.filePath) ?? NO_RECENT_FILE_RANK);
-        })
-        .slice(0, MAX_VISIBLE_RESULTS)
-        .map((entry) => entry.filePath);
+      this.filteredFiles = mostRecentlyModified(this.fileCorpus, modifiedTimes, recentRanks);
       this.fileMatchCount = this.fileCorpus.length;
     } else {
       const ranked = [];
