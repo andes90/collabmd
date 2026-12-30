@@ -678,16 +678,30 @@ test('export docx uses the export page and posts the rendered snapshot html', as
   await expect(popup.locator('#exportStatus')).toContainText('DOCX download started.');
 });
 
+test('document exports wait for the note to load when live sync is delayed', async ({ page }) => {
+  const fileRead = Promise.withResolvers();
+  await page.routeWebSocket((url) => url.pathname.endsWith('/README.md'), () => {});
+  await page.route((url) => url.pathname.endsWith('/file') && url.searchParams.get('path') === 'README.md', async (route) => {
+    await fileRead.promise;
+    await route.continue();
+  });
+  const buttons = ['#exportHtmlBtn', '#exportDocxBtn', '#exportPdfBtn'].map((id) => page.locator(id));
+  try {
+    await openFile(page, 'README.md', { waitFor: 'preview' });
+    await page.locator('#toolbarOverflowToggle').click();
+    await page.locator('#exportMenuGroup > summary').click();
+    for (const button of buttons) await expect(button).toBeDisabled();
+  } finally {
+    fileRead.resolve();
+  }
+  await expect(page.locator('#editorContainer')).toHaveAttribute('data-editor-mode', 'provisional');
+  for (const button of buttons) await expect(button).toBeEnabled();
+});
+
 test('export pdf uses the export page and prints the rendered snapshot html', async ({ page, context }) => {
   await context.addInitScript(() => {
-    Object.defineProperty(window, '__collabmdPrinted', {
-      configurable: true,
-      value: false,
-      writable: true,
-    });
-
     window.print = () => {
-      window.__collabmdPrinted = true;
+      window.__collabmdPrinted = document.getElementById('exportContent').textContent;
       window.dispatchEvent(new Event('afterprint'));
     };
   });
@@ -701,7 +715,7 @@ test('export pdf uses the export page and prints the rendered snapshot html', as
   const popup = await popupPromise;
   await waitForExportPage(popup);
 
-  await expect.poll(() => popup.evaluate(() => window.__collabmdPrinted)).toBe(true);
+  await expect.poll(() => popup.evaluate(() => window.__collabmdPrinted)).toContain('My Vault');
   await expect(popup.locator('#exportContent')).toContainText('My Vault');
   await expect(popup.locator('#exportStatus')).toContainText('Print dialog opened.');
   await expect.poll(() => popup.evaluate(() => ({

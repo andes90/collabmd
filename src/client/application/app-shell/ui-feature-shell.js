@@ -1017,7 +1017,16 @@ function scheduleBacklinkRefresh() {
   }, 2000);
 }
 
+// Export captures the buffer at click time, before the popup loads. Wait for
+// either the saved note or initial live sync, even when the note is empty.
+function setExportLoading(elements, loading) {
+  for (const button of [elements.exportHtmlButton, elements.exportDocxButton, elements.exportPdfButton]) {
+    button?.toggleAttribute('disabled', loading);
+  }
+}
+
 function showEditorLoading() {
+  setExportLoading(this.elements, true);
   if (!this.elements.editorContainer) return;
   this.elements.editorContainer.classList.add('is-loading-editor');
   this.elements.editorContainer.innerHTML = `
@@ -1031,6 +1040,7 @@ function showEditorLoading() {
 }
 
 function hideEditorLoading() {
+  setExportLoading(this.elements, false);
   if (!this.elements.editorContainer) return;
   this.elements.editorContainer.classList.remove('is-loading-editor');
   this.elements.editorContainer.querySelector('#editorLoading')?.remove();
