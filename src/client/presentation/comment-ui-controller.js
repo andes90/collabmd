@@ -67,6 +67,8 @@ export class CommentUiController {
     this.previewLayer = null;
     this.previewHighlightLayer = null;
     this.cardRoot = null;
+    this.commentHighlightSession = null;
+    this.commentHighlightSignature = '';
     this.pendingCardFocusElement = null;
     this.reactionPicker = null;
     this.listenerController = null;

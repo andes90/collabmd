@@ -2,14 +2,18 @@ const MAX_RECENT_FILES = 20;
 const MAX_CUSTOM_TABLES = 100;
 const VIEW_MODES = new Set(['editor', 'preview', 'split']);
 const PREVIEW_WIDTHS = new Set(['default', 'wide', 'full']);
+const COMMENT_HIGHLIGHT_MODES = new Set(['subtle', 'author']);
 const KEYS = {
+  commentHighlight: 'collabmd-comment-highlight',
   cursorNames: 'collabmd-editor-cursor-names',
+  diffLineWrap: 'collabmd-diff-line-wrap',
   fileTreeShowExtensions: 'collabmd-file-tree-show-extensions',
   lineWrapping: 'collabmd-editor-line-wrap',
   previewWidth: 'collabmd-preview-width',
   recentFiles: 'collabmd-recent-files',
   sidebarVisible: 'collabmd-sidebar-visible',
   tableWidths: 'collabmd-table-widths',
+  tableWrap: 'collabmd-table-wrap',
   userName: 'collabmd-user-name',
   viewMode: 'collabmd-editor-view-mode',
   vimMode: 'collabmd-editor-vim-mode',
@@ -49,6 +53,15 @@ export class BrowserPreferencesPort {
 
   setPreviewWidth(width) {
     if (PREVIEW_WIDTHS.has(width)) this._write(KEYS.previewWidth, width);
+  }
+
+  getCommentHighlightMode() {
+    const mode = this._read(KEYS.commentHighlight);
+    return COMMENT_HIGHLIGHT_MODES.has(mode) ? mode : 'subtle';
+  }
+
+  setCommentHighlightMode(mode) {
+    if (COMMENT_HIGHLIGHT_MODES.has(mode)) this._write(KEYS.commentHighlight, mode);
   }
 
   getTableWidths() {
@@ -103,9 +116,11 @@ export class BrowserPreferencesPort {
 
 for (const [name, key, defaultValue, coerce] of [
   ['FileTreeShowExtensions', KEYS.fileTreeShowExtensions, false, true],
+  ['DiffLineWrapEnabled', KEYS.diffLineWrap, true, false],
   ['LineWrappingEnabled', KEYS.lineWrapping, true, false],
   ['CursorNamesVisible', KEYS.cursorNames, true, false],
   ['VimModeEnabled', KEYS.vimMode, false, false],
+  ['TableWrapEnabled', KEYS.tableWrap, true, false],
 ]) {
   BrowserPreferencesPort.prototype[`get${name}`] = function () {
     const raw = this._read(key);

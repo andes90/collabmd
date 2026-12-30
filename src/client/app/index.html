@@ -17,6 +17,18 @@
     document.documentElement.dataset.theme = ['light', 'dark'].includes(preferredTheme)
       ? preferredTheme
       : window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    let tableWrap = true;
+    let commentHighlight = 'subtle';
+    try {
+      tableWrap = window.localStorage.getItem('collabmd-table-wrap') !== 'false';
+      commentHighlight = window.localStorage.getItem('collabmd-comment-highlight') === 'author'
+        ? 'author'
+        : 'subtle';
+    } catch {
+      // Storage may be unavailable in restricted browser contexts.
+    }
+    document.documentElement.dataset.tableWrap = tableWrap ? 'on' : 'off';
+    document.documentElement.dataset.commentHighlight = commentHighlight;
     document.documentElement.dataset.workspaceLoading = 'true';
     if (
       window.location.hash.includes('file=')
@@ -447,6 +459,11 @@
                 </button>
               </div>
 
+              <button class="ui-button ui-button--ghost ui-button--toolbar" id="userSettingsBtn" aria-label="Settings" title="Settings" aria-haspopup="dialog">
+                <span class="toolbar-settings-icon" data-settings-icon aria-hidden="true"></span>
+                <span class="ui-toolbar-button-label">Settings</span>
+              </button>
+
               <button class="ui-button ui-button--ghost ui-button--toolbar toolbar-theme-button" id="themeToggleBtn" data-theme-toggle aria-label="Toggle theme" title="Toggle theme">
                 <span class="toolbar-theme-icon" data-theme-toggle-icon aria-hidden="true">
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
@@ -746,6 +763,10 @@
                 <button class="ui-segmented-btn active diff-mode-btn" data-diff-mode="unified" type="button" aria-pressed="true">Unified</button>
                 <button class="ui-segmented-btn diff-mode-btn" data-diff-mode="split" type="button" aria-pressed="false">Split</button>
               </div>
+              <label class="diff-wrap-toggle" for="diffWrapToggle" title="Wrap long lines instead of scrolling horizontally">
+                <input type="checkbox" id="diffWrapToggle" checked>
+                <span>Wrap</span>
+              </label>
               <span class="diff-toolbar-actions-divider" id="diffToolbarDivider" aria-hidden="true"></span>
               <div class="diff-toolbar-actions-group" id="diffEditorActionsGroup" role="group" aria-label="Navigation actions">
                 <button class="ui-button ui-button--secondary ui-button--action ui-button--wide ui-button--surface diff-open-editor-btn" id="diffOpenEditorBtn" type="button" disabled>
@@ -801,6 +822,40 @@
           <p class="app-dialog-copy">Manage collaborators, pending invitations, and access history.</p>
         </div>
         <div id="teamSettingsContent"></div>
+      </div>
+    </dialog>
+
+    <dialog class="app-dialog user-settings-dialog" id="userSettingsDialog" aria-labelledby="userSettingsTitle">
+      <div class="app-dialog-form">
+        <div class="app-dialog-header">
+          <h2 class="app-dialog-title" id="userSettingsTitle">Settings</h2>
+          <button type="button" class="ui-icon-button" data-user-settings-close aria-label="Close settings" title="Close settings">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18"></path>
+            </svg>
+          </button>
+          <p class="app-dialog-copy">Display preferences saved in this browser.</p>
+        </div>
+        <section class="user-settings-section">
+          <h3>Preview</h3>
+          <label class="user-settings-row" for="settingsTableWrap">
+            <span class="user-settings-row-main">
+              <strong>Wrap text in tables</strong>
+              <small>Wrap cell text so tables fit without horizontal scrolling.</small>
+            </span>
+            <input type="checkbox" id="settingsTableWrap">
+          </label>
+          <label class="user-settings-row" for="settingsCommentHighlight">
+            <span class="user-settings-row-main">
+              <strong>Comment highlights</strong>
+              <small>How commented text is marked in the editor and preview.</small>
+            </span>
+            <select class="ui-input ui-input--compact" id="settingsCommentHighlight">
+              <option value="subtle">Subtle (default)</option>
+              <option value="author">Comment author color</option>
+            </select>
+          </label>
+        </section>
       </div>
     </dialog>
 

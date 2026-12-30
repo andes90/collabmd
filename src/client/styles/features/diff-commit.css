@@ -39,6 +39,10 @@
   padding: 10px;
 }
 
+.diff-scroll {
+  container: diff-pane / inline-size;
+}
+
 .diff-commit-index {
   position: sticky;
   top: var(--space-4);
@@ -260,4 +264,31 @@
   margin-top: var(--space-1);
   font-size: var(--text-label);
   font-weight: 600;
+}
+
+/* Once the pane gets narrow enough that the left file-index column would
+   eat more than a quarter of the width (≈4x its 210-242px extent), move
+   the changed-files list to a horizontal strip on top so the diff keeps
+   nearly the full width instead of a sliver beside the list. */
+@container diff-pane (max-width: 900px) {
+  .diff-commit-shell {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .diff-commit-index {
+    position: static;
+    max-height: none;
+  }
+
+  .diff-commit-index-list {
+    flex-direction: row;
+    overflow: auto hidden;
+    padding-block-end: 0;
+  }
+
+  .diff-index-item {
+    flex: 0 0 clamp(180px, 56%, 240px);
+    width: auto;
+    min-width: 0;
+  }
 }

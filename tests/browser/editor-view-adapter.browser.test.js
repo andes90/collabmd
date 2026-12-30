@@ -322,3 +322,53 @@ describe('EditorViewAdapter markdown heading folding', () => {
     adapter.destroy();
   });
 });
+
+describe('EditorViewAdapter comment highlights', () => {
+  it('marks comment anchors, guards colors, and follows edits', async () => {
+    document.body.innerHTML = '<div id="editor"></div>';
+    const adapter = new EditorViewAdapter({ editorContainer: document.getElementById('editor') });
+    try {
+      adapter.initializeProvisional({ content: 'Hello world text\nSecond line', filePath: 'note.md' });
+      await nextFrame();
+
+      adapter.setCommentHighlights([
+        { anchor: { endIndex: 11, kind: 'text', startIndex: 6 }, color: '#22c55e' },
+      ]);
+      await nextFrame();
+      let mark = adapter.editorView.dom.querySelector('.cm-comment-highlight');
+      expect(mark).not.toBeNull();
+      expect(mark.textContent).toBe('world');
+      expect(mark.getAttribute('style')).toContain('--comment-highlight-color: #22c55e');
+
+      // Untrusted color values never reach the decoration style attribute.
+      adapter.setCommentHighlights([
+        { anchor: { endIndex: 5, kind: 'text', startIndex: 0 }, color: 'url(evil)' },
+      ]);
+      await nextFrame();
+      mark = adapter.editorView.dom.querySelector('.cm-comment-highlight');
+      expect(mark).not.toBeNull();
+      expect(mark.getAttribute('style')).toBeNull();
+
+      // Line anchors highlight their whole line.
+      adapter.setCommentHighlights([{ anchor: { kind: 'line', startLine: 2 } }]);
+      await nextFrame();
+      expect(adapter.editorView.dom.querySelector('.cm-comment-highlight')?.textContent).toBe('Second line');
+
+      // Decorations map with collaborative-style edits before the anchor.
+      adapter.setCommentHighlights([
+        { anchor: { endIndex: 11, kind: 'text', startIndex: 6 }, color: '#22c55e' },
+      ]);
+      await nextFrame();
+      adapter.editorView.dispatch({ changes: { from: 0, insert: '! ' } });
+      await nextFrame();
+      expect(adapter.editorView.dom.querySelector('.cm-comment-highlight')?.textContent).toBe('world');
+
+      adapter.setCommentHighlights([]);
+      await nextFrame();
+      expect(adapter.editorView.dom.querySelector('.cm-comment-highlight')).toBeNull();
+    } finally {
+      adapter.destroy();
+      document.body.innerHTML = '';
+    }
+  });
+});
