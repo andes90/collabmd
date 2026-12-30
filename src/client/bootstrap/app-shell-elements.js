@@ -91,6 +91,8 @@ const ELEMENT_IDS = {
   previewLock: 'previewLock',
   reviewFileChangesButton: 'reviewFileChangesBtn',
   searchFilesButton: 'searchFilesBtn',
+  settingsCommentHighlight: 'settingsCommentHighlight',
+  settingsTableWrap: 'settingsTableWrap',
   shareButton: 'shareBtn',
   sidebar: 'sidebar',
   sidebarAccount: 'sidebarAccount',
@@ -119,6 +121,8 @@ const ELEMENT_IDS = {
   toolbarViewToggle: 'toolbarViewToggle',
   userAvatars: 'userAvatars',
   userCount: 'userCount',
+  userSettingsButton: 'userSettingsBtn',
+  userSettingsDialog: 'userSettingsDialog',
   vimModeToggleLabel: 'vimModeToggleLabel',
   wrapToggleLabel: 'wrapToggleLabel',
 };

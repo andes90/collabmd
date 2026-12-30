@@ -50,6 +50,7 @@ import { AgentConnectionController } from '../presentation/agent-connection-cont
 import { BacklinksPanel } from '../presentation/backlinks-panel.js';
 import { HostedWorkspaceGateController } from '../presentation/hosted-workspace-gate-controller.js';
 import { TeamSettingsController } from '../presentation/team-settings-controller.js';
+import { SettingsController } from '../presentation/settings-controller.js';
 import { CommentOverviewController } from '../presentation/comment-overview-controller.js';
 import { CommentUiController } from '../presentation/comment-ui-controller.js';
 import { FileExplorerController } from '../presentation/file-explorer-controller.js';
@@ -208,6 +209,15 @@ export class CollabMdAppShell {
       dialog: this.elements.teamSettingsDialog,
       toastController: this.toastController,
       trigger: this.elements.teamSettingsButton,
+    });
+    this.settingsController = new SettingsController({
+      closeToolbarMenu: () => this.closeToolbarOverflowMenu(),
+      commentHighlightSelect: this.elements.settingsCommentHighlight,
+      dialog: this.elements.userSettingsDialog,
+      preferences: this.preferences,
+      tableWrapCheckbox: this.elements.settingsTableWrap,
+      onChange: () => this.commentUi?.refreshLayout?.(),
+      trigger: this.elements.userSettingsButton,
     });
     this.hostedGateController = new HostedWorkspaceGateController({
       apiClient: hostedApiClient,
