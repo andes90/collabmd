@@ -13,14 +13,12 @@ export class EditorCollaborationClient {
     onConnectionChange = null,
     onInitialSync = null,
     preferredUserName,
-    resolveAwarenessCursor = null,
   }) {
     this.onAwarenessChange = onAwarenessChange;
     this.onConnectionChange = onConnectionChange;
     this.onInitialSync = onInitialSync;
     this.preferredUserName = preferredUserName;
     this.providedLocalUser = localUser;
-    this.resolveAwarenessCursor = resolveAwarenessCursor ?? (() => null);
     this.provider = null;
     this.awareness = null;
     this.localUser = null;
@@ -82,7 +80,7 @@ export class EditorCollaborationClient {
 
     awareness.setLocalStateField('user', user);
     awareness.on('change', () => {
-      this.onAwarenessChange?.(this.collectUsers(this.resolveAwarenessCursor));
+      this.onAwarenessChange?.();
     });
 
     this.trackConnectionStatus();
@@ -219,31 +217,6 @@ export class EditorCollaborationClient {
     const nextViewport = this.normalizeViewport(viewport);
     this.awareness.setLocalStateField('viewport', nextViewport);
     return nextViewport;
-  }
-
-  collectUsers(resolveCursor = () => null) {
-    if (!this.awareness) {
-      return [];
-    }
-
-    const users = [];
-    this.awareness.getStates().forEach((state, clientId) => {
-      if (!state.user) {
-        return;
-      }
-
-      const cursor = resolveCursor(state.cursor);
-      users.push({
-        ...(cursor ?? {}),
-        ...state.user,
-        clientId,
-        hasCursor: Boolean(cursor),
-        isLocal: clientId === this.awareness.clientID,
-        viewport: this.normalizeViewport(state.viewport),
-      });
-    });
-
-    return users;
   }
 
   trackConnectionStatus() {

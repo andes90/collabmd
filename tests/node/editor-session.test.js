@@ -314,3 +314,33 @@ test('EditorSession reads an empty synchronized document ahead of provisional te
   session.collaborationClient.initialSyncComplete = true;
   assert.equal(session.getText(), '');
 });
+
+test('file awareness notifies immediately and only resolves a cursor on demand', async (t) => {
+  const previousWindow = globalThis.window;
+  const previousSocket = globalThis.WebSocket;
+  globalThis.window = {
+    addEventListener() {},
+    location: { host: 'example.test', protocol: 'https:' },
+    removeEventListener() {},
+  };
+  globalThis.WebSocket = class { close() {} };
+  const onAwarenessChange = t.mock.fn();
+  const session = new EditorSession({ editorContainer: null, localUser: { name: 'Bob' }, onAwarenessChange });
+  t.after(() => {
+    globalThis.window = previousWindow;
+    globalThis.WebSocket = previousSocket;
+  });
+  t.after(() => session.destroy());
+  const resolveCursor = t.mock.method(session, 'resolveAwarenessCursor');
+  await session.initialize('notes.md');
+  assert.equal(onAwarenessChange.mock.callCount(), 1);
+
+  session.ytext.insert(0, 'abc');
+  t.mock.method(session.viewAdapter, 'getState', () => EditorState.create({ doc: 'abc' }));
+  const head = Y.createRelativePositionFromTypeIndex(session.ytext, 2);
+  session.awareness.setLocalStateField('cursor', { anchor: head, head });
+  assert.equal(onAwarenessChange.mock.callCount(), 2);
+  assert.equal(resolveCursor.mock.callCount(), 0);
+  assert.equal(session.getUserCursor(session.awareness.clientID).cursorHead, 2);
+  assert.equal(resolveCursor.mock.callCount(), 1);
+});

@@ -73,7 +73,7 @@ export const presenceFeature = {
     this.syncCurrentUserName();
   },
 
-  updateFileAwareness(_users) {
+  updateFileAwareness() {
     this.syncFollowedUser();
   },
 

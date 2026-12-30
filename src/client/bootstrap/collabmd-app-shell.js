@@ -506,7 +506,7 @@ export class CollabMdAppShell {
     this.canvasEmbed = new CanvasEmbedController({
       getLocalUser: () => this.lobby.getLocalUser(),
       getTheme: () => this.themeController.getTheme(),
-      onAwarenessChange: (users) => this.updateFileAwareness(users),
+      onAwarenessChange: () => this.updateFileAwareness(),
       onConnectionChange: (state) => this.handleConnectionChange(state),
       onOpenFile: (filePath, options) => {
         if (this.fileExplorer.flatFiles.includes(filePath)) this.navigation.navigateToFile(filePath, options);
@@ -744,7 +744,7 @@ export class CollabMdAppShell {
         if (!this.session?.isEditingPreview?.()) this.previewRenderer.queueRender();
       },
       onCommentsChange: (threads) => this.handleCommentThreadsChange(threads),
-      onFileAwarenessChange: (users) => this.updateFileAwareness(users),
+      onFileAwarenessChange: () => this.updateFileAwareness(),
       onEditorEditable: () => {
         this.focusEditorAfterOpen(focusAtOpen);
         focusAtOpen = null;
