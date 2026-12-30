@@ -163,6 +163,10 @@ function searchLiveText(content, query, maxSnippets = 5, wholeWord = false) {
   return { matchCount, snippets, truncated: matchCount > snippets.length };
 }
 
+// Workspace snapshots are replaced on mutation. Keep only their unfiltered order,
+// so pagination never retains an old snapshot or a caller's query or response.
+const sortedEntriesBySnapshot = new WeakMap();
+
 export class AgentContentService {
   constructor({
     backlinkIndex = null,
@@ -296,11 +300,18 @@ export class AgentContentService {
     const normalizedPathQuery = String(pathQuery).trim().toLocaleLowerCase();
     const kindFilter = new Set(Array.isArray(kinds) ? kinds : []);
     const state = this.workspaceMutationCoordinator?.workspaceState;
-    const entries = Array.from(state?.entries?.values?.() ?? [])
-      .filter((entry) => !normalizedPrefix || entry.path === normalizedPrefix || entry.path.startsWith(`${normalizedPrefix}/`))
-      .filter((entry) => kindFilter.size === 0 || kindFilter.has(getVaultFileKind(entry.path)))
-      .filter((entry) => !normalizedPathQuery || entry.path.toLocaleLowerCase().includes(normalizedPathQuery))
-      .sort((left, right) => compareWorkspacePaths(left.path, right.path));
+    const cacheable = state?.revision != null && !normalizedPrefix && !kindFilter.size && !normalizedPathQuery;
+    let entries = cacheable ? sortedEntriesBySnapshot.get(state) : null;
+    if (!entries) {
+      entries = Array.from(state?.entries?.values?.() ?? []);
+      if (normalizedPrefix) {
+        entries = entries.filter((entry) => entry.path === normalizedPrefix || entry.path.startsWith(`${normalizedPrefix}/`));
+      }
+      if (kindFilter.size) entries = entries.filter((entry) => kindFilter.has(getVaultFileKind(entry.path)));
+      if (normalizedPathQuery) entries = entries.filter((entry) => entry.path.toLocaleLowerCase().includes(normalizedPathQuery));
+      entries.sort((left, right) => compareWorkspacePaths(left.path, right.path));
+      if (cacheable) sortedEntriesBySnapshot.set(state, entries);
+    }
     let start = 0;
     if (cursor) {
       const cursorIndex = entries.findIndex((entry) => entry.path === cursor);
