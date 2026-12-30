@@ -42,11 +42,11 @@
   --color-success: light-dark(#00765a, #5ddac3);
   --color-warning: light-dark(#c76d05, #fbbf24);
   --color-warning-highlight: light-dark(#fef4d6, #2b2416);
-  --diff-add-bg: light-dark(rgba(15, 145, 98, 0.06), rgba(52, 211, 153, 0.08));
-  --diff-add-line-bg: light-dark(rgba(15, 145, 98, 0.14), rgba(52, 211, 153, 0.15));
+  --diff-add-bg: light-dark(rgba(15, 145, 98, 0.06), rgba(52, 211, 153, 0.14));
+  --diff-add-line-bg: light-dark(rgba(15, 145, 98, 0.14), rgba(52, 211, 153, 0.26));
   --diff-add-text: var(--color-success);
-  --diff-del-bg: light-dark(rgba(220, 38, 38, 0.06), rgba(248, 113, 113, 0.08));
-  --diff-del-line-bg: light-dark(rgba(220, 38, 38, 0.14), rgba(248, 113, 113, 0.15));
+  --diff-del-bg: light-dark(rgba(220, 38, 38, 0.06), rgba(248, 113, 113, 0.14));
+  --diff-del-line-bg: light-dark(rgba(220, 38, 38, 0.14), rgba(248, 113, 113, 0.26));
   --diff-del-text: light-dark(#dc2626, #f87171);
   --diff-hunk-bg: color-mix(in srgb, var(--color-primary) 10%, transparent);
   --diff-hunk-text: var(--color-primary);

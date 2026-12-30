@@ -115,6 +115,13 @@
   }
 }
 
+.comment-preview-highlight,
+.comment-editor-badge {
+  /* Runtime default; the comment UI overwrites it per element with the
+     thread creator's presence color in author-color mode. */
+  --comment-highlight-color: var(--color-comment);
+}
+
 .comment-preview-highlight {
   position: absolute;
   border: 1px solid oklch(from var(--color-comment) l c h / 0.16);
@@ -138,4 +145,44 @@
   opacity: 0.9;
   border-color: oklch(from var(--color-comment) l c h / 0.3);
   background: var(--surface-comment-highlight-active);
+}
+
+/* Author-color mode: tint each highlight with the thread creator's presence
+   color (--comment-highlight-color is set per highlight; the var falls back
+   to the theme comment color when absent). */
+:root[data-comment-highlight="author"] .comment-preview-highlight {
+  border-color: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.55);
+  background: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.22);
+  opacity: 0.85;
+}
+
+:root[data-comment-highlight="author"] .comment-preview-highlight.is-passive {
+  opacity: 0.6;
+}
+
+:root[data-comment-highlight="author"] .comment-preview-highlight.is-hovered {
+  opacity: 0.95;
+  border-color: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.7);
+  background: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.3);
+}
+
+:root[data-comment-highlight="author"] .comment-preview-highlight.is-active {
+  opacity: 1;
+  border-color: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.8);
+  background: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.36);
+}
+
+:root[data-comment-highlight="author"] .comment-editor-badge {
+  --ui-marker-border: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.5);
+  --ui-marker-bg: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.14);
+  --ui-marker-color: oklch(from var(--comment-highlight-color, var(--color-comment)) 0.45 c h);
+  --ui-marker-border-passive: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.36);
+  --ui-marker-bg-passive: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.08);
+}
+
+/* Editor (CodeMirror) anchor highlights; decoration marks carry
+   --comment-highlight-color, visible only in author-color mode. */
+:root[data-comment-highlight="author"] .cm-editor .cm-comment-highlight {
+  background: oklch(from var(--comment-highlight-color, var(--color-comment)) l c h / 0.3);
+  border-radius: 2px;
 }

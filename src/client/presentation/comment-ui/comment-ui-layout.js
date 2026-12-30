@@ -19,12 +19,51 @@ function setInteractionClasses(element, isActive, isHovered) {
   element.classList.toggle('is-passive', !isActive && !isHovered);
 }
 
+/** Presence color of the user who created the first thread in a group. */
+function groupAuthorColor(group) {
+  for (const thread of group?.threads ?? []) {
+    const color = thread?.createdByColor || thread?.messages?.[0]?.userColor;
+    if (color) {
+      return color;
+    }
+  }
+  return '';
+}
+
 /** @this {any} */
 function refreshLayout() {
   const groups = this.getThreadGroups();
   this.renderEditorLayer(groups);
   this.renderPreviewLayer(groups);
+  this.syncEditorTextHighlights(groups);
   this.repositionActiveCard();
+}
+
+/** @this {any} */
+function syncEditorTextHighlights(groups = this.getThreadGroups()) {
+  if (typeof this.session?.setCommentHighlights !== 'function') {
+    return;
+  }
+
+  const entries = groups.map((group) => ({
+    anchor: group.anchor,
+    color: groupAuthorColor(group),
+  }));
+  const signature = JSON.stringify(entries.map(({ anchor, color }) => [
+    anchor?.anchorKind || anchor?.kind || 'line',
+    anchor?.startIndex ?? null,
+    anchor?.endIndex ?? null,
+    anchor?.startLine ?? null,
+    anchor?.endLine ?? null,
+    color,
+  ]));
+  if (signature === this.commentHighlightSignature && this.session === this.commentHighlightSession) {
+    return;
+  }
+
+  this.commentHighlightSignature = signature;
+  this.commentHighlightSession = this.session;
+  this.session.setCommentHighlights(entries);
 }
 
 /** @this {any} */
@@ -128,6 +167,10 @@ function renderEditorLayer(groups = this.getThreadGroups()) {
     const isActive = this.activeCard?.groupKey === group.key;
     const isHovered = this.hoveredEditorGroupKeys.includes(group.key);
     setInteractionClasses(button, isActive, isHovered);
+    const authorColor = groupAuthorColor(group);
+    if (authorColor) {
+      button.style.setProperty('--comment-highlight-color', authorColor);
+    }
     button.setAttribute('aria-label', `${group.threads.length} comment thread${group.threads.length === 1 ? '' : 's'}`);
     const top = Math.max(relativeRect.top, 8);
     button.style.top = `${top}px`;
@@ -343,13 +386,16 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
       .map((highlight) => [highlight.dataset.commentPreviewHighlightKey, highlight]),
   );
   const visibleHighlightKeys = new Set();
-  const renderHighlight = ({ groupKey = '', isActive, isHovered, key, rect }) => {
+  const renderHighlight = ({ color = '', groupKey = '', isActive, isHovered, key, rect }) => {
     let highlight = existingHighlights.get(key);
     if (!highlight) {
       highlight = document.createElement('div');
       highlight.className = 'comment-preview-highlight';
       highlight.dataset.commentPreviewHighlightKey = key;
       this.previewHighlightLayer?.appendChild(highlight);
+    }
+    if (color) {
+      highlight.style.setProperty('--comment-highlight-color', color);
     }
     if (groupKey) {
       highlight.dataset.commentPreviewGroupKey = groupKey;
@@ -396,8 +442,15 @@ function renderPreviewLayer(groups = this.getThreadGroups()) {
     const isActive = this.activeCard?.groupKey === group.key;
     const isHovered = this.hoveredPreviewGroupKeys.includes(group.key);
 
-    target.highlightRects?.forEach((rect, index) => {
+    const authorColor = groupAuthorColor(group);
+    const highlightRects = target.highlightRects?.length > 0
+      ? target.highlightRects
+      : (document.documentElement.dataset.commentHighlight === 'author'
+        ? target.hoverRects ?? []
+        : []);
+    highlightRects.forEach((rect, index) => {
       renderHighlight({
+        color: authorColor,
         groupKey: group.key,
         isActive,
         isHovered,
@@ -581,6 +634,7 @@ export const commentUiLayoutMethods = {
   renderPreviewLayer,
   resolvePreviewTarget,
   scheduleLayoutRefresh,
+  syncEditorTextHighlights,
   syncHoveredCommentClasses,
   syncHoveredPreviewGroupsFromTarget,
   updateHoveredEditorGroups,

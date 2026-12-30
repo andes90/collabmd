@@ -1,5 +1,70 @@
 /* ===== DIFF / LINES ===== */
 
+/* Diff lines wrap in place by default so long lines stay readable in narrow
+   panes. The diff toolbar's "Wrap" checkbox (persisted preference) restores
+   the single-line horizontal-scroll layout via data-diff-wrap="off" on <html>. */
+:root:not([data-diff-wrap='off']) .diff-line-content,
+:root:not([data-diff-wrap='off']) .diff-split-content {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+[data-diff-wrap='off'] .diff-line,
+[data-diff-wrap='off'] .diff-file-header,
+[data-diff-wrap='off'] .diff-hunk-header,
+[data-diff-wrap='off'] .diff-split-hunk {
+  min-width: max-content;
+}
+
+/* The content cells are flex items with a zero flex basis, so their
+   intrinsic width contributes nothing to the intrinsic width of their
+   rows (and of the scroll container above them). With Wrap off they use
+   a content-based basis so a long single line propagates its width and
+   the horizontal scroller can grow around it. */
+[data-diff-wrap='off'] .diff-line-content,
+[data-diff-wrap='off'] .diff-split-content {
+  flex: 1 1 auto;
+}
+
+/* With Wrap off each file's diff body scrolls sideways on its own, so
+   the file header and the rest of the diff window stay put while long
+   lines slide under the card edge. */
+[data-diff-wrap='off'] .diff-unified-pane,
+[data-diff-wrap='off'] .diff-split-pane {
+  overflow-x: auto;
+}
+
+/* The unified pane is a single-column grid so every row (and each hunk
+   header band) stretches to the scrolled content width instead of
+   stopping at the scrollport edge. */
+[data-diff-wrap='off'] .diff-unified-pane {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr);
+  min-width: 100%;
+}
+
+/* With Wrap off every split row shares one two-column grid in the pane
+   instead of carrying its own max-content width: per-row grids let each
+   row size its divider independently, which skewed the panes row by row
+   and let a long line spill over the opposite pane. Tracks are sized to
+   their own column's widest line (sharing leftover space only when the
+   whole diff fits), so panes align on every row, no line overflows its
+   side, and a near-empty side stays narrow instead of mirroring the
+   busy one. */
+[data-diff-wrap='off'] .diff-split-pane {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(max-content, 1fr);
+  min-width: 100%;
+}
+
+[data-diff-wrap='off'] .diff-split-row {
+  display: contents;
+}
+
+[data-diff-wrap='off'] .diff-split-hunk {
+  grid-column: 1 / -1;
+}
+
 .diff-hunk-header,
 .diff-split-hunk {
   padding: 4px 14px 4px 84px;

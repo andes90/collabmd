@@ -1,0 +1,90 @@
+/* ===== FEATURES / USER SETTINGS ===== */
+
+.user-settings-dialog {
+  width: min(34rem, calc(100vw - var(--space-6)));
+  max-height: calc(100dvh - var(--space-6));
+  border-radius: var(--radius-lg);
+}
+
+.user-settings-dialog .app-dialog-form {
+  grid-template-columns: minmax(0, 1fr);
+  padding: 0 clamp(var(--space-3), 4vw, var(--space-6)) var(--space-4);
+}
+
+.user-settings-dialog .app-dialog-header {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background: var(--color-surface-raised);
+  padding-top: var(--space-4);
+  align-items: center;
+  grid-template-columns: 1fr auto;
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--color-divider);
+}
+
+.user-settings-dialog .app-dialog-copy {
+  grid-column: 1 / -1;
+  font-size: var(--text-ui-md);
+}
+
+.user-settings-section {
+  margin-block: var(--space-4) var(--space-2);
+}
+
+.user-settings-section h3 {
+  font-size: var(--text-title-sm);
+  font-weight: 650;
+  letter-spacing: -0.015em;
+  margin-block: 0 var(--space-2);
+}
+
+.user-settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--color-divider);
+  border-radius: var(--radius-md);
+  margin-block-end: var(--space-2);
+  cursor: pointer;
+}
+
+.user-settings-row:hover {
+  background: var(--color-surface-2);
+}
+
+.user-settings-row-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.user-settings-row-main strong {
+  font-size: var(--text-ui-md);
+}
+
+.user-settings-row-main small {
+  color: var(--color-text-muted);
+  font-size: var(--text-ui-sm);
+}
+
+.user-settings-row input[type='checkbox'] {
+  flex: 0 0 auto;
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--color-primary);
+}
+
+.user-settings-row select {
+  flex: 0 0 auto;
+  width: 13rem;
+}
+
+.toolbar-settings-icon {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+}

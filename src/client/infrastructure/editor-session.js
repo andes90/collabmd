@@ -282,7 +282,7 @@ for (const [target, methods] of [
     'getCurrentSelectionCommentAnchor', 'getCurrentSelectionLineRange', 'getScrollContainer',
     'getSelectionChipClientRect', 'getSelectionFormatting', 'getTopVisibleLineNumber', 'insertText', 'isLineWrappingEnabled',
     'isVimModeEnabled', 'replaceText', 'requestMeasure', 'revealSearchMatch', 'runEditorCommand',
-    'scrollToLine', 'scrollToPosition', 'setLineWrapping', 'setVimMode',
+    'scrollToLine', 'scrollToPosition', 'setCommentHighlights', 'setLineWrapping', 'setVimMode',
   ]],
   ['commentThreadStore', [
     'createCommentThread', 'deleteCommentThread', 'getCommentThreads',

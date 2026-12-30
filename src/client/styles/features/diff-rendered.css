@@ -1,0 +1,172 @@
+/* ===== RENDERED MARKDOWN DIFF ===== */
+
+.diff-rendered {
+  min-width: 0;
+  padding: var(--space-4) var(--space-5) var(--space-6);
+  color: var(--color-text);
+  font-family: var(--font-prose);
+  font-size: var(--text-sm);
+  line-height: 1.65;
+}
+
+.diff-rendered-hunk + .diff-rendered-hunk {
+  margin-top: var(--space-5);
+}
+
+.diff-rendered-body {
+  min-width: 0;
+  padding: var(--space-3) var(--space-1) 0;
+}
+
+.diff-rendered-body > :first-child {
+  margin-top: 0;
+}
+
+.diff-rendered-body > :last-child {
+  margin-bottom: 0;
+}
+
+.diff-rendered-body h1,
+.diff-rendered-body h2,
+.diff-rendered-body h3,
+.diff-rendered-body h4,
+.diff-rendered-body h5,
+.diff-rendered-body h6 {
+  margin: var(--space-5) 0 var(--space-2);
+  font-weight: 600;
+  line-height: 1.3;
+}
+
+.diff-rendered-body h1 {
+  font-size: 1.45em;
+}
+
+.diff-rendered-body h2 {
+  font-size: 1.25em;
+}
+
+.diff-rendered-body h3 {
+  font-size: 1.1em;
+}
+
+.diff-rendered-body p,
+.diff-rendered-body ul,
+.diff-rendered-body ol,
+.diff-rendered-body blockquote,
+.diff-rendered-body .diff-rendered-table {
+  margin: 0 0 var(--space-3);
+}
+
+.diff-rendered-body ul,
+.diff-rendered-body ol {
+  padding-left: var(--space-6);
+}
+
+.diff-rendered-body blockquote {
+  padding-left: var(--space-3);
+  border-left: 2px solid var(--color-border);
+  color: var(--color-text-muted);
+}
+
+.diff-rendered-body code {
+  padding: 1px 4px;
+  border-radius: var(--radius-2xs);
+  background: var(--color-surface-offset);
+  font-family: var(--font-mono);
+  font-size: 0.92em;
+}
+
+.diff-rendered-body pre {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface-offset);
+}
+
+.diff-rendered-body pre code {
+  padding: 0;
+  background: transparent;
+}
+
+.diff-rendered-table {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.diff-rendered-body table {
+  border-collapse: collapse;
+}
+
+.diff-rendered-body th,
+.diff-rendered-body td {
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--color-border);
+  text-align: left;
+}
+
+.diff-rendered-body th {
+  background: var(--color-surface-offset);
+  font-weight: 600;
+}
+
+/* Changed mermaid fences: rendered new version above the tinted diff source. */
+.diff-diagram-preview {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3);
+  overflow-x: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  background: var(--color-surface);
+  color: var(--color-text-muted);
+  text-align: center;
+}
+
+.diff-diagram-preview svg {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  margin: 0 auto;
+}
+
+.diff-diagram-preview.is-error .diff-diagram-status {
+  color: var(--diff-del-text);
+}
+
+/* Deletions: red background with strikethrough. Additions: green background. */
+.diff-rendered-body ins.diff-render-add,
+.diff-rendered-body del.diff-render-del {
+  padding: 0 2px;
+  border-radius: var(--radius-2xs);
+  box-decoration-break: clone;
+  -webkit-box-decoration-break: clone;
+}
+
+.diff-rendered-body ins.diff-render-add {
+  background: var(--diff-add-line-bg);
+  color: var(--diff-add-text);
+  text-decoration: none;
+}
+
+.diff-rendered-body del.diff-render-del {
+  background: var(--diff-del-line-bg);
+  color: var(--diff-del-text);
+  text-decoration: line-through;
+}
+
+/* Whole-cell fill when an entire table cell (or row) was added or removed;
+   word-level marks inside a cell stay inline. */
+.diff-rendered-body :is(td, th) > :is(ins.diff-render-add, del.diff-render-del):only-child {
+  display: block;
+}
+
+/* Code and diagram blocks: changed lines get a full-width tint line. */
+.diff-rendered-body pre :is(.diff-render-add, .diff-render-del) {
+  display: block;
+  text-decoration: none;
+}
+
+.diff-rendered-body pre .diff-render-del {
+  text-decoration: line-through;
+}

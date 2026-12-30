@@ -98,3 +98,47 @@ test('table widths keep the 100 most recently customized tables and discard rese
   storage.setItem('collabmd-table-widths', 'invalid');
   assert.equal(preferences.getTableWidths().size, 0);
 });
+
+test('table wrapping defaults to enabled and persists the opt-out', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+
+  assert.equal(preferences.getTableWrapEnabled(), true);
+
+  preferences.setTableWrapEnabled(false);
+  assert.equal(preferences.getTableWrapEnabled(), false);
+  assert.equal(storage.getItem('collabmd-table-wrap'), 'false');
+
+  preferences.setTableWrapEnabled(true);
+  assert.equal(preferences.getTableWrapEnabled(), true);
+});
+
+test('comment highlight mode defaults to subtle and only persists known modes', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+
+  assert.equal(preferences.getCommentHighlightMode(), 'subtle');
+
+  preferences.setCommentHighlightMode('author');
+  assert.equal(preferences.getCommentHighlightMode(), 'author');
+  assert.equal(storage.getItem('collabmd-comment-highlight'), 'author');
+
+  preferences.setCommentHighlightMode('neon');
+  assert.equal(preferences.getCommentHighlightMode(), 'author');
+
+  storage.setItem('collabmd-comment-highlight', 'neon');
+  assert.equal(preferences.getCommentHighlightMode(), 'subtle');
+});
+
+test('BrowserPreferencesPort defaults the rendered diff granularity to word and persists the choice', () => {
+  const storage = createStorage();
+  const preferences = new BrowserPreferencesPort({ storage });
+
+  assert.equal(preferences.getDiffRenderGranularity(), 'word');
+
+  preferences.setDiffRenderGranularity('line');
+  assert.equal(preferences.getDiffRenderGranularity(), 'line');
+
+  preferences.setDiffRenderGranularity('nonsense');
+  assert.equal(preferences.getDiffRenderGranularity(), 'word');
+});

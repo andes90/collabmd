@@ -127,9 +127,10 @@ function createHarness() {
     diffNextBtn: new FakeElement(),
     diffLayoutToggle: new FakeElement(),
   };
-  const modeButtons = [createButton('unified'), createButton('split')];
+  const modeButtons = [createButton('unified'), createButton('split'), createButton('rendered')];
   modeButtons[0].attributes = { 'data-diff-mode': 'unified' };
   modeButtons[1].attributes = { 'data-diff-mode': 'split' };
+  modeButtons[2].attributes = { 'data-diff-mode': 'rendered' };
   const layoutButtons = [createButton('stacked'), createButton('focused')];
   layoutButtons[0].attributes = { 'data-diff-layout': 'stacked' };
   layoutButtons[1].attributes = { 'data-diff-layout': 'focused' };
@@ -330,6 +331,7 @@ test('GitDiffViewController opens commit diffs in stacked mode and lazy-loads ex
         }],
       },
     },
+    { body: { content: '# README snapshot' } },
     {
       body: {
         files: [{
@@ -340,6 +342,7 @@ test('GitDiffViewController opens commit diffs in stacked mode and lazy-loads ex
         }],
       },
     },
+    { body: { content: '# Guide snapshot' } },
   ]);
 
   const controller = new GitDiffViewController({ gitApiClient: gitApiClient });
@@ -352,13 +355,14 @@ test('GitDiffViewController opens commit diffs in stacked mode and lazy-loads ex
   assert.equal(controller.isFileCollapsed('README.md'), false);
   assert.equal(controller.isFileCollapsed('docs/guide.md'), true);
   assert.match(harness.elements.diffContent.innerHTML, /Changed Files/);
-  assert.match(harness.elements.diffContent.innerHTML, /data-diff-index-path="README\.md"/);
-  assert.equal(calls.length, 2);
+  assert.match(harness.elements.diffContent.innerHTML, /data-diff-index-path="README\.md"/u);
+  // Summary + README patch + README after-snapshot (for the rendered view).
+  assert.equal(calls.length, 3);
 
   await controller.toggleFileSection('docs/guide.md');
 
   assert.equal(controller.isFileCollapsed('docs/guide.md'), false);
-  assert.equal(calls.length, 3);
+  assert.equal(calls.length, 5);
 });
 
 test('GitDiffViewController file index switches files in focused commit mode', async (t) => {
@@ -720,4 +724,148 @@ test('Excalidraw diff summarizes full staged and working-tree snapshots with a p
   assert.match(controller.content.innerHTML, /<strong>\+1<\/strong>/u);
   assert.match(controller.content.innerHTML, /<strong>~1<\/strong>/u);
   assert.match(controller.content.innerHTML, /another/u);
+});
+
+test('GitDiffViewController rendered mode formats markdown diffs and falls back for other files', (t) => {
+  const harness = createHarness();
+  t.after(() => harness.restore());
+
+  const controller = new GitDiffViewController();
+  controller.initialize();
+  controller.isActive = true;
+  controller.data = { files: [], summary: {} };
+  controller.diffGranularity = 'line';
+
+  const markdownDetail = {
+    hunks: [{
+      header: '@@ -1 +1 @@',
+      lines: [
+        { type: 'deletion', content: 'before text' },
+        { type: 'addition', content: 'after text' },
+      ],
+    }],
+    path: 'notes.md',
+    status: 'modified',
+    stats: { additions: 1, deletions: 1 },
+  };
+
+  controller.mode = 'rendered';
+  const renderedMarkup = controller.renderDiffDetail(markdownDetail, 0);
+  assert.match(renderedMarkup, /diff-rendered/u);
+  assert.match(renderedMarkup, /<del class="diff-render-del">before text<\/del>/u);
+  assert.match(renderedMarkup, /<ins class="diff-render-add">after text<\/ins>/u);
+  assert.doesNotMatch(renderedMarkup, /diff-unified-pane/u);
+
+  const pdfMarkup = controller.renderDiffDetail({
+    hunks: [{ header: '@@ -1 +1 @@', lines: [{ type: 'context', content: 'binary-ish' }] }],
+    isBinary: false,
+    path: 'plan.pdf',
+    status: 'modified',
+    stats: { additions: 0, deletions: 0 },
+  }, 0);
+  assert.match(pdfMarkup, /diff-unified-pane/u);
+
+  controller.mode = 'unified';
+  assert.match(controller.renderDiffDetail(markdownDetail, 0), /diff-unified-pane/u);
+});
+
+test('GitDiffViewController rendered word granularity merges changed words onto one rendered line', (t) => {
+  const harness = createHarness();
+  t.after(() => harness.restore());
+
+  const controller = new GitDiffViewController();
+  controller.mode = 'rendered';
+  controller.diffGranularity = 'word';
+
+  const markup = controller.renderDiffDetail({
+    hunks: [{
+      header: '@@ -1 +1 @@',
+      lines: [
+        { type: 'deletion', content: 'alpha beta gamma' },
+        { type: 'addition', content: 'alpha delta gamma' },
+      ],
+    }],
+    path: 'notes.md',
+    status: 'modified',
+    stats: { additions: 1, deletions: 1 },
+  }, 0);
+
+  assert.match(markup, /alpha <del class="diff-render-del">beta<\/del><ins class="diff-render-add">delta<\/ins> gamma/u);
+});
+
+test('GitDiffViewController rendered mode uses file snapshots so tables stay whole', async (t) => {
+  const harness = createHarness();
+  t.after(() => harness.restore());
+  installWindowStub(t);
+
+  const afterSource = '# Title\n\n| Col | Val |\n| --- | --- |\n| a | new |\n';
+  const detail = {
+    hunks: [{
+      header: '@@ -5 +5 @@',
+      lines: [
+        { type: 'deletion', oldLine: 5, newLine: null, content: '| a | old |' },
+        { type: 'addition', oldLine: null, newLine: 5, content: '| a | new |' },
+      ],
+    }],
+    path: 'notes.md',
+    status: 'modified',
+    stats: { additions: 1, deletions: 1 },
+  };
+  const controller = new GitDiffViewController({
+    gitApiClient: { readDiff: async () => ({ files: [detail] }) },
+    vaultApiClient: { readFile: async () => ({ content: afterSource }) },
+  });
+  controller.mode = 'rendered';
+  await controller.openWorkspaceDiff({ filePath: 'notes.md' });
+
+  const html = harness.elements.diffContent.innerHTML;
+  assert.match(html, /<table>/u);
+  assert.match(html, /<th>Col<\/th>/u);
+  assert.match(html, /<del class="diff-render-del">old<\/del>/u);
+  assert.match(html, /<ins class="diff-render-add">new<\/ins>/u);
+});
+
+test('GitDiffViewController rendered mode merges plain-text edits word-level by default', async (t) => {
+  const harness = createHarness();
+  t.after(() => harness.restore());
+  installWindowStub(t);
+
+  const detail = {
+    hunks: [{
+      header: '@@ -1 +1 @@',
+      lines: [
+        { type: 'deletion', oldLine: 1, newLine: null, content: 'max_connections=64' },
+        { type: 'addition', oldLine: null, newLine: 1, content: 'max_connections=96' },
+        { type: 'context', oldLine: 2, newLine: 2, content: 'retry_backoff_ms=250' },
+      ],
+    }],
+    path: 'review/config.txt',
+    status: 'modified',
+    stats: { additions: 1, deletions: 1 },
+  };
+  const controller = new GitDiffViewController({
+    gitApiClient: { readDiff: async () => ({ files: [detail] }) },
+    vaultApiClient: { readFile: async () => ({ content: 'max_connections=96\nretry_backoff_ms=250\n' }) },
+  });
+  controller.mode = 'rendered';
+  await controller.openWorkspaceDiff({ filePath: 'review/config.txt' });
+
+  const html = harness.elements.diffContent.innerHTML;
+  assert.doesNotMatch(html, /diff-unified-pane/u);
+  assert.match(html, /max_connections=<del class="diff-render-del">64<\/del> <ins class="diff-render-add">96<\/ins>/u);
+});
+
+test('GitDiffViewController reads the render granularity preference at initialize', (t) => {
+  const harness = createHarness();
+  t.after(() => harness.restore());
+
+  const lineOnly = new GitDiffViewController();
+  lineOnly.initialize();
+  assert.equal(lineOnly.diffGranularity, 'word');
+
+  const controller = new GitDiffViewController({
+    preferences: { getDiffRenderGranularity: () => 'line' },
+  });
+  controller.initialize();
+  assert.equal(controller.diffGranularity, 'line');
 });
