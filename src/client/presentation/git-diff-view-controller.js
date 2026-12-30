@@ -1389,20 +1389,20 @@ export class GitDiffViewController {
     `;
   }
 
-  renderStackedSection(file, index) {
-    const isCollapsed = this.isFileCollapsed(file.path);
-    const isActive = this.activeFilePath === file.path;
+  renderStackedBody(file, index) {
     const isLoading = this.isFileLoading(file.path);
     const errorMessage = this.fileErrors.get(file.path);
     const detail = this.getFileDetail(file.path) ?? file;
 
-    const bodyMarkup = isCollapsed
-      ? ''
-      : isLoading
-        ? '<div class="diff-empty-state" role="status" aria-live="polite">Loading file diff…</div>'
-        : errorMessage
-          ? `<div class="diff-empty-state" role="alert">${escapeHtml(errorMessage)}</div>`
-          : this.renderDiffDetail(detail, index, { includeHeader: false });
+    if (isLoading) return '<div class="diff-empty-state" role="status" aria-live="polite">Loading file diff…</div>';
+    if (errorMessage) return `<div class="diff-empty-state" role="alert">${escapeHtml(errorMessage)}</div>`;
+    return this.renderDiffDetail(detail, index, { includeHeader: false });
+  }
+
+  renderStackedSection(file, index) {
+    const isCollapsed = this.isFileCollapsed(file.path);
+    const isActive = this.activeFilePath === file.path;
+    const bodyMarkup = isCollapsed ? '' : this.renderStackedBody(file, index);
 
     return `
       <section
@@ -1609,7 +1609,7 @@ export class GitDiffViewController {
     if (this.source === 'commit' && this.layoutMode === 'stacked') {
       this.collapsedFiles.delete(filePath);
       await this.loadFileForPath(filePath, { render: false });
-      this.render();
+      this.refreshStackedSection(filePath);
       this.scrollToFileSection(filePath);
       return;
     }
@@ -1622,17 +1622,33 @@ export class GitDiffViewController {
       return;
     }
 
-    this.setActiveFilePath(filePath);
     if (this.collapsedFiles.has(filePath)) {
-      this.collapsedFiles.delete(filePath);
-      await this.loadFileForPath(filePath, { render: false });
-      this.render();
-      this.scrollToFileSection(filePath);
-      return;
+      return this.handleIndexSelection(filePath);
     }
 
+    this.setActiveFilePath(filePath);
     this.collapsedFiles.add(filePath);
-    this.render();
+    this.refreshStackedSection(filePath);
+  }
+
+  refreshStackedSection(filePath) {
+    // Concurrent navigation and diagram hydration use the full render lifecycle.
+    const file = this.getCurrentFile();
+    if (!this.isActive || !this.content || this.source !== 'commit' || this.layoutMode !== 'stacked'
+      || file?.path !== filePath || this.loadingFiles.size
+      || ['drawio', 'excalidraw'].includes(getDiffFileKind(this.getFileDetail(filePath) ?? file))) {
+      return this.render();
+    }
+
+    const section = this.getScrollTargets().sections[this.currentIndex];
+    if (section?.dataset.diffSectionPath !== filePath) return this.render();
+    const collapsed = this.isFileCollapsed(filePath);
+    const body = section.querySelector('.diff-commit-section-body');
+    section.classList.toggle('collapsed', collapsed);
+    section.querySelector('.diff-section-chevron').classList.toggle('collapsed', collapsed);
+    body.classList.toggle('hidden', collapsed);
+    body.innerHTML = collapsed ? '' : this.renderStackedBody(file, this.currentIndex);
+    this.paintStackedSelection(this.currentIndex);
   }
 
   scrollToFileSection(filePath) {
@@ -1667,11 +1683,7 @@ export class GitDiffViewController {
     setTimeout(scrollToTarget, 0);
   }
 
-  handleScrollSelection() {
-    if (this.source !== 'commit' || this.layoutMode !== 'stacked' || !this.scrollContainer || !this.content) {
-      return;
-    }
-
+  getScrollTargets() {
     // Both lists follow the file order for the lifetime of this render. The
     // painted selection can lag currentIndex while a file request is pending.
     if (!this.scrollTargets) {
@@ -1682,7 +1694,27 @@ export class GitDiffViewController {
         selected: sections.findIndex((section) => section.classList.contains('active')),
       };
     }
+    return this.scrollTargets;
+  }
+
+  paintStackedSelection(index) {
     const { sections, items, selected } = this.scrollTargets;
+    sections[selected]?.classList.remove('active');
+    items[selected]?.classList.remove('active');
+    items[selected]?.setAttribute('aria-current', 'false');
+    sections[index].classList.add('active');
+    items[index].classList.add('active');
+    items[index].setAttribute('aria-current', 'true');
+    // The stacked toolbar shows commit totals independently of selection.
+    this.scrollTargets.selected = index;
+  }
+
+  handleScrollSelection() {
+    if (this.source !== 'commit' || this.layoutMode !== 'stacked' || !this.scrollContainer || !this.content) {
+      return;
+    }
+
+    const { sections } = this.getScrollTargets();
     if (!sections.length) return;
 
     // Stacked sections are vertically ordered. Read live positions so expanded
@@ -1700,14 +1732,7 @@ export class GitDiffViewController {
     if (!nextPath || nextPath === this.activeFilePath) return;
     this.currentIndex = index;
     this.activeFilePath = nextPath;
-    sections[selected]?.classList.remove('active');
-    items[selected]?.classList.remove('active');
-    items[selected]?.setAttribute('aria-current', 'false');
-    sections[index].classList.add('active');
-    items[index].classList.add('active');
-    items[index].setAttribute('aria-current', 'true');
-    // The stacked toolbar shows commit totals independently of selection.
-    this.scrollTargets.selected = index;
+    this.paintStackedSelection(index);
   }
 
   async loadCurrentFile({ forceFullPatch = false } = {}) {
@@ -1800,7 +1825,7 @@ export class GitDiffViewController {
         if (this.data === requestData) {
           this.loadingFiles.delete(filePath);
           this.fileLoadPromises.delete(requestKey);
-          this.render();
+          if (render) this.render();
         }
       }
     })();
