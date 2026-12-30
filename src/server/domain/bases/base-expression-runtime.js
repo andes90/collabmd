@@ -231,6 +231,30 @@ export function valuesEqual(left, right) {
   return left === right;
 }
 
+export function uniqueValues(values) {
+  // Dates can equal numeric timestamps, but equivalent date strings cannot.
+  // Only use timestamp keys when they cannot collide with plain numbers.
+  const dateOrText = values.every((value) => value == null || typeof value === 'string' || value instanceof Date);
+  if (dateOrText || values.every((value) => (
+    value == null || Number.isFinite(value) || typeof value === 'boolean' || (typeof value === 'string' && !isDateLikeString(value))
+  ))) {
+    const seen = new Set();
+    return values.filter((value) => {
+      const key = dateOrText ? toComparableValue(coerceDateComparable(value)) : value;
+      if (Number.isNaN(key)) return true; // Invalid dates never equal one another.
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    });
+  }
+
+  const result = [];
+  values.forEach((value) => {
+    if (!result.some((entry) => valuesEqual(entry, value))) result.push(value);
+  });
+  return result;
+}
+
 function resolveImageAttachmentPath(value, {
   rowFilePath = '',
   snapshot = null,
@@ -514,15 +538,8 @@ function invokeArrayMethod(target, name, argNodes, scope, evaluate) {
       return target.slice(Number(evaluate(argNodes[0], scope) ?? 0), argNodes[1] ? Number(evaluate(argNodes[1], scope)) : undefined);
     case 'sort':
       return [...target].sort(compareValues);
-    case 'unique': {
-      const uniqueValues = [];
-      target.forEach((value) => {
-        if (!uniqueValues.some((entry) => valuesEqual(entry, value))) {
-          uniqueValues.push(value);
-        }
-      });
-      return uniqueValues;
-    }
+    case 'unique':
+      return uniqueValues(target);
     default:
       return METHOD_NOT_HANDLED;
   }
