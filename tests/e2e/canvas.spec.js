@@ -116,6 +116,7 @@ test('canvas merges simultaneous card typing and independent geometry through sa
   expect(Object.keys(result).sort()).toEqual(['edges', 'extension', 'nodes']);
   await peer.context.close();
   await page.locator('.file-tree-file[data-path="README.md"]').click();
+  await expect(page.locator('.canvas-file-preview-frame')).toHaveCount(0);
   const reopened = await openCanvas(page);
   await expect(reopened.locator('[data-node-id="a"]')).toHaveCSS('top', '35px');
   expect(errors).toEqual([]);

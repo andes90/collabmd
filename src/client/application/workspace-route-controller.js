@@ -25,6 +25,7 @@ export class WorkspaceRouteController {
     this.pendingNewNotePath = null;
     this.pendingTreeRevealPath = null;
     this.preserveSidebarTabRoutePath = null;
+    this.disconnectToken = 0;
   }
 
   async handleHashChange() {
@@ -239,14 +240,20 @@ export class WorkspaceRouteController {
   }
 
   async prepareActiveEmbedDisconnect(nextFilePath = null, nextDrawioMode = null) {
+    // Returning to the current file also supersedes an earlier request to leave it.
+    const token = ++this.disconnectToken;
     const activeFilePath = this.getCurrentFilePath();
     const drawioMode = this.workspaceCoordinator.stateStore?.currentDrawioMode ?? null;
     if (!activeFilePath || (activeFilePath === nextFilePath && drawioMode === nextDrawioMode)) return true;
     const session = this.workspaceCoordinator.getSession?.();
-    if (session?.prepareDisconnect && !await session.prepareDisconnect()) {
-      this.navigation.navigateToFile(activeFilePath, { drawioMode });
-      this.onPendingTextWrites?.();
-      return false;
+    if (session?.prepareDisconnect) {
+      const canLeave = await session.prepareDisconnect();
+      if (token !== this.disconnectToken) return false;
+      if (!canLeave) {
+        this.navigation.navigateToFile(activeFilePath, { drawioMode });
+        this.onPendingTextWrites?.();
+        return false;
+      }
     }
     const embed = isCanvasFilePath(activeFilePath)
       ? this.canvasEmbed
@@ -256,6 +263,7 @@ export class WorkspaceRouteController {
       const canLeave = await embed.prepareFileDisconnect(activeFilePath, {
         timeoutMs: 10000,
       });
+      if (token !== this.disconnectToken) return false;
       if (!canLeave) {
         this.navigation.navigateToFile(activeFilePath);
         return false;

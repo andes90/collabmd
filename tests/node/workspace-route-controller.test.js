@@ -384,6 +384,39 @@ test('WorkspaceRouteController waits for canvas edits before changing files or o
   assert.deepEqual(events, [['flush-canvas', 'ideas.canvas'], ['git-history']]);
 });
 
+test('WorkspaceRouteController ignores a late disconnect after returning to the canvas', async () => {
+  const disconnect = Promise.withResolvers();
+  let filePath = 'README.md';
+  const { controller, events } = createController({
+    canvasEmbed: { prepareFileDisconnect: () => disconnect.promise },
+    getCurrentFilePath: () => 'ideas.canvas',
+    navigation: { getHashRoute: () => ({ type: 'file', filePath }) },
+  });
+
+  const leaving = controller.handleHashChange();
+  filePath = 'ideas.canvas';
+  await controller.handleHashChange();
+  disconnect.resolve(true);
+  await leaving;
+
+  assert.deepEqual(events.filter(([type]) => type === 'open-file'), [['open-file', 'ideas.canvas']]);
+});
+
+test('WorkspaceRouteController ignores a stale text write failure after a newer navigation succeeds', async () => {
+  const disconnect = Promise.withResolvers();
+  const { controller, events } = createController({ getCurrentFilePath: () => 'README.md' });
+  const session = { prepareDisconnect: () => disconnect.promise };
+  controller.workspaceCoordinator.getSession = () => session;
+
+  const leaving = controller.openFile('first.md');
+  session.prepareDisconnect = async () => true;
+  await controller.openFile('second.md');
+  disconnect.resolve(false);
+
+  assert.equal(await leaving, false);
+  assert.deepEqual(events.filter(([type]) => type === 'open-file' || type === 'navigate'), [['open-file', 'second.md']]);
+});
+
 test('WorkspaceRouteController resets into diff mode and keeps navigation helpers simple', () => {
   const { controller, events, previewContent, session, sessionLoadToken } = createController();
 
