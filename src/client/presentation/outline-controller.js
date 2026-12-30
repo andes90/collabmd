@@ -13,6 +13,7 @@ export class OutlineController {
     this.outlineOpen = false;
     this.activeHeadingFrame = null;
     this.headings = [];
+    this.itemsById = new Map();
     this.collapsedHeadings = new Set();
     this.pinnedHeadingId = null;
     this.userScrolledSincePin = false;
@@ -126,6 +127,7 @@ export class OutlineController {
 
     this.setSearchOpen(false);
     this.navigation?.replaceChildren();
+    this.itemsById.clear();
     this.cleanup({ preservePinnedHeading: this.pinnedHeadingId && this.getEditorLine?.() != null });
   }
 
@@ -188,6 +190,7 @@ export class OutlineController {
       titleCounts.set(title, (titleCounts.get(title) ?? 0) + 1);
     }
     const ancestors = [];
+    this.itemsById.clear();
     const rows = Array.from(headings, (heading, index) => {
       const title = titles[index];
       if (!heading.id) {
@@ -202,6 +205,8 @@ export class OutlineController {
       button.className = 'outline-item';
       button.dataset.level = heading.tagName[1];
       button.dataset.target = heading.id;
+      if (!this.itemsById.has(heading.id)) this.itemsById.set(heading.id, []);
+      this.itemsById.get(heading.id).push(button);
       if (heading.dataset.sourceLine) button.dataset.sourceLine = heading.dataset.sourceLine;
       button.textContent = title;
       button.dataset.searchText = title.toLowerCase();
@@ -278,15 +283,16 @@ export class OutlineController {
     // A delayed preview layout update must not undo manual outline scrolling.
     if (!forceReveal && this.navigation?.querySelector('.outline-item.active')?.dataset.target === id) return;
 
-    this.navigation?.querySelectorAll('.outline-item').forEach((item) => {
-      const active = item.dataset.target === id;
-      if (item.classList.contains('active') === active) return;
-      item.classList.toggle('active', active);
-      if (active) item.setAttribute('aria-current', 'location');
-      else item.removeAttribute('aria-current');
-    });
-
-    this.navigation?.querySelector('.outline-row:not([hidden]) .outline-item.active')?.scrollIntoView({
+    for (const item of this.navigation?.querySelectorAll('.outline-item.active') ?? []) {
+      item.classList.remove('active');
+      item.removeAttribute('aria-current');
+    }
+    const items = this.itemsById.get(id) ?? [];
+    for (const item of items) {
+      item.classList.add('active');
+      item.setAttribute('aria-current', 'location');
+    }
+    items.find((item) => !item.parentElement.hidden)?.scrollIntoView({
       behavior,
       block: 'nearest',
     });
@@ -300,6 +306,9 @@ export class OutlineController {
     }
 
     this.headings = headings;
+    const host = headings[0].parentElement;
+    this.flatHeadings = host?.dataset.previewRenderHost === 'true'
+      && headings.every((heading) => heading.parentElement === host);
     this.previewContainer.addEventListener('scroll', this.handlePreviewScroll, { passive: true });
     PREVIEW_SCROLL_INPUT_EVENTS.forEach((type) => {
       this.previewContainer.addEventListener(type, this.handlePreviewScrollInput, { passive: true });
@@ -333,6 +342,21 @@ export class OutlineController {
 
     this.pinnedHeadingId = null;
     this.userScrolledSincePin = false;
+    // Only direct, unfolded Markdown headings are known to be in vertical order.
+    // Measure live positions so reflow and delayed diagram hydration stay correct.
+    if (editorLine == null && this.flatHeadings && !this.headings.some((heading) => heading.hidden)) {
+      const top = this.previewContainer.getBoundingClientRect().top;
+      let index = 0;
+      let end = this.headings.length;
+      while (index + 1 < end) {
+        const middle = Math.floor((index + end) / 2);
+        if (this.headings[middle].getBoundingClientRect().top <= top) index = middle;
+        else end = middle;
+      }
+      this.setActiveItem(this.headings[index].id);
+      return;
+    }
+
     const focusLine = editorLine ?? this.previewContainer.scrollTop;
     let activeHeading = this.headings[0];
 
