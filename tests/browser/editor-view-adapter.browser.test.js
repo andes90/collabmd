@@ -234,6 +234,38 @@ describe('EditorViewAdapter search', () => {
     document.body.innerHTML = '';
   });
 
+  it.each([true, false])('respects focus when live sync arrives with Find focused: %s', async (keepFocus) => {
+    document.body.innerHTML = '<div id="editor"></div><button>Other control</button>';
+    const editorContainer = document.getElementById('editor');
+    const other = document.querySelector('button');
+    const adapter = new EditorViewAdapter({ editorContainer });
+    const ydoc = new Y.Doc();
+    const ytext = ydoc.getText('codemirror');
+    ytext.insert(0, '# My Vault');
+    const undoManager = new Y.UndoManager(ytext);
+    try {
+      adapter.initializeProvisional({ content: '# My Vault', filePath: 'note.md' });
+      adapter.runEditorCommand('openSearch');
+      const find = () => editorContainer.querySelector('.cm-search input[name="search"]');
+      expect(document.activeElement).toBe(find());
+      find().value = 'Vault';
+      find().setSelectionRange(2, 4);
+      if (!keepFocus) other.focus();
+
+      adapter.initialize({ awareness: null, filePath: 'note.md', undoManager, ytext });
+      await nextFrame();
+      expect(document.activeElement).toBe(keepFocus ? find() : other);
+      if (keepFocus) {
+        expect(find().value).toBe('Vault');
+        expect([find().selectionStart, find().selectionEnd]).toEqual([2, 4]);
+      }
+    } finally {
+      adapter.destroy();
+      undoManager.destroy();
+      ydoc.destroy();
+    }
+  });
+
   it('reveals the first match while typing in find', async () => {
     document.body.innerHTML = `
       <style>

@@ -27,8 +27,10 @@ import {
   getSearchQuery,
   highlightSelectionMatches,
   openSearchPanel,
+  SearchQuery,
   searchKeymap,
   searchPanelOpen,
+  setSearchQuery,
 } from '@codemirror/search';
 import { Compartment, EditorSelection, EditorState, Prec, StateEffect, StateField } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -82,6 +84,7 @@ const remoteUpdateMark = Decoration.mark({ class: 'cm-remoteUpdateFlash' });
 const REMOTE_UPDATE_FLASH_DURATION_MS = 1350;
 const REMOTE_UPDATE_CARET_MAX_LENGTH = 160;
 const RECENT_LOCAL_INPUT_WINDOW_MS = 900;
+const SEARCH_INPUT_SELECTOR = '.cm-search input[name="search"]';
 const TASK_LIST_MARKER_PATTERN = /^(\s*(?:>\s*)*(?:[-+*]|\d+[.)])\s+\[)( |x|X)(\])(\s.*)?$/;
 
 function getEditorLineClientRect(editorView, position) {
@@ -116,6 +119,24 @@ function openSearchPanelPreservingViewport(view, scheduleFrame) {
   }
 
   return applied;
+}
+
+function upgradeProvisionalEditor(view, state) {
+  // setState removes the read-only search panel. Only reopen it if Find still
+  // owns focus, so a late sync cannot take focus from another control.
+  const input = searchPanelOpen(view.state) && view.dom.querySelector(SEARCH_INPUT_SELECTOR);
+  if (!input || input !== view.root.activeElement) {
+    view.setState(state);
+    return;
+  }
+
+  const { selectionStart, selectionEnd, selectionDirection } = input;
+  // The input can be ahead of CodeMirror's query until keyup or change.
+  const query = new SearchQuery({ ...getSearchQuery(view.state), search: input.value });
+  view.setState(state);
+  openSearchPanel(view);
+  view.dispatch({ effects: setSearchQuery.of(query) });
+  view.dom.querySelector(SEARCH_INPUT_SELECTOR)?.setSelectionRange(selectionStart, selectionEnd, selectionDirection);
 }
 
 function getSearchQueryKey(query) {
@@ -155,7 +176,7 @@ function createSearchNavigationListener(scheduleFrame) {
         return;
       }
 
-      const searchInput = update.view.dom.querySelector('.cm-search input[name="search"]');
+      const searchInput = update.view.dom.querySelector(SEARCH_INPUT_SELECTOR);
       const inputSelection = searchInput === update.view.root.activeElement && searchInput
         ? { end: searchInput.selectionEnd, start: searchInput.selectionStart }
         : null;
@@ -628,7 +649,7 @@ export class EditorViewAdapter {
   mountEditor(state, { editorMode = 'collaborative', preserveScrollTop = 0 } = {}) {
     if (this.editorView && this.editorContainer.dataset.editorMode === 'provisional' && editorMode === 'collaborative') {
       this.cancelEditorTasks();
-      this.editorView.setState(state);
+      upgradeProvisionalEditor(this.editorView, state);
     } else {
       this.teardownEditorView();
       this.clearEditorDom({ preserveLoadingIndicator: true });

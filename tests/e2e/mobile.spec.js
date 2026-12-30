@@ -7,6 +7,7 @@ import {
   replaceEditorContent,
   setEditorSelection,
   test,
+  waitForCollaborativeEditor,
   waitForEditor,
   waitForPreview,
   writeVaultFileAndResetCollab,
@@ -569,11 +570,11 @@ test.describe('mobile editor commands', () => {
     await expect(page.locator('#editorFindBtn')).toBeVisible();
     await page.locator('#editorFindBtn').click();
 
-    await expect(page.locator('.cm-search')).toBeVisible();
-    await expect(page.locator('.cm-search .cm-textfield').first()).toBeVisible();
-    await expect.poll(async () => (
-      page.evaluate(() => document.activeElement?.classList?.contains('cm-textfield') ?? false)
-    )).toBe(true);
+    const find = page.locator('.cm-search input[name="search"]');
+    await expect(find).toBeVisible();
+    await expect(find).toBeFocused();
+    await waitForCollaborativeEditor(page);
+    await expect(find).toBeFocused();
   });
 
   test('keeps the markdown toolbar pinned while the mobile editor scrolls', async ({ page }) => {
