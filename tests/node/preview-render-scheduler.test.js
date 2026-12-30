@@ -107,3 +107,12 @@ test('PreviewRenderScheduler cancels timeout, idle, and frame work together', (t
   ]);
   assert.equal(idle.length, 1);
 });
+
+test('the first small preview starts without waiting for a timer or frame', (t) => {
+  const { frames, idle, timeouts } = installSchedulingHarness(t);
+  const scheduler = new PreviewRenderScheduler();
+  const render = t.mock.fn();
+  scheduler.queue({ initialRender: true, markdownText: '# Note', renderVersion: 1, onRenderRequested: render });
+  assert.deepEqual(render.mock.calls[0].arguments, ['# Note', 1]);
+  assert.deepEqual([frames.length, idle.length, timeouts.length], [0, 0, 0]);
+});

@@ -53,7 +53,7 @@ export function getRenderProfile(markdownText = '', { initialRender = false } = 
     };
   }
 
-  // Only edits need coalescing. Let the first preview start on the next frame.
+  // Only edits need coalescing.
   if (initialRender) return { debounceMs: 0, deferUntilIdle: false };
 
   const stats = analyzeMarkdownComplexity(markdownText);

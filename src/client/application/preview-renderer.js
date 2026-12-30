@@ -18,6 +18,12 @@ export class PreviewRenderScheduler {
     const renderProfile = this.getRenderProfileFn(markdownText, { initialRender });
     this.cancel();
 
+    // The worker can compile the first preview while the editor mounts.
+    if (initialRender && !renderProfile.deferUntilIdle && renderProfile.debounceMs === 0) {
+      onRenderRequested?.(markdownText, renderVersion);
+      return;
+    }
+
     const scheduleFrame = () => {
       this.frameId = requestAnimationFrame(() => {
         this.frameId = null;
@@ -242,14 +248,16 @@ export class PreviewRenderer {
     this.resetDocument();
     const renderHost = this.ensureRenderHost();
     this.normalizePreviewChildren(renderHost);
-    const reservedHeight = this.getReservedPreviewHeight();
-    if (renderHost) {
-      renderHost.replaceChildren();
-      renderHost.style.minHeight = `${reservedHeight}px`;
-    }
     const shell = document.createElement('div');
     shell.className = 'preview-shell';
-    shell.style.minHeight = `${reservedHeight}px`;
+    // Only an existing document needs its scroll space preserved. Measuring
+    // an empty host would force layout before the note connection starts.
+    if (renderHost?.hasChildNodes()) {
+      const height = `${this.getReservedPreviewHeight()}px`;
+      renderHost.style.minHeight = height;
+      shell.style.minHeight = height;
+      renderHost.replaceChildren();
+    }
     shell.textContent = 'Rendering preview…';
     renderHost?.append(shell);
     this.setPhase('shell');
@@ -282,9 +290,7 @@ export class PreviewRenderer {
     this.pendingRenderVersion += 1;
     const scheduledVersion = this.pendingRenderVersion;
     const onRenderRequested = (queuedText, renderVersion) => {
-      return this._deferredPreviewStylesPromise.then(() => {
-        if (renderVersion === this.pendingRenderVersion) return this.render(queuedText, renderVersion);
-      });
+      if (renderVersion === this.pendingRenderVersion) return this.render(queuedText, renderVersion);
     };
     if (immediate) return onRenderRequested(markdownText, scheduledVersion);
     this.renderScheduler.queue({ initialRender, markdownText, onRenderRequested, renderVersion: scheduledVersion });
@@ -297,11 +303,14 @@ export class PreviewRenderer {
     }
 
     try {
-      const result = await this.renderExecutor.compile(markdownText, renderVersion, {
-        frontmatterCollapsed: this.frontmatterCollapsed,
-        frontmatterInteractive: true,
-        subpath: this.getSubpath?.() ?? '',
-      });
+      const [result] = await Promise.all([
+        this.renderExecutor.compile(markdownText, renderVersion, {
+          frontmatterCollapsed: this.frontmatterCollapsed,
+          frontmatterInteractive: true,
+          subpath: this.getSubpath?.() ?? '',
+        }),
+        this._deferredPreviewStylesPromise,
+      ]);
       if (renderVersion !== this.pendingRenderVersion) {
         return;
       }

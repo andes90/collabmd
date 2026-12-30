@@ -65,3 +65,42 @@ test('only the first request per document skips debounce when edits supersede a 
 
   assert.deepEqual(requests.map(({ initialRender }) => initialRender), [true, false, false, true]);
 });
+
+test('initial preview compiles alongside styles and waits for both before committing', async (t) => {
+  const renderer = createRenderer(t, true);
+  const styles = Promise.withResolvers();
+  renderer._deferredPreviewStylesPromise = styles.promise;
+  renderer.setPhase('shell');
+  const result = { html: '<p>Hello</p>', stats: {} };
+  renderer.renderExecutor.compile = t.mock.fn(async () => result);
+  renderer.commitBaseRender = t.mock.fn();
+  renderer.queueRender();
+  assert.equal(renderer.renderExecutor.compile.mock.callCount(), 1);
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.equal(renderer.commitBaseRender.mock.callCount(), 0);
+  styles.resolve();
+  await new Promise((resolve) => setImmediate(resolve));
+  assert.deepEqual(renderer.commitBaseRender.mock.calls[0].arguments, [result, 1]);
+});
+
+test('the loading shell measures only when replacing an existing document', (t) => {
+  const renderer = createRenderer(t, true);
+  let shell;
+  const host = {
+    append(child) { shell = child; },
+    hasChildNodes: () => Boolean(shell),
+    replaceChildren() { shell = null; },
+    style: {},
+  };
+  globalThis.document.createElement = () => ({ style: {} });
+  renderer.ensureRenderHost = () => host;
+  renderer.normalizePreviewChildren = () => {};
+  renderer.getReservedPreviewHeight = t.mock.fn(() => 900);
+
+  renderer.beginDocumentLoad();
+  assert.equal(renderer.getReservedPreviewHeight.mock.callCount(), 0);
+  renderer.beginDocumentLoad();
+  assert.equal(renderer.getReservedPreviewHeight.mock.callCount(), 1);
+  assert.equal(shell.style.minHeight, '900px');
+  assert.equal(host.style.minHeight, '900px');
+});
