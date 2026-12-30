@@ -10,7 +10,6 @@ const MC_NAMESPACE = 'http://schemas.openxmlformats.org/markup-compatibility/200
 const EMBEDDED_IMAGE_PATTERN = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base64,[a-z0-9+/]+={0,2}$/i;
 const DOCX_MATH_KEY_PATTERN = /^COLLABMD-MATH-\d+$/;
 const DOCX_EXPORTER_CREATOR = 'CollabMD';
-let converterPromise = null;
 
 function validateEmbeddedImages(html) {
   let name = '';
@@ -46,20 +45,6 @@ function normalizeDocxBuffer(result) {
   }
 
   throw new Error('DOCX exporter returned an unsupported payload');
-}
-
-async function ensureConverter() {
-  if (!converterPromise) {
-    converterPromise = import('@turbodocx/html-to-docx').then((module) => {
-      const converter = module?.default ?? module?.HTMLToDOCX ?? module;
-      if (typeof converter !== 'function') {
-        throw new Error('DOCX converter failed to load');
-      }
-      return converter;
-    });
-  }
-
-  return converterPromise;
 }
 
 function collectDocxMath(html) {
@@ -181,7 +166,9 @@ export async function renderDocx({
 } = {}) {
   const content = String(html ?? '');
   validateEmbeddedImages(content);
-  const converter = await ensureConverter();
+  // The 1.25 ESM entry imports isTag, removed in domutils 4. The CommonJS
+  // entry only needs it for optional stylesheet processing, which we leave off.
+  const converter = converterRequire('@turbodocx/html-to-docx');
   const result = await converter(content, null, {
     creator: DOCX_EXPORTER_CREATOR,
     font: 'Arial',

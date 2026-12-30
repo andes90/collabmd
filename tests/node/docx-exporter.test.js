@@ -59,6 +59,18 @@ test('DOCX preserves text, links and embedded images without fetching CSS import
   assert.equal(requests, 0);
 });
 
+test('DOCX preserves inline formatting without applying embedded stylesheets', async () => {
+  const result = await renderDocx({
+    html: '<html><head><style>.note { color: #cc0000 !important }</style></head>'
+      + '<body><p class="note" style="color: #1254ab">Styled text</p></body></html>',
+  });
+  const zip = await JSZip.loadAsync(result);
+  const xml = await zip.file('word/document.xml').async('string');
+  assert.match(xml, /Styled text/);
+  assert.match(xml, /<w:color w:val="1254ab"/i);
+  assert.doesNotMatch(xml, /cc0000/i);
+});
+
 test('DOCX renders math markers as native OMML equations', async () => {
   const result = await renderDocx({
     html: [
