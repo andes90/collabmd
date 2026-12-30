@@ -1085,6 +1085,7 @@ export async function prepareExportSnapshot({
   directoryFileList = [],
   fileList = [],
   filePath,
+  getWikiTargetIndex,
   markdownText = '',
   theme = 'light',
   title = '',
@@ -1105,6 +1106,7 @@ export async function prepareExportSnapshot({
   const compiled = compilePreviewDocument({
     attachmentApiPath: resolveApiUrl('/attachment'),
     fileList,
+    getWikiTargetIndex,
     markdownText: normalizedMarkdown,
     sourceFilePath: normalizedFilePath,
   });
@@ -1147,6 +1149,8 @@ export async function prepareDirectoryExportSnapshot({
     throw new Error('The selected folder contains no markdown notes');
   }
 
+  const { createPreviewWikiLookup } = await import('../application/preview-render-compiler.js');
+  const getWikiTargetIndex = createPreviewWikiLookup(fileList);
   const documents = [];
   const warnings = [];
   for (const filePath of markdownPaths) {
@@ -1155,8 +1159,8 @@ export async function prepareDirectoryExportSnapshot({
       : await fetchTextFile(filePath);
     const documentSnapshot = await prepareExportSnapshot({
       directoryFileList: markdownPaths,
-      fileList,
       filePath,
+      getWikiTargetIndex,
       markdownText,
       theme,
     });

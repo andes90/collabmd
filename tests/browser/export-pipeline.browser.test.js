@@ -615,6 +615,24 @@ describe('export pipeline browser helpers', () => {
     expect(offline.querySelector('script, link[rel="stylesheet"], hello')).toBeNull();
   });
 
+  it('indexes the vault once per folder export and keeps offline anchors local', async () => {
+    const fileList = ['outside/two.md', 'outside/guide.md', 'docs/one.md', 'docs/two.md'];
+    const scans = vi.spyOn(fileList, Symbol.iterator);
+    globalThis.fetch = vi.fn(async () => Response.json({ content: '[[two]] and [[guide]]' }));
+
+    const first = await prepareDirectoryExportSnapshot({ directoryPath: 'docs', fileList });
+    expect(scans).toHaveBeenCalledTimes(1);
+    const exported = new DOMParser().parseFromString(first.html, 'text/html');
+    expect(exported.querySelectorAll('a[href="#export-doc-docs-2Ftwo-md"][data-wiki-target]')).toHaveLength(2);
+    expect(exported.querySelectorAll('a[href$="#file=guide"][target="_blank"]')).toHaveLength(2);
+    expect(exported.querySelector('.wiki-link-new')).toBeNull();
+
+    fileList.splice(1, 1);
+    const second = await prepareDirectoryExportSnapshot({ directoryPath: 'docs', fileList });
+    expect(scans).toHaveBeenCalledTimes(2);
+    expect(second.html).toContain('wiki-link-new');
+  });
+
   function dispatchExportMessage(source, jobId, type) {
     window.dispatchEvent(Object.assign(new Event('message'), {
       data: { jobId, source: 'collabmd-export-page', type },
