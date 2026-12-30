@@ -1007,9 +1007,11 @@ test('wiki-link suggestions work in Visual Markdown panels and Source but stay o
   await root.getByRole('button', { name: 'Edit block Markdown' }).click();
   const panel = root.getByRole('textbox', { name: 'Edit block Markdown' });
   await panel.press('End');
-  await page.keyboard.type(' [[read');
+  await page.keyboard.type(' [[rea');
   const option = page.getByRole('option').filter({ hasText: 'README.md' });
   await expect(option).toBeVisible();
+  // Escape must dismiss the open list even while the last keystroke refreshes it.
+  await panel.press('d');
   await panel.press('Escape');
   await expect(option).toHaveCount(0);
   await expect(panel).toBeFocused();

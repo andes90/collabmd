@@ -1,4 +1,4 @@
-import { acceptCompletion, autocompletion, completionKeymap, currentCompletions } from '@codemirror/autocomplete';
+import { acceptCompletion, autocompletion, completionKeymap } from '@codemirror/autocomplete';
 import { defaultKeymap, indentLess, indentMore, indentWithTab } from '@codemirror/commands';
 import { bracketMatching } from '@codemirror/language';
 import { Compartment, EditorSelection } from '@codemirror/state';
@@ -86,8 +86,8 @@ export class PreviewSourceEditor {
         keymap.of([
           { key: 'Mod-Enter', run: () => { this.finish(); return true; } },
           { key: 'Escape', run: (view) => {
-            // Only a visible picker should take Escape away from the panel.
-            if (currentCompletions(view.state).length) return false;
+            // CodeMirror keeps the listbox open but disables its options while refreshing.
+            if (view.contentDOM.getAttribute('aria-haspopup') === 'listbox') return false;
             this.finish();
             return true;
           } },
