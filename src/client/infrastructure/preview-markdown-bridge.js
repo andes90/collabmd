@@ -6,24 +6,30 @@ import { editorOffset, encodeInline, inlineContent, previewRow, sourceOffset, te
 function textBlocks(doc) {
   const blocks = [];
   let group = 0;
-  doc.descendants((node, pos) => {
-    if (node.type.name === 'renderedBlock') group++;
-    if (!node.isTextblock) return true;
-    // Each cell has its own source range. The pipes and delimiter lines
-    // between cells must never be reconstructed as paragraph separators.
-    const cell = node.type.name === 'previewCell';
-    if (cell) group++;
-    const parent = doc.resolve(pos);
-    const list = parent.parent.type.name === 'listItem' && parent.index() === 0 ? parent.node(-1) : null;
-    const kind = list ? 'li' : node.type.name === 'heading' ? 'h' + node.attrs.level
-      : node.type.name === 'quote' ? 'quote' : 'p';
-    const ordered = list?.type.name === 'orderedList';
-    const number = ordered ? list.attrs.start + parent.index(-1) : 0;
-    const task = list ? parent.parent.attrs.task : null;
-    blocks.push({ node, pos: pos + 1, group, kind, number, task, depth: parent.depth });
-    if (cell) group++;
-    return false;
-  });
+  // Carry the ancestry while walking. Resolving each block from the root
+  // would scan all of its preceding siblings again.
+  function visit(parent, start, depth, grandparent, parentIndex) {
+    parent.forEach((node, offset, index) => {
+      const pos = start + offset + 1;
+      if (node.type.name === 'renderedBlock') group++;
+      if (!node.isTextblock) {
+        if (node.childCount) visit(node, pos, depth + 1, parent, index);
+        return;
+      }
+      // Each cell has its own source range. The pipes and delimiter lines
+      // between cells must never be reconstructed as paragraph separators.
+      const cell = node.type.name === 'previewCell';
+      if (cell) group++;
+      const list = parent.type.name === 'listItem' && index === 0 ? grandparent : null;
+      const kind = list ? 'li' : node.type.name === 'heading' ? 'h' + node.attrs.level
+        : node.type.name === 'quote' ? 'quote' : 'p';
+      const number = list?.type.name === 'orderedList' ? list.attrs.start + parentIndex : 0;
+      const task = list ? parent.attrs.task : null;
+      blocks.push({ node, pos, group, kind, number, task, depth });
+      if (cell) group++;
+    });
+  }
+  visit(doc, 0, 0);
   return blocks;
 }
 

@@ -88,3 +88,30 @@ test('keeps whitespace outside emphasis and maps its visible selection back to M
   assert.equal(sourceOffset(model, 5, -1), 7);
   assert.equal(sourceOffset(model, 6), 10);
 });
+
+test('maps nested ordered tasks and resumes the parent numbering before a protected block', () => {
+  const source = Text.of(['7. Outer', '   3. [x] Inner', '   4. Next', '8. Last', '---', 'After']);
+  const rows = [1, 2, 3, 4, 6].map((line) => {
+    const { text, from } = source.line(line);
+    return previewRow(text, from, line === 6 ? 'p' : 'li');
+  });
+  const nested = schema.node('orderedList', { start: 3 }, [
+    schema.node('listItem', { task: 'x' }, [paragraph('Inner')]),
+    schema.node('listItem', null, [paragraph('Next')]),
+  ]);
+  const outer = schema.node('orderedList', { start: 7 }, [
+    schema.node('listItem', null, [paragraph('Outer'), nested]),
+    schema.node('listItem', null, [paragraph('Last')]),
+  ]);
+  const doc = schema.node('doc', null, [outer, schema.node('renderedBlock'), paragraph('After')]);
+  const bridge = new PreviewMarkdownBridge(doc, source, rows);
+  assert.deepEqual(bridge.rows.map(({ number, task, depth }) => [number, task, depth]), [
+    [7, null, 2], [3, 'x', 4], [4, null, 4], [8, null, 2], [0, null, 0],
+  ]);
+  for (const row of rows) {
+    const pos = bridge.position(row.from);
+    assert.equal(doc.resolve(pos).parent.textContent, row.inline.text);
+    assert.deepEqual(bridge.selection({ anchor: pos, head: pos }), { anchor: row.from, head: row.from });
+  }
+  assert.equal(bridge.selection({ anchor: bridge.position(rows[3].from), head: bridge.position(rows[4].from) }), null);
+});
