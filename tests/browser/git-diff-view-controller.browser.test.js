@@ -21,6 +21,48 @@ describe('GitDiffViewController draw.io summaries', () => {
 });
 
 describe('GitDiffViewController stacked commit selection', () => {
+  it('expands one file in place and respects layout changes while another is loading', async ({ onTestFinished }) => {
+    const pending = Promise.withResolvers();
+    const files = ['a.md', 'b.md', 'c.md'].map((path) => ({ path, status: 'modified' }));
+    const detail = (path) => ({ files: [{
+      path,
+      hunks: [{ header: '@@ -0,0 +1 @@', lines: [{ type: 'addition', newLine: 1, content: '<input>' }] }],
+    }] });
+    const controller = new GitDiffViewController({
+      gitApiClient: {
+        readCommit: async ({ metaOnly, path }) => metaOnly ? { files } : path === 'c.md' ? pending.promise : detail(path),
+      },
+    });
+    controller.content = document.createElement('div');
+    document.body.append(controller.content);
+    onTestFinished(() => controller.content.remove());
+    await controller.openCommitDiff({ hash: 'abcd' });
+    const [first, second] = controller.content.querySelectorAll('.diff-commit-section');
+    const header = second.querySelector('button');
+    header.focus();
+    await controller.toggleFileSection('b.md');
+    expect(document.activeElement).toBe(header);
+    expect(first.isConnected).toBe(true);
+    expect(second.querySelector('.diff-commit-section-body').textContent).toContain('<input>');
+    expect(second.querySelector('input')).toBeNull();
+    expect(controller.content.querySelector('[aria-current="true"]').dataset.diffIndexPath).toBe('b.md');
+    expect(first.classList.contains('active')).toBe(false);
+
+    await controller.toggleFileSection('b.md');
+    expect(second.querySelector('.diff-section-chevron').classList.contains('collapsed')).toBe(true);
+    expect(second.querySelector('.diff-commit-section-body').textContent).toBe('');
+    await controller.handleIndexSelection('b.md');
+    expect(second.querySelector('.diff-section-chevron').classList.contains('collapsed')).toBe(false);
+    expect(first.isConnected).toBe(true);
+
+    const opening = controller.toggleFileSection('c.md');
+    const switching = controller.setLayoutMode('focused');
+    pending.resolve(detail('c.md'));
+    await Promise.all([opening, switching]);
+    expect(controller.content.querySelector('.diff-commit-shell-focused')).toBeTruthy();
+    expect(controller.content.querySelector('.diff-commit-main').textContent).toContain('<input>');
+  });
+
   it('tracks live section positions and preserves focus across scrolls', ({ onTestFinished }) => {
     const controller = new GitDiffViewController();
     const files = Array.from({ length: 128 }, (_, i) => ({ path: `doc-${i}.md`, status: 'added', hunks: [] }));
