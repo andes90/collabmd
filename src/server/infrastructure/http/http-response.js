@@ -119,6 +119,37 @@ function compressBody(bodyBuffer, encoding, callback) {
   gzip(bodyBuffer, { level: 6 }, callback);
 }
 
+function compressResponse(body, encoding, variants, callback) {
+  if (!variants) return compressBody(body, encoding, callback);
+
+  const cached = variants.get(encoding);
+  if (Buffer.isBuffer(cached)) return callback(null, cached);
+  if (cached) {
+    cached.push(callback);
+    return;
+  }
+
+  // Wait for one compression per variant, independent of the first connection.
+  const waiting = [callback];
+  variants.set(encoding, waiting);
+  compressBody(body, encoding, (error, result) => {
+    if (error) {
+      variants.delete(encoding);
+    } else {
+      // Small zlib results can be views into a much larger output buffer.
+      if (result.byteLength >= body.byteLength) {
+        result = body;
+      } else if (result.byteLength < result.buffer.byteLength) {
+        const compact = Buffer.alloc(result.byteLength);
+        result.copy(compact);
+        result = compact;
+      }
+      variants.set(encoding, result);
+    }
+    for (const finish of waiting) finish(error, result);
+  });
+}
+
 function writeResponseHead(res, statusCode, headers, bodyBuffer) {
   const responseHeaders = { ...headers };
   if (bodyBuffer) {
@@ -174,6 +205,7 @@ export function applyCorsHeaders(res, origin) {
 
 export function sendResponse(req, res, {
   body = null,
+  compressedVariants = null,
   headers = {},
   statusCode = 200,
 } = {}) {
@@ -189,7 +221,7 @@ export function sendResponse(req, res, {
     return;
   }
 
-  compressBody(prepared.body, prepared.encoding, (error, compressedBody) => {
+  compressResponse(prepared.body, prepared.encoding, compressedVariants, (error, compressedBody) => {
     if (res.writableEnded || res.destroyed) {
       return;
     }
