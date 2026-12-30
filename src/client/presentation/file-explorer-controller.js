@@ -94,10 +94,13 @@ export class FileExplorerController {
 
   setTree(tree, {
     changedPaths = null,
+    metadataOnly = false,
     reset = false,
   } = {}) {
+    // Timestamps affect quick-switcher ordering but aren't displayed in the explorer.
+    const preserveRows = metadataOnly && !reset && tree === this.state.tree;
     this.state.setTree(tree);
-    this.renderTree({ changedPaths, reset });
+    if (!preserveRows) this.renderTree({ changedPaths, reset });
   }
 
   setActiveFile(filePath) {

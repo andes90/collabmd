@@ -180,7 +180,7 @@ class WorkspaceTreeModel {
     });
 
     if (needsSort) sortNodes(this.roots);
-    return this.roots;
+    return { tree: this.roots, metadataOnly: !needsSort };
   }
 
   removeEntry(pathValue) {
@@ -294,8 +294,10 @@ export class WorkspaceSyncClient {
         return;
       }
 
-      this.onTreeChange(this.treeModel.applyMapChanges(event.changes.keys, this.entries), {
+      const { tree, metadataOnly } = this.treeModel.applyMapChanges(event.changes.keys, this.entries);
+      this.onTreeChange(tree, {
         changedPaths: Array.from(event.changes.keys.keys()),
+        metadataOnly,
         reset: false,
       });
     };
