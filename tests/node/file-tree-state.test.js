@@ -152,3 +152,30 @@ test('FileTreeState refreshes cached search fields when the tree changes', () =>
     { name: 'reference.md', path: 'docs/reference.md', type: 'file' },
   ]);
 });
+
+test('metadata changes invalidate only the quick-switcher timestamps and read them on demand', () => {
+  const state = new FileTreeState();
+  let reads = 0;
+  let stamp = 1;
+  const tree = [{
+    name: 'guide.md', path: 'guide.md', type: 'file',
+    get mtimeMs() { reads++; return stamp; },
+  }];
+  state.setTree(tree);
+  const { flatFiles, flatDocumentFiles, flatSearchEntries } = state;
+  assert.equal(reads, 0);
+  const entries = state.flatFileEntries;
+  assert.equal(entries[0].mtimeMs, 1);
+  for (const next of [2, 3, 4]) {
+    stamp = next;
+    state.setTree(tree, { metadataOnly: true });
+  }
+  assert.equal(state.flatFiles, flatFiles);
+  assert.equal(state.flatDocumentFiles, flatDocumentFiles);
+  assert.equal(state.flatSearchEntries, flatSearchEntries);
+  assert.equal(reads, 1);
+  const updated = state.flatFileEntries;
+  assert.equal(updated[0].mtimeMs, 4);
+  assert.equal(state.flatFileEntries, updated);
+  assert.equal(reads, 2);
+});

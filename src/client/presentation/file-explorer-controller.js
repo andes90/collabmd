@@ -2,6 +2,15 @@ import { FileActionController } from './file-action-controller.js';
 import { FileTreeState } from './file-tree-state.js';
 import { FileExplorerView } from './file-explorer-view.js';
 
+function sameTree(left, right) {
+  return left.length === right.length && left.every((node, index) => {
+    const other = right[index];
+    return node.path === other.path && node.type === other.type && node.name === other.name
+      && node.mtimeMs === other.mtimeMs
+      && (node.type !== 'directory' || sameTree(node.children ?? [], other.children ?? []));
+  });
+}
+
 export class FileExplorerController {
   constructor({
     mobileBreakpointQuery = window.matchMedia('(max-width: 768px)'),
@@ -23,6 +32,7 @@ export class FileExplorerController {
     this.vaultClient = vaultClient;
     this.vaultSwitcher = vaultSwitcher;
     this.state = new FileTreeState();
+    this.refreshVersion = 0;
     this.showFileExtensions = Boolean(showFileExtensions);
     this.threadCounts = new Map();
     this.view = new FileExplorerView({
@@ -85,7 +95,9 @@ export class FileExplorerController {
 
   async refresh() {
     try {
+      const version = ++this.refreshVersion;
       const data = await this.vaultClient.readTree();
+      if (version !== this.refreshVersion) return;
       this.setTree(data.tree || []);
     } catch (error) {
       console.error('[explorer] Failed to load file tree:', error.message);
@@ -97,9 +109,17 @@ export class FileExplorerController {
     metadataOnly = false,
     reset = false,
   } = {}) {
+    // A push (including an in-place patch) supersedes pending HTTP reads.
+    this.refreshVersion++;
+    // The live snapshot usually matches the HTTP response. Adopt its mutable
+    // nodes for subsequent patches without discarding indexes, focus or rows.
+    if (reset && tree !== this.state.tree && tree.length && sameTree(this.state.tree, tree)) {
+      this.state.tree = tree;
+      return;
+    }
     // Timestamps affect quick-switcher ordering but aren't displayed in the explorer.
     const preserveRows = metadataOnly && !reset && tree === this.state.tree;
-    this.state.setTree(tree);
+    this.state.setTree(tree, { metadataOnly: preserveRows });
     if (!preserveRows) this.renderTree({ changedPaths, reset });
   }
 

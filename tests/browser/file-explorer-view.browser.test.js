@@ -502,6 +502,37 @@ describe('File explorer reveal behavior', () => {
     ]);
   });
 
+  it('adopts matching live snapshots without rebuilding and accepts later live changes', () => {
+    document.body.innerHTML = '<nav id="fileTree"></nav>';
+    const controller = new FileExplorerController({});
+    const initial = [{ name: 'guide.md', path: 'guide.md', type: 'file', mtimeMs: 1 }];
+    controller.setTree(initial);
+    const row = document.querySelector('.file-tree-file');
+    row.focus();
+    const files = controller.flatDocumentFiles;
+    const live = structuredClone(initial);
+    controller.setTree(live, { reset: true });
+    expect(document.activeElement).toBe(row);
+    expect(controller.flatDocumentFiles).toBe(files);
+    expect(controller.state.tree).toBe(live);
+    live[0].mtimeMs++;
+    controller.setTree(live, { metadataOnly: true, changedPaths: ['guide.md'] });
+    expect(controller.fileEntries[0].mtimeMs).toBe(2);
+    expect(document.activeElement).toBe(row);
+    controller.setTree([{ name: 'other.md', path: 'other.md', type: 'file' }], { reset: true });
+    expect(controller.flatFiles).toEqual(['other.md']);
+    expect(row.isConnected).toBe(false);
+  });
+
+  it('keeps a newer live tree when the initial HTTP request finishes late', async () => {
+    document.body.innerHTML = '<nav id="fileTree"></nav>';
+    const controller = new FileExplorerController({ vaultClient: { readTree: async () => ({ tree: [] }) } });
+    const pending = controller.refresh();
+    controller.setTree([{ name: 'live.md', path: 'live.md', type: 'file' }], { reset: true });
+    await pending;
+    expect(controller.flatFiles).toEqual(['live.md']);
+  });
+
   it('keeps focused rows and search results on timestamp updates while refreshing quick-switcher metadata', () => {
     document.body.innerHTML = '<input id="fileSearchInput"><nav id="fileTree"></nav>';
     const controller = new FileExplorerController({});

@@ -3,12 +3,17 @@ import { replacePathPrefix } from '../../domain/vault-paths.js';
 import { normalizeVaultPathInput } from '../domain/vault-paths.js';
 
 export function flattenTree(nodes, files = [], searchEntries = [], fileEntries = []) {
+  return collectIndexes(nodes, { files, searchEntries, fileEntries });
+}
+
+function collectIndexes(nodes, indexes) {
+  const { files, searchEntries, fileEntries } = indexes;
   for (const node of nodes) {
     if (!node?.path || !node?.type) {
       continue;
     }
 
-    searchEntries.push({
+    searchEntries?.push({
       lowerPath: String(node.path).toLowerCase(),
       name: node.name,
       path: node.path,
@@ -16,8 +21,8 @@ export function flattenTree(nodes, files = [], searchEntries = [], fileEntries =
     });
 
     if (node.type !== 'directory') {
-      files.push(node.path);
-      fileEntries.push({
+      files?.push(node.path);
+      fileEntries?.push({
         mtimeMs: node.mtimeMs,
         path: node.path,
       });
@@ -25,11 +30,11 @@ export function flattenTree(nodes, files = [], searchEntries = [], fileEntries =
     }
 
     if (node.type === 'directory' && Array.isArray(node.children)) {
-      flattenTree(node.children, files, searchEntries, fileEntries);
+      collectIndexes(node.children, indexes);
     }
   }
 
-  return { fileEntries, files, searchEntries };
+  return indexes;
 }
 
 function findNodeByPath(nodes, pathValue) {
@@ -72,21 +77,34 @@ export class FileTreeState {
   constructor() {
     this.tree = [];
     this.flatFiles = [];
-    this.flatDocumentFiles = [];
-    this.flatFileEntries = [];
-    this.flatSearchEntries = [];
     this.activeFilePath = null;
     this.expandedDirs = new Set();
     this.searchQuery = '';
   }
 
-  setTree(tree) {
+  setTree(tree, { metadataOnly = false } = {}) {
+    // Timestamp changes only affect quick-switcher ranking.
+    this.fileEntries = null;
+    if (metadataOnly && tree === this.tree) return;
     this.tree = Array.isArray(tree) ? tree : [];
-    const flattened = flattenTree(this.tree, [], [], []);
-    this.flatFiles = flattened.files;
-    this.flatDocumentFiles = flattened.files.filter((path) => !isImageAttachmentFilePath(path));
-    this.flatFileEntries = flattened.fileEntries;
-    this.flatSearchEntries = flattened.searchEntries;
+    this.flatFiles = collectIndexes(this.tree, { files: [] }).files;
+    this.documentFiles = null;
+    this.searchEntries = null;
+  }
+
+  get flatDocumentFiles() {
+    this.documentFiles ??= this.flatFiles.filter((path) => !isImageAttachmentFilePath(path));
+    return this.documentFiles;
+  }
+
+  get flatFileEntries() {
+    this.fileEntries ??= collectIndexes(this.tree, { fileEntries: [] }).fileEntries;
+    return this.fileEntries;
+  }
+
+  get flatSearchEntries() {
+    this.searchEntries ??= collectIndexes(this.tree, { searchEntries: [] }).searchEntries;
+    return this.searchEntries;
   }
 
   setSearchQuery(value) {
