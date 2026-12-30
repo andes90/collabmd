@@ -991,6 +991,40 @@ test('BaseQueryService refreshes only changed rows for content updates', async (
   assert.equal(rowA.cells['note.status'].value, 'closed');
 });
 
+test('Base content edits refresh links without walking unrelated paths', async () => {
+  const contents = new Map([
+    ['incoming.md', '[[source]]'],
+    ['source.md', '[[old]]'],
+    ['old.md', ''],
+    ['new.md', ''],
+    ['unrelated.md', ''],
+  ]);
+  const service = new BaseQueryService({
+    vaultFileStore: { readMarkdownFile: async (path) => contents.get(path) },
+  });
+  const previousState = createBaseSnapshot([...contents.keys()]);
+  const nextState = createBaseSnapshot([...contents.keys()], 2);
+  const snapshot = await service.snapshotStore.buildIndexSnapshot(previousState);
+  let unrelatedReads = 0;
+  Object.defineProperty(snapshot.filePaths, snapshot.filePaths.indexOf('unrelated.md'), {
+    get() {
+      unrelatedReads += 1;
+      return 'unrelated.md';
+    },
+  });
+
+  contents.set('source.md', '[[new]] [[source]]');
+  await service.applyWorkspaceChange({ changedPaths: ['source.md'] }, { previousState, nextState });
+  assert.equal(unrelatedReads, 0);
+  assert.deepEqual(snapshot.rowsByPath.get('source.md').file.backlinks.map((item) => item.path), ['incoming.md']);
+  assert.deepEqual(service.snapshotStore.rowRecordCache.get('source.md').rowRecord.row.file.backlinks, []);
+  assert.deepEqual(snapshot.backlinksByPath.get('old.md'), []);
+  assert.deepEqual(snapshot.backlinksByPath.get('new.md').map((item) => item.path), ['source.md']);
+
+  const rebuilt = await service.snapshotStore.buildIndexSnapshot(nextState);
+  assert.deepEqual(rebuilt.rowsByPath, snapshot.rowsByPath);
+});
+
 test('BaseQueryService refreshes rename membership changes incrementally', async (t) => {
   const { cleanup, vaultDir, writeVaultFile } = await createBaseWorkspace();
   t.after(cleanup);
