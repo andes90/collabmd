@@ -140,3 +140,30 @@ test('PreviewRenderExecutor reuses the worker across superseded compiles', async
   await assert.rejects(firstPromise, /Superseded preview render/);
   assert.deepEqual(await secondPromise, { html: '<h1>Two</h1>', stats: {} });
 });
+
+test('PreviewRenderExecutor sends ordered path snapshots on changes and worker restarts', async () => {
+  const files = ['docs/Guide.md', 'other/Guide.md'];
+  const executor = new PreviewRenderExecutor({ createWorkerFn: createFakeWorker, getFileList: () => files });
+  const compile = async (renderVersion, expected) => {
+    const result = executor.compile('[[Guide]]', renderVersion);
+    const worker = executor.worker;
+    assert.deepEqual(worker.lastMessage.fileList, expected);
+    worker.dispatch('message', { data: { renderVersion } });
+    await result;
+  };
+
+  await compile(0, files);
+  assert.equal(executor.worker.lastMessage.cacheFileList, undefined);
+  await compile(1, files);
+  assert.equal(executor.worker.lastMessage.cacheFileList, true);
+  await compile(2, undefined);
+  files.reverse();
+  await compile(3, files);
+  files[1] = 'Notes.md';
+  await compile(4, files);
+  await compile(5, undefined);
+  executor.reset('Restart');
+  await compile(6, files);
+  files.length = 0;
+  await compile(7, []);
+});

@@ -20,6 +20,7 @@ export class PreviewRenderExecutor {
     this.getWikiLinkAutoCreate = getWikiLinkAutoCreate;
     this.worker = null;
     this.workerDisabled = false;
+    this.workerFiles = null;
     this.workerJob = null;
 
     this.handleWorkerMessage = (event) => {
@@ -92,6 +93,8 @@ export class PreviewRenderExecutor {
       subpath,
       wikiLinkAutoCreate: this.getWikiLinkAutoCreate?.() ?? true,
     };
+    // Single-use previews (one worker per Canvas card) should not retain a vault index.
+    const reuseWorker = Boolean(this.worker);
     const worker = this.ensureWorker();
 
     if (worker) {
@@ -102,10 +105,18 @@ export class PreviewRenderExecutor {
         this.cancelWorkerJob('Superseded preview render');
       }
 
-      const activeWorker = this.ensureWorker();
+      // Worker messages arrive in order, even when a render was superseded.
+      // Compare a snapshot so in-place renames and changes in link priority count.
+      const { fileList } = options;
+      if (this.workerFiles?.length === fileList.length && this.workerFiles.every((file, i) => file === fileList[i])) {
+        options.fileList = undefined;
+      } else if (reuseWorker) {
+        options.cacheFileList = true;
+      }
       return new Promise((resolve, reject) => {
         this.workerJob = { reject, renderVersion, resolve };
-        activeWorker.postMessage({ ...options, renderVersion });
+        worker.postMessage({ ...options, renderVersion });
+        if (options.cacheFileList) this.workerFiles = [...fileList];
       });
     }
 
@@ -124,6 +135,7 @@ export class PreviewRenderExecutor {
 
   reset(reason, { disable = false } = {}) {
     this.cancelWorkerJob(reason);
+    this.workerFiles = null;
 
     if (this.worker) {
       this.worker.removeEventListener('message', this.handleWorkerMessage);
