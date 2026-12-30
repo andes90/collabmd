@@ -178,7 +178,12 @@ function renderInlineWikiText(content, {
   return html;
 }
 
-function createMarkdownRenderer(fileList = [], {
+export function createPreviewWikiLookup(fileList = []) {
+  let index;
+  return () => (index ??= createWikiTargetIndex(fileList));
+}
+
+function createMarkdownRenderer(getWikiTargetIndex, {
   attachmentApiPath = '/api/attachment',
   sourceFilePath = '',
   wikiLinkAutoCreate = true,
@@ -224,8 +229,6 @@ function createMarkdownRenderer(fileList = [], {
   const mermaidCounts = new Map();
   const plantUmlCounts = new Map();
   const videoEmbedCounts = new Map();
-  let wikiTargetIndex;
-  const getWikiTargetIndex = () => (wikiTargetIndex ??= createWikiTargetIndex(fileList));
 
   const fallbackFence = markdown.renderer.rules.fence;
   const fallbackImage = markdown.renderer.rules.image;
@@ -366,6 +369,7 @@ function createMarkdownRenderer(fileList = [], {
 export function compilePreviewDocument({
   attachmentApiPath = '/api/attachment',
   fileList = [],
+  getWikiTargetIndex = createPreviewWikiLookup(fileList),
   frontmatterCollapsed = false,
   frontmatterInteractive = false,
   markdownText = '',
@@ -375,7 +379,7 @@ export function compilePreviewDocument({
 } = {}) {
   const normalizedMarkdown = String(markdownText);
   const frontmatter = extractYamlFrontmatter(normalizedMarkdown);
-  const renderer = createMarkdownRenderer(fileList, {
+  const renderer = createMarkdownRenderer(getWikiTargetIndex, {
     attachmentApiPath,
     sourceFilePath,
     wikiLinkAutoCreate,

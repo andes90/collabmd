@@ -1,9 +1,12 @@
-import { compilePreviewDocument } from './preview-render-compiler.js';
+import { compilePreviewDocument, createPreviewWikiLookup } from './preview-render-compiler.js';
+
+let getWikiTargetIndex;
 
 self.onmessage = (event) => {
-  const { renderVersion, ...options } = event.data ?? {};
+  const { cacheFileList, renderVersion, ...options } = event.data ?? {};
   try {
-    const result = compilePreviewDocument(options);
+    if (cacheFileList) getWikiTargetIndex = createPreviewWikiLookup(options.fileList);
+    const result = compilePreviewDocument({ ...options, getWikiTargetIndex });
     self.postMessage({
       html: result.html,
       renderVersion,
