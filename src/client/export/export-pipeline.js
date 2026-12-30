@@ -193,12 +193,12 @@ function normalizeDocxWhitespace(root) {
   }
 
   for (const node of whitespaceNodes) {
-    if (node.parentElement?.closest('pre,textarea')) {
+    const parent = node.parentElement;
+    if (parent?.closest('pre,textarea')) {
       continue;
     }
 
-    const siblings = node.parentElement ? Array.from(node.parentElement.childNodes) : [];
-    if (siblings[0] === node || siblings[siblings.length - 1] === node) {
+    if (parent?.firstChild === node || parent?.lastChild === node) {
       node.remove();
       continue;
     }
