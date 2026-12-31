@@ -282,6 +282,35 @@ test('ExcalidrawRoomClient creates, replies to, and resolves diagram comment thr
   client.disconnect();
 });
 
+test('only untouched Excalidraw sessions can skip the disconnect acknowledgement', async () => {
+  const provider = createFakeProvider();
+  const ydoc = new Y.Doc();
+  replaceExcalidrawRoomScene(ydoc, JSON.parse(createScene('shape')));
+  const client = new ExcalidrawRoomClient({
+    filePath: 'diagram.excalidraw',
+    resolveWsBaseUrlFn: () => 'ws://localhost:3000',
+    setTimeoutFn: () => 1,
+    websocketProviderFactory: () => provider,
+    ydocFactory: () => ydoc,
+  });
+  await client.connect();
+  ydoc.transact(() => replaceExcalidrawRoomScene(ydoc, JSON.parse(createScene('remote'))), provider);
+  assert.equal(client.needsDisconnectFlush(), false);
+  provider.emit('sync', false);
+  assert.equal(client.needsDisconnectFlush(), true);
+  provider.emit('sync', true);
+  assert.equal(client.needsDisconnectFlush(), false);
+
+  const { elements, appState, files } = JSON.parse(createScene('remote'));
+  client.scheduleSceneSync(elements, appState, files);
+  assert.equal(client.needsDisconnectFlush(), true);
+  client.flushSceneSync();
+  assert.equal(client.needsDisconnectFlush(), false);
+  client.createCommentThread({ body: 'Review this', element: elements[0] });
+  assert.equal(client.needsDisconnectFlush(), true);
+  client.disconnect();
+});
+
 test('a live initial sync reads the scene once and wins over a pending file read', async (t) => {
   const provider = createFakeProvider();
   provider.synced = false;

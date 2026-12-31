@@ -193,6 +193,7 @@ export class ExcalidrawRoomClient {
     this.waitingForAuthoritativeSync = false;
     this.connectionState = EXCALIDRAW_ROOM_CONNECTION_STATE.CLOSED;
     this.hasAuthoritativeSync = false;
+    this.hasLocalUpdates = false;
     this.applyingSharedSnapshotDepth = 0;
     this.suppressStructuredSceneUpdateDepth = 0;
     this.commentThreadStore = new CommentThreadStore({
@@ -306,6 +307,14 @@ export class ExcalidrawRoomClient {
     return Boolean(this.pendingSceneSyncPayload);
   }
 
+  needsDisconnectFlush() {
+    // Keep the acknowledgement barrier for reconnects and for any local
+    // change, including comments and edits already handed to the socket.
+    return this.hasAuthoritativeSync && (
+      !this.canWriteToRoom || this.hasLocalUpdates || this.hasPendingWrites()
+    );
+  }
+
   setConnectionState(nextState) {
     if (!Object.values(EXCALIDRAW_ROOM_CONNECTION_STATE).includes(nextState)) {
       throw new Error(`Unsupported Excalidraw room connection state: ${nextState}`);
@@ -395,6 +404,11 @@ export class ExcalidrawRoomClient {
     this.provider = this.websocketProviderFactory(this.resolveWsBaseUrlFn(), encodeRoomPath(this.filePath), this.ydoc, {
       disableBc: true,
       maxBackoffTime: 5000,
+    });
+    // Match y-websocket's outbound update filter. Remote sync and cursor
+    // movement alone leave nothing for the server to acknowledge on exit.
+    this.ydoc.on('update', (_update, origin) => {
+      if (origin !== this.provider) this.hasLocalUpdates = true;
     });
     this.flushTransport = attachRoomFlushTransport(this.provider, {
       clientId: this.ydoc.clientID,
@@ -989,6 +1003,7 @@ export class ExcalidrawRoomClient {
     this.roomAppState = null;
     this.localUser = null;
     this.hasAuthoritativeSync = false;
+    this.hasLocalUpdates = false;
     this.setConnectionState(EXCALIDRAW_ROOM_CONNECTION_STATE.CLOSED);
     this.applyingSharedSnapshotDepth = 0;
     this.suppressStructuredSceneUpdateDepth = 0;

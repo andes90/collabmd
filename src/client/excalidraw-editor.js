@@ -1905,7 +1905,7 @@ function waitForAppliedSceneRevision(revision, { afterRevision = '', maxWaitMs =
 
 async function prepareRealtimeRoomDisconnect() {
   const client = roomClient;
-  if (!client?.hasAuthoritativeSync) return true;
+  if (!client?.needsDisconnectFlush()) return true;
   const result = await client.waitForPendingWrites();
   return client === roomClient && result.status === 'acknowledged';
 }
