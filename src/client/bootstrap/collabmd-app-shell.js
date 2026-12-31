@@ -466,12 +466,13 @@ export class CollabMdAppShell {
         if (!this.currentFilePath && !this._staticPreviewDocument) {
           return;
         }
-        // Reflow an up-to-date preview in place. Replacing it on a Split /
-        // Visual switch can discard the first click in the new layout.
-        if (view !== 'editor' && !this.previewRenderer.previewRenderStale
+        // Keep the preview across view switches, including a visit to Source.
+        // Replacing unchanged content can discard the first click after switching.
+        if (!this.previewRenderer.previewRenderStale
+          && this.previewRenderer.pendingRenderVersion === this.previewRenderer.activeRenderVersion
           && ['markdown', 'mermaid', 'plantuml'].includes(getVaultFileKind(this.currentFilePath))
           && this.previewRenderer.renderedMarkdown === this.getPreviewSource()) {
-          onPreviewLayoutChange();
+          if (view !== 'editor') onPreviewLayoutChange();
           return;
         }
         this.previewRenderer.queueRender();

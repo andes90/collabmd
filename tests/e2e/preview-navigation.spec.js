@@ -152,6 +152,7 @@ for (const mobile of [false, true]) {
     const read = page.locator(mobile ? '#mobileViewToggle' : '.view-btn[data-view="preview"]');
     const write = page.locator(mobile ? '#mobileViewToggle' : '.view-btn[data-view="editor"]');
     if (!mobile) await read.click();
+    const firstHeading = await page.locator('#previewContent h1').elementHandle();
     for (const title of ['Middle', 'Last']) {
       if (title === 'Last') await read.click();
       await page.locator('#outlineToggle').click();
@@ -179,6 +180,11 @@ for (const mobile of [false, true]) {
     await expect(paragraph).toBeInViewport();
     await write.click();
     await expect(page.locator('.cm-line', { hasText: 'Resume here' })).toBeInViewport();
+    // An unchanged preview should survive the round trips through Source.
+    expect(await firstHeading.evaluate((heading) => heading.isConnected)).toBe(true);
+    await replaceEditorContent(page, '# Changed in Source');
+    await read.click();
+    await expect(page.locator('#previewContent h1')).toHaveText('Changed in Source');
   });
 }
 
