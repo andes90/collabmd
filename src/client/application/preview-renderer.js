@@ -424,8 +424,9 @@ export class PreviewRenderer {
     this.applyFrontmatterState();
     this.mermaidHydrator.reconcileHydratedShells();
     this.plantUmlHydrator.reconcileHydratedShells();
-    // Detaching diagrams can temporarily shrink the document and clamp scrolling.
-    if (this.previewContainer) this.previewContainer.scrollTop = scrollTop;
+    // Detaching diagrams can clamp scrolling. Writing zero would force layout
+    // before the editor and heading controls have been mounted.
+    if (scrollTop) this.previewContainer.scrollTop = scrollTop;
     this.setPhase('base');
 
     this.outlineController?.refresh();

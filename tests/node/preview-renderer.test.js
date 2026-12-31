@@ -99,6 +99,24 @@ test('initial preview compiles alongside styles and waits for both before commit
   assert.deepEqual(renderer.commitBaseRender.mock.calls[0].arguments, [result, 1]);
 });
 
+test('preview commits only restore scroll when the document was scrolled', (t) => {
+  const renderer = createRenderer(t, true);
+  const restored = [];
+  let top = 0;
+  renderer.previewContainer = {
+    get scrollTop() { return top; },
+    set scrollTop(value) { restored.push(value); },
+  };
+  renderer.applyFrontmatterState = () => {};
+  renderer.ensureRenderHost = () => ({ querySelectorAll: () => [] });
+  renderer.previewElement.children = [];
+  renderer.commitBaseRender({ html: '<p>First</p>', stats: {} }, 1);
+  assert.deepEqual(restored, []);
+  top = 240;
+  renderer.commitBaseRender({ html: '<p>Next</p>', stats: {} }, 2);
+  assert.deepEqual(restored, [240]);
+});
+
 test('the loading shell measures only when replacing an existing document', (t) => {
   const renderer = createRenderer(t, true);
   let shell;
