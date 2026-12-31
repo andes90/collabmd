@@ -1197,8 +1197,8 @@ export class EditorViewAdapter {
     return element.textContent;
   }
 
-  finishPreviewEdit() {
-    return this.previewEdit?.finish();
+  finishPreviewEdit(refresh = true) {
+    return this.previewEdit?.finish(refresh);
   }
 
   isEditingPreview() {

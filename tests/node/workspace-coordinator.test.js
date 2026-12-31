@@ -174,6 +174,15 @@ test('EditorSession emitContentChange deduplicates repeated content', () => {
   assert.deepEqual(notifications, ['change', 'change']);
 });
 
+test('a file switch reserves the preview before teardown without rendering the outgoing edit', async () => {
+  const { coordinator, session, events } = createCoordinator();
+  await coordinator.openFile('README.md');
+  events.length = 0;
+  session.finishPreviewEdit = (refresh) => events.push(['finish', refresh]);
+  await coordinator.openFile('vault/ideas.canvas');
+  assert.deepEqual(events.slice(0, 3), [['finish', false], 'begin-load', 'destroy']);
+});
+
 test('WorkspaceCoordinator rejects missing files before creating an editor session', async () => {
   const { coordinator } = createCoordinator({ getFileList: () => ['README.md'] });
 

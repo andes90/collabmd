@@ -466,6 +466,12 @@ export class CollabMdAppShell {
         if (!this.currentFilePath && !this._staticPreviewDocument) {
           return;
         }
+        // Direct file previews need the shared styles, but resetting the
+        // layout between sessions must not compile the outgoing note.
+        if (!this.session && !this._staticPreviewDocument) {
+          if (view !== 'editor') this.previewRenderer.loadPreviewStyles();
+          return;
+        }
         // Keep the preview across view switches, including a visit to Source.
         // Replacing unchanged content can discard the first click after switching.
         if (!this.previewRenderer.previewRenderStale

@@ -75,7 +75,6 @@ export class WorkspaceCoordinator {
       isMarkdown: isMarkdownFilePath(filePath),
     });
     this.showEditorLoading();
-    this.beginDocumentLoad();
     this.renderPresence();
 
     return { supportsBacklinks: supportsBacklinksForFilePath(filePath) };
@@ -146,6 +145,10 @@ export class WorkspaceCoordinator {
     const loadToken = ++this.stateStore.sessionLoadToken;
     const openStartedAt = performance.now();
 
+    // Reserve the old preview's height while it still has layout. Destroying
+    // the editor first would move the entire note just to measure it again.
+    this.session?.finishPreviewEdit?.(false);
+    this.beginDocumentLoad();
     this.cleanupSession();
     const chromeState = this.prepareForFileOpen(filePath, {
       drawioMode: normalizedDrawioMode,
