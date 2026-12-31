@@ -56,9 +56,8 @@ function readText(block, doc, rows, kind, nested) {
   // The checkbox and the space before the rendered label are outside the
   // editable text. Measure clicks and selections from the label itself.
   const element = block.querySelector(':scope > .task-list-label') ?? block;
-  const controls = element.querySelector('.preview-heading-link-button')?.textContent ?? '';
-  const label = element.textContent.slice(0, nested && element.contains(nested)
-    ? element.textContent.length - nested.textContent.length : element.textContent.length - controls.length);
+  const text = element.textContent;
+  const label = nested && element.contains(nested) ? text.slice(0, text.length - nested.textContent.length) : text;
   if ((kind === 'li' && !row.marker) || row.inline.text.length !== (nested ? label.trimEnd() : label).length) return null;
   rows.push({ ...row, element, block, id: first });
   return {

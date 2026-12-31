@@ -145,10 +145,19 @@
   color: color-mix(in oklab, var(--color-text-muted) 78%, transparent);
 }
 
-.preview-content .preview-heading-link-button > svg {
+/* Share one icon across headings. Hidden buttons stay keyboard accessible. */
+.preview-content .preview-heading-link-button::before {
+  content: '';
   width: var(--space-3);
   height: var(--space-3);
-  stroke-width: 2;
+  background: currentColor;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath fill='none' stroke='currentColor' stroke-width='2' stroke-linecap='round' d='M10 13.5 14 9.5M9.35 7.55 10.6 6.3a4.2 4.2 0 0 1 5.95 5.95l-1.25 1.25M14.65 16.45l-1.25 1.25a4.2 4.2 0 0 1-5.95-5.95L8.7 10.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+
+@media (hover: hover) {
+  .preview-content :is(h1, h2, h3, h4, h5, h6):not(:hover, :focus-within) > .preview-heading-link-button::before {
+    content: none;
+  }
 }
 
 .preview-content .preview-heading-link-button:hover {

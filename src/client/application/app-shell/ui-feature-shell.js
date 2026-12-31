@@ -14,13 +14,6 @@ const PREVIEW_CODE_COPY_ICON = `
     <path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
   </svg>
 `;
-const PREVIEW_HEADING_LINK_ICON = `
-  <svg viewBox="0 0 24 24" width="15" height="15" aria-hidden="true" focusable="false">
-    <path d="M10 13.5 14 9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    <path d="M9.35 7.55 10.6 6.3a4.2 4.2 0 0 1 5.95 5.95l-1.25 1.25" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-    <path d="m14.65 16.45-1.25 1.25a4.2 4.2 0 0 1-5.95-5.95L8.7 10.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-  </svg>
-`;
 
 async function initialize() {
   await this.hostedGateController?.initialize();
@@ -612,8 +605,6 @@ function attachPreviewHeadingControls(heading) {
     linkButton = document.createElement('button');
     linkButton.type = 'button';
     linkButton.className = 'ui-icon-button preview-heading-link-button';
-    // pi-lens-ignore: no-inner-html-js
-    linkButton.innerHTML = PREVIEW_HEADING_LINK_ICON;
     heading.append(linkButton);
   }
   linkButton.dataset.previewHeadingAnchor = heading.id;
