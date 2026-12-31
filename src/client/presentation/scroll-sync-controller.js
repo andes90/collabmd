@@ -25,10 +25,6 @@ function isNearTopOfScrollRange(element) {
   return (element?.scrollTop ?? 0) <= TOP_SCROLL_EPSILON;
 }
 
-function isLeafSourceBlock(element) {
-  return !element.querySelector(SOURCE_BLOCK_SELECTOR);
-}
-
 function upperBound(boundaries, value) {
   let lo = 0;
   let hi = boundaries.length;
@@ -463,33 +459,29 @@ export class ScrollSyncController {
 
   buildPreviewBlocks() {
     const origin = this.previewContainer.getBoundingClientRect().top - this.previewContainer.scrollTop;
-    const allBlocks = Array.from(this.previewElement.querySelectorAll(SOURCE_BLOCK_SELECTOR))
-      .map((element) => {
-        const start = Number.parseInt(element.getAttribute('data-source-line') || '', 10);
-        const end = Number.parseInt(element.getAttribute('data-source-line-end') || '', 10);
-
-        if (!Number.isFinite(start)) {
-          return null;
-        }
-
-        const rect = element.getBoundingClientRect();
-        return {
-          element,
-          end: Number.isFinite(end) ? Math.max(end, start + 1) : start + 1,
-          height: rect.height,
-          start,
-          top: rect.top - origin,
-        };
-      })
-      .filter(Boolean)
-      .sort((left, right) => (
-        left.top - right.top
-        || left.start - right.start
-        || left.end - right.end
-      ));
-
-    const blocks = allBlocks.filter((block) => isLeafSourceBlock(block.element));
-    const resolvedBlocks = blocks.length > 0 ? blocks : allBlocks;
+    const elements = this.previewElement.querySelectorAll(SOURCE_BLOCK_SELECTOR);
+    // Matches are in document order. A container's first matching descendant
+    // must be the very next match, so we can skip measuring the container.
+    const blocks = [];
+    const containers = [];
+    for (let i = 0; i < elements.length; i++) {
+      const element = elements[i];
+      const start = Number.parseInt(element.getAttribute('data-source-line'), 10);
+      if (!Number.isFinite(start)) continue;
+      const group = element.contains(elements[i + 1]) ? containers : blocks;
+      group.push({ element, start });
+    }
+    const resolvedBlocks = blocks.length ? blocks : containers;
+    for (const block of resolvedBlocks) {
+      const end = Number.parseInt(block.element.getAttribute('data-source-line-end'), 10);
+      const rect = block.element.getBoundingClientRect();
+      block.end = Number.isFinite(end) ? Math.max(end, block.start + 1) : block.start + 1;
+      block.height = rect.height;
+      block.top = rect.top - origin;
+    }
+    resolvedBlocks.sort((left, right) => (
+      left.top - right.top || left.start - right.start || left.end - right.end
+    ));
 
     return resolvedBlocks.filter((block, index) => {
       const previousBlock = resolvedBlocks[index - 1];

@@ -214,7 +214,9 @@ it('maps Markdown blocks without treating SVG source lines as document lines', (
   });
 
   try {
+    const listBounds = vi.spyOn(preview.querySelector('ul'), 'getBoundingClientRect');
     const blocks = controller.buildPreviewBlocks();
+    expect(listBounds).not.toHaveBeenCalled();
     expect(blocks.map(({ element, start }) => [element.tagName, start])).toEqual([
       ['H1', 1], ['LI', 3], ['LI', 4], ['DIV', 20],
     ]);
