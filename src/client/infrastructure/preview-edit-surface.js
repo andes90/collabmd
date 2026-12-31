@@ -1,7 +1,5 @@
 import { Extension, Node } from '@tiptap/core';
 import { Plugin } from '@tiptap/pm/state';
-import { ReplaceStep } from '@tiptap/pm/transform';
-import { Decoration, DecorationSet } from '@tiptap/pm/view';
 
 import { inlineContent, previewRow } from '../domain/preview-text.js';
 import { matchWikiEmbed } from '../domain/wiki-embed.js';
@@ -227,60 +225,60 @@ export function toggleTask(view, pos) {
   return true;
 }
 
-function taskCheckbox(node, pos) {
-  const checked = node.attrs.task !== ' ';
-  const label = node.firstChild.textContent || 'Task';
-  return Decoration.widget(pos + 1, (view, getPos) => {
-    const input = document.createElement('input');
-    input.type = 'checkbox';
-    input.checked = checked;
-    input.setAttribute('aria-label', label);
-    input.addEventListener('mousedown', (event) => event.preventDefault());
-    input.addEventListener('change', () => {
-      // Read the live position so inserting or indenting a task above this
-      // one never changes which item gets checked.
-      const at = getPos();
-      if (at != null) toggleTask(view, at - 1);
-    });
-    return input;
-  }, { key: 'task-' + checked + '-' + label, side: -1, stopEvent: () => true });
-}
-
-function previewWidgets(doc, headings) {
-  const widgets = [];
-  doc.descendants((node, pos) => {
-    if (node.type.name === 'listItem' && node.attrs.task !== null) widgets.push(taskCheckbox(node, pos));
-    return !node.isTextblock;
-  });
-  doc.forEach((node, pos) => {
-    if (node.type.name !== 'heading') return;
-    const heading = headings.get(node.attrs.sourceId);
-    if (!heading) return;
-    for (const button of heading.querySelectorAll('button')) {
-      const side = button.classList.contains('preview-heading-fold-button') ? -1 : 1;
-      widgets.push(Decoration.widget(pos + 1 + (side < 0 ? 0 : node.content.size),
-        () => button.cloneNode(true), { side, key: heading.id + side }));
-    }
-  });
-  return DecorationSet.create(doc, widgets);
-}
-
-function updatePreviewWidgets(tr, widgets, headings) {
-  if (!tr.docChanged) return widgets;
-  // Typing within one text block can only change the enclosing task label.
-  // Map the other controls through the edit, rebuilding for structural changes.
-  const [step] = tr.steps;
-  if (tr.steps.length === 1 && step instanceof ReplaceStep && !step.slice.openStart && !step.slice.openEnd) {
-    const start = tr.before.resolve(step.from);
-    if (start.parent.isTextblock && step.to <= start.end()) {
-      const mapped = widgets.map(tr.mapping, tr.doc);
-      if (start.node(-1).attrs.task == null) return mapped;
-      const pos = start.before(-1);
-      const previous = mapped.find(pos + 1, pos + 1);
-      return mapped.remove(previous).add(tr.doc, [taskCheckbox(tr.doc.nodeAt(pos), pos)]);
-    }
+// Keep controls outside the editable content of their owning node. This
+// avoids building a document-wide decoration set and remapping it on edits.
+function headingView(node, headings) {
+  const { level, sourceId } = node.attrs;
+  const dom = document.createElement('h' + level);
+  if (sourceId) dom.dataset.sourceLine = sourceId;
+  const heading = headings.get(sourceId);
+  if (!heading) return { dom, contentDOM: dom };
+  dom.id = heading.id;
+  const contentDOM = document.createElement('span');
+  dom.append(contentDOM);
+  for (const button of heading.querySelectorAll('button')) {
+    const control = button.cloneNode(true);
+    control.contentEditable = 'false';
+    if (control.classList.contains('preview-heading-fold-button')) dom.prepend(control);
+    else dom.append(control);
   }
-  return previewWidgets(tr.doc, headings);
+  return { dom, contentDOM };
+}
+
+function listItemView(node, view, getPos) {
+  const dom = document.createElement('li');
+  if (node.attrs.loose) dom.dataset.loose = 'true';
+  if (node.attrs.task === null) return { dom, contentDOM: dom };
+
+  dom.className = 'task-list-item';
+  const input = document.createElement('input');
+  input.type = 'checkbox';
+  input.contentEditable = 'false';
+  input.checked = node.attrs.task !== ' ';
+  input.setAttribute('aria-label', node.firstChild.textContent || 'Task');
+  input.addEventListener('mousedown', (event) => event.preventDefault());
+  input.addEventListener('change', () => {
+    const pos = getPos();
+    if (pos != null) toggleTask(view, pos);
+  });
+  const contentDOM = document.createElement('div');
+  dom.append(input, contentDOM);
+  return {
+    dom, contentDOM,
+    stopEvent: (event) => event.target === input,
+    update(next) {
+      if (!next.sameMarkup(node)) return false;
+      if (next.firstChild !== node.firstChild) input.setAttribute('aria-label', next.firstChild.textContent || 'Task');
+      node = next;
+      return true;
+    },
+  };
+}
+
+function paragraphView(node) {
+  const dom = document.createElement('p');
+  if (node.attrs.sourceId) dom.dataset.sourceLine = node.attrs.sourceId;
+  return { dom, contentDOM: dom };
 }
 
 export function previewExtensions(surface) {
@@ -389,13 +387,12 @@ export function previewExtensions(surface) {
         const ids = protectedBlocks(tr.doc);
         return ids.length === before.length && ids.every((id, i) => id === before[i]);
       },
-      // Selection-only transactions keep the existing checkboxes and heading controls.
-      state: {
-        init: (_config, state) => previewWidgets(state.doc, surface.projection?.headings),
-        apply: (tr, widgets) => updatePreviewWidgets(tr, widgets, surface.projection?.headings),
-      },
       props: {
-        decorations(state) { return this.getState(state); },
+        nodeViews: {
+          paragraph: paragraphView,
+          heading: (node) => headingView(node, surface.projection.headings),
+          listItem: listItemView,
+        },
       },
     })],
   });

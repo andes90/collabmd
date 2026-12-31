@@ -37,6 +37,25 @@ test('reopens edited prose while retaining untouched preview controls in a long 
     .toBe(original.replace('First', 'First draft revised').replace('[ ]', '[x]'));
 });
 
+test('keeps Visual controls on their blocks when a paragraph shifts a task', async ({ page, e2eServer }) => {
+  const root = await setup(page, '# Plan\n\nIntro\n\n- [ ] Review');
+  await root.locator('p').first().click();
+  const active = root.getByRole('textbox', { name: 'Edit preview text' });
+  const task = active.getByRole('checkbox', { name: 'Review' });
+  const checkbox = await task.elementHandle();
+  await page.keyboard.press('End');
+  await page.keyboard.press('Enter');
+  await page.keyboard.type('Next');
+  await expect(active.getByRole('button', { name: 'Copy link to Plan' })).toHaveCount(1);
+  expect(await checkbox.evaluate((node) => node.isConnected)).toBe(true);
+  await task.click();
+  await expect(task).toBeChecked();
+  await expect(active).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => readFile(join(e2eServer.vaultDir, path), 'utf8'))
+    .toBe('# Plan\n\nIntro\n\nNext\n\n- [x] Review');
+});
+
 test('edits code literally, retains fence metadata, supports undo and restores highlighting', async ({ page, e2eServer }) => {
   const original = 'Before\n\n~~~~js info\nconst a = 1;\n~~~~  \n\nAfter';
   const root = await setup(page, original);

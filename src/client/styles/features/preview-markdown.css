@@ -1091,7 +1091,8 @@
 }
 
 .preview-content li > ul,
-.preview-content li > ol {
+.preview-content li > ol,
+.preview-content .task-list-item > div > :is(ul, ol) {
   margin-top: var(--space-1);
   margin-bottom: 0;
 }
@@ -1300,7 +1301,8 @@
   caret-color: currentColor;
 }
 
-.preview-content .tiptap[contenteditable="true"] li:not([data-loose]) > p {
+.preview-content .tiptap[contenteditable="true"] li:not([data-loose]) > p,
+.preview-content .tiptap[contenteditable="true"] li.task-list-item:not([data-loose]) > div > p {
   max-width: none;
   margin-bottom: 0;
 }
