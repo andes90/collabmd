@@ -1,4 +1,4 @@
-import { createHeadingSlug } from '../domain/markdown-headings.js';
+import { createHeadingSlug } from '../domain/heading-slug.js';
 import { createMarkdownStarter, normalizeVaultPathInput } from '../domain/vault-paths.js';
 import { resolveWikiTargetPath } from '../../domain/wiki-link-resolver.js';
 

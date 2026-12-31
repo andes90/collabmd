@@ -39,6 +39,10 @@ test('client build emits hashed entry assets and bundled preview runtimes', asyn
   await access(resolve(clientDistDir, mainStylesheetPath), fsConstants.R_OK);
   assert.match(indexHtml, /defer[^>]*src="\.\/app-config\.js"|src="\.\/app-config\.js"[^>]*defer/);
   assert.doesNotMatch(indexHtml, /markdown-it-[^"]+\.js/);
+  const shellImports = [...indexHtml.matchAll(/rel="modulepreload"[^>]+href="\.\/assets\/[^"]+\.js"/g)];
+  assert.ok(shellImports.length > 0 && shellImports.length <= 12,
+    `expected at most two batches of six shell imports, got ${shellImports.length}`);
+  assert.doesNotMatch(indexHtml, /assets\/(?:editor-session|webmcp-diagram-renderer|yaml-frontmatter)-[^"]+\.js/);
   assert.equal(
     [...indexHtml.matchAll(/href="\.\/assets\/[^"]+\.css"/g)].length,
     1,

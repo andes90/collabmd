@@ -14,7 +14,9 @@ export default defineConfig(({ command }) => ({
     reportCompressedSize: false,
     modulePreload: {
       polyfill: false,
-      resolveDependencies: (filename, deps) => {
+      resolveDependencies: (filename, deps, { hostId }) => {
+        // Fetch the shell's static imports alongside its entry script.
+        if (hostId === 'index.html') return deps;
         // Discover the editor's static imports together, only when an editor is requested.
         if (filename.includes('editor-session-')) return deps;
         if (!/excalidraw|drawio|export/i.test(filename)) {
@@ -44,6 +46,11 @@ export default defineConfig(({ command }) => ({
         index: resolve(clientAppRoot, 'index.html'),
       },
       output: {
+        // Avoid queuing dozens of tiny shared files on the workspace's critical path.
+        // Keep dependencies shared and let Rolldown cap duplication across entries.
+        codeSplitting: {
+          inlineChunks: { maxSize: 16 * 1024, exclude: /node_modules/ },
+        },
         assetFileNames: 'assets/[name]-[hash][extname]',
         chunkFileNames: 'assets/[name]-[hash].js',
         entryFileNames: 'assets/[name]-[hash].js',

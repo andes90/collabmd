@@ -1,15 +1,7 @@
 import markdownIt from 'markdown-it';
 import { extractYamlFrontmatter } from '../../domain/yaml-frontmatter.js';
 import { enableMarkdownDetails } from './markdown-details.js';
-
-export function createHeadingSlug(content = '') {
-  return String(content ?? '')
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '')
-    || 'section';
-}
+import { createHeadingSlug } from './heading-slug.js';
 
 function createHeadingId(baseId = '', headingIdCounts = new Map()) {
   const normalizedBaseId = String(baseId ?? '').trim() || 'section';

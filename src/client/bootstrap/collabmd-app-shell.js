@@ -3,7 +3,6 @@ import { PdfPreviewController } from '../application/pdf-preview-controller.js';
 import { isLargeMarkdownDocument } from '../application/preview-render-profile.js';
 import { PreviewRenderer } from '../application/preview-renderer.js';
 import { createPreviewEmbed, formatSelection } from '../application/app-shell/preview-editing.js';
-import { renderWebMcpDiagram } from '../application/webmcp-diagram-renderer.js';
 import { toggleQuickSwitcherInstance } from '../application/quick-switcher-loader.js';
 import { WorkspaceRouteController } from '../application/workspace-route-controller.js';
 import { WikiLinkFileController } from '../application/wiki-link-file-controller.js';
@@ -230,13 +229,15 @@ export class CollabMdAppShell {
           signal,
         });
       },
-      callTool: (name, input, options) => name === 'render_diagram'
-        ? renderWebMcpDiagram(input, {
-            callTool: callAgentTool,
-            getMermaid: () => this.previewRenderer.mermaidHydrator.ensureMermaid(),
-            signal: options?.signal,
-          })
-        : callAgentTool(name, input, options),
+      callTool: async (name, input, options) => {
+        if (name !== 'render_diagram') return callAgentTool(name, input, options);
+        const { renderWebMcpDiagram } = await import('../application/webmcp-diagram-renderer.js');
+        return renderWebMcpDiagram(input, {
+          callTool: callAgentTool,
+          getMermaid: () => this.previewRenderer.mermaidHydrator.ensureMermaid(),
+          signal: options?.signal,
+        });
+      },
       getActiveContext: async () => {
         const activePath = this.currentFilePath;
         const session = this.session;
