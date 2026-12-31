@@ -7,16 +7,23 @@ export function captureReadingPosition(container) {
   if (!container?.scrollTop || !container.closest('[data-view="preview"]')) return null;
   const top = container.getBoundingClientRect().top;
   const host = container.querySelector('[data-preview-render-host="true"]');
-  for (const block of host?.children ?? []) {
-    const rect = block.getBoundingClientRect();
-    if (rect.bottom > top) {
-      return () => {
-        // WebKit truncates fractional offsets, which accumulates drift on repeated resizes.
-        if (block.isConnected) container.scrollTop = Math.round(container.scrollTop + block.getBoundingClientRect().top - rect.top);
-      };
-    }
+  if (!host) return null;
+  // Top-level Markdown blocks flow vertically. Folded sections have no layout box.
+  const blocks = host.querySelectorAll(':scope > :not([hidden])');
+  let lo = 0;
+  let hi = blocks.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (blocks[mid].getBoundingClientRect().bottom <= top) lo = mid + 1;
+    else hi = mid;
   }
-  return null;
+  const block = blocks[lo];
+  if (!block) return null;
+  const before = block.getBoundingClientRect().top;
+  return () => {
+    // WebKit truncates fractional offsets, which accumulates drift on repeated resizes.
+    if (block.isConnected) container.scrollTop = Math.round(container.scrollTop + block.getBoundingClientRect().top - before);
+  };
 }
 
 function initializePreviewWidth(layout, container, preferences, mobile) {

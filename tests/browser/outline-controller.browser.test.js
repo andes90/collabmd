@@ -1,6 +1,7 @@
 import { expect, it, onTestFinished } from 'vitest';
 
 import { OutlineController } from '../../src/client/presentation/outline-controller.js';
+import { captureReadingPosition } from '../../src/client/presentation/preview-panels.js';
 
 function openOutline() {
   const root = document.createElement('div');
@@ -27,6 +28,33 @@ function openOutline() {
     (item) => item.dataset.target);
   return { active, host, outline };
 }
+
+it('anchors a reflow to the first visible block past folded content with few layout reads', () => {
+  const { host, outline } = openOutline();
+  const container = outline.previewContainer;
+  container.dataset.view = 'preview';
+  container.style.cssText = 'height: 100px; overflow: auto; overflow-anchor: none';
+  container.scrollTop = 300;
+  const initial = container.scrollTop;
+  container.getBoundingClientRect = () => ({ top: 100 });
+  let reads = 0;
+  let shift = 0;
+  outline.headings.forEach((heading, i) => {
+    heading.hidden = i >= 64 && i < 90;
+    heading.getBoundingClientRect = () => {
+      reads++;
+      const top = i * 10 - 1100 + (i === 120 ? shift : 0);
+      return heading.hidden ? { top: 0, bottom: 0 } : { top, bottom: top + 10 };
+    };
+  });
+  const restore = captureReadingPosition(container);
+  shift = 12;
+  restore();
+  expect(container.scrollTop).toBe(initial + 12);
+  expect(reads).toBeLessThanOrEqual(10);
+  host.replaceChildren();
+  expect(captureReadingPosition(container)).toBeNull();
+});
 
 it('tracks live heading positions without measuring the entire preceding document', () => {
   const { active, outline } = openOutline();
