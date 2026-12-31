@@ -251,7 +251,9 @@ export class ScrollSyncController {
     }
 
     if (!this.largeDocumentMode) {
-      if (!this.previewBlocks) {
+      // At the top, editor-to-preview sync already knows the target offset.
+      // Let the first scroll that needs line mapping build it on demand.
+      if (!this.previewBlocks && (this.lastInteractionSource !== 'editor' || !isNearTopOfScrollRange(this.editorScroller))) {
         this.previewBlocks = this.buildPreviewBlocks();
       }
 

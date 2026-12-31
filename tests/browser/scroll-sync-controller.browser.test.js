@@ -173,6 +173,29 @@ it('keeps the pane receiving input in control after delayed layout scrolling', a
   }
 });
 
+it('defers top-of-note measurements until scrolling needs a line mapping', () => {
+  const preview = document.createElement('div');
+  preview.innerHTML = '<p data-source-line="1">First</p><p data-source-line="3">Second</p>';
+  const controller = new ScrollSyncController({ previewContainer: preview, previewElement: preview });
+  controller.attachEditorScroller(document.createElement('div'));
+  const measure = vi.spyOn(controller, 'buildPreviewBlocks');
+  const onReady = vi.fn();
+  try {
+    controller.warmPreviewBlocks({ onReady });
+    expect(onReady).toHaveBeenCalledOnce();
+    expect(controller.getPreviewScrollTopForEditorLine()).toBe(0);
+    expect(measure).not.toHaveBeenCalled();
+    controller.getEditorLineNumberForPreviewScroll();
+    expect(measure).toHaveBeenCalledOnce();
+    controller.invalidatePreviewBlocks();
+    controller.lastInteractionSource = 'preview';
+    controller.warmPreviewBlocks();
+    expect(measure).toHaveBeenCalledTimes(2);
+  } finally {
+    controller.destroy();
+  }
+});
+
 it('maps Markdown blocks without treating SVG source lines as document lines', () => {
   const preview = document.createElement('div');
   preview.innerHTML = `
