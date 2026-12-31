@@ -11,26 +11,6 @@ const EMBEDDED_IMAGE_PATTERN = /^data:image\/(?:png|jpeg|gif|webp|svg\+xml);base
 const DOCX_MATH_KEY_PATTERN = /^COLLABMD-MATH-\d+$/;
 const DOCX_EXPORTER_CREATOR = 'CollabMD';
 
-function validateEmbeddedImages(html) {
-  let name = '';
-  const parser = new Parser({
-    onopentagname(tagName) {
-      name = tagName;
-    },
-    onattribute(attribute, value) {
-      // Inspect duplicates too: the converter preserves attribute case.
-      const isImageReference = attribute === 'src'
-        || ((name === 'image' || name === 'use') && (attribute === 'href' || attribute === 'xlink:href'));
-      if (isImageReference && !EMBEDDED_IMAGE_PATTERN.test(value) && !(name === 'use' && value.startsWith('#'))) {
-        const error = new Error('DOCX images must be embedded data URLs');
-        error.statusCode = 400;
-        throw error;
-      }
-    },
-  }, { decodeEntities: true });
-  parser.end(html);
-}
-
 function normalizeDocxBuffer(result) {
   if (Buffer.isBuffer(result)) {
     return result;
@@ -47,11 +27,25 @@ function normalizeDocxBuffer(result) {
   throw new Error('DOCX exporter returned an unsupported payload');
 }
 
-function collectDocxMath(html) {
+function inspectDocxHtml(html) {
   // Current clients send a preview image. Older clients send a text marker.
   const equations = [];
   let current = null;
+  let tag = '';
   const parser = new Parser({
+    onopentagname(tagName) {
+      tag = tagName;
+    },
+    onattribute(attribute, value) {
+      // Inspect duplicates too: the converter preserves attribute case.
+      const isImageReference = attribute === 'src'
+        || ((tag === 'image' || tag === 'use') && (attribute === 'href' || attribute === 'xlink:href'));
+      if (isImageReference && !EMBEDDED_IMAGE_PATTERN.test(value) && !(tag === 'use' && value.startsWith('#'))) {
+        const error = new Error('DOCX images must be embedded data URLs');
+        error.statusCode = 400;
+        throw error;
+      }
+    },
     onopentag(name, attribs = {}) {
       if (current || (name !== 'span' && name !== 'img')) {
         return;
@@ -92,7 +86,7 @@ function collectDocxMath(html) {
       current = null;
     },
   }, { decodeEntities: true });
-  parser.end(String(html ?? ''));
+  parser.end(html);
   return equations;
 }
 
@@ -165,7 +159,7 @@ export async function renderDocx({
   title = '',
 } = {}) {
   const content = String(html ?? '');
-  validateEmbeddedImages(content);
+  const equations = inspectDocxHtml(content);
   // The 1.25 ESM entry imports isTag, removed in domutils 4. The CommonJS
   // entry only needs it for optional stylesheet processing, which we leave off.
   const converter = converterRequire('@turbodocx/html-to-docx');
@@ -174,7 +168,7 @@ export async function renderDocx({
     font: 'Arial',
     footer: false,
     pageNumber: false,
-    // Avoid a second HTML/CSS preprocessing pass after validation.
+    // The converter bundles its own minifier. Never rewrite validated HTML.
     preprocessing: { skipHTMLMinify: true },
     table: {
       row: {
@@ -185,7 +179,6 @@ export async function renderDocx({
   });
 
   const docxBuffer = normalizeDocxBuffer(result);
-  const equations = collectDocxMath(content);
   if (equations.length === 0) {
     return docxBuffer;
   }

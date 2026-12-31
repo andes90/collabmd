@@ -59,6 +59,16 @@ test('DOCX preserves text, links and embedded images without fetching CSS import
   assert.equal(requests, 0);
 });
 
+test('DOCX skips HTML minification and preserves literal spacing and escaped markup', async () => {
+  const result = await renderDocx({
+    html: '<p>Read   this &amp; that</p><p>&lt;% example %&gt;</p>',
+  });
+  const zip = await JSZip.loadAsync(result);
+  const xml = await zip.file('word/document.xml').async('string');
+  assert.ok(xml.includes('Read   this &amp; that'));
+  assert.ok(xml.includes('&lt;% example %&gt;'));
+});
+
 test('DOCX preserves inline formatting without applying embedded stylesheets', async () => {
   const result = await renderDocx({
     html: '<html><head><style>.note { color: #cc0000 !important }</style></head>'
