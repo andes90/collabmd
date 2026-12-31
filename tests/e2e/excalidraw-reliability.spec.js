@@ -1,4 +1,4 @@
-import { writeFile } from 'node:fs/promises';
+import { readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
@@ -365,6 +365,69 @@ test('@excalidraw-smoke presents Excalidraw frames as keyboard-navigable slides'
   } finally {
     await context.close();
   }
+});
+
+test('Excalidraw leaves restored indexes unsaved until an actual edit', async ({ page, e2eServer }) => {
+  const filePath = 'unindexed.excalidraw';
+  const shape = createElement('original');
+  delete shape.index;
+  const content = JSON.stringify(createScene([shape]), null, 2) + '\n';
+  await writeVaultFileAndResetCollab(page, { path: filePath, content });
+  await page.goto(`/?test=1#file=${filePath}`);
+  const frame = await waitForExcalidrawFrameHarness(page);
+  await waitForAuthority(frame);
+  await frame.evaluate(() => window.__COLLABMD_EXCALIDRAW_TEST__.selectElement('original'));
+  await page.locator('#fileTree .file-tree-item', { hasText: 'README' }).first().click();
+  await expect(page.locator('#previewContent h1')).toHaveText('My Vault');
+  expect(await readFile(join(e2eServer.vaultDir, filePath), 'utf8')).toBe(content);
+
+  await openDirectEditor(page, filePath);
+  await waitForAuthority(page);
+  await page.getByTestId('toolbar-rectangle').click();
+  await page.mouse.move(400, 300);
+  await page.mouse.down();
+  await page.mouse.move(500, 400, { steps: 4 });
+  await page.mouse.up();
+  await expect.poll(async () => (await readDurableScene(page, filePath)).elements.length).toBe(2);
+});
+
+test('Excalidraw syncs while the runtime loads and mounts the latest scene', async ({ page, browser }) => {
+  const filePath = 'slow-runtime.e2e.excalidraw';
+  await prepareFile(page, filePath);
+  const peer = await browser.newPage();
+  const gate = Promise.withResolvers();
+  await page.route('**/assets/excalidraw-runtime-*.js', async (route) => {
+    await gate.promise;
+    await route.continue();
+  });
+  try {
+    await page.goto(`/excalidraw-editor.html?file=${filePath}&test=1`, { waitUntil: 'commit' });
+    await page.waitForFunction(() => window.__COLLABMD_EXCALIDRAW_TEST__?.getAuthorityState() === 'authoritative');
+    await expect(page.locator('#loadingState')).toBeVisible();
+    await openDirectEditor(peer, filePath);
+    await waitForAuthority(peer);
+    await setScene(peer, createScene([createElement('during-load')]));
+    await expect.poll(async () => (await getScene(page)).elements.map(({ id }) => id)).toEqual(['during-load']);
+    gate.resolve();
+    await waitForExcalidrawTestHarness(page);
+    await waitForIds(page, ['during-load']);
+  } finally {
+    gate.resolve();
+    await peer.close();
+  }
+});
+
+test('a stalled first sync shows a read-only diagram and lets the user leave', async ({ page }) => {
+  const filePath = 'stalled.e2e.excalidraw';
+  await prepareFile(page, filePath, createScene([createElement('saved')]));
+  await page.routeWebSocket(/stalled\.e2e\.excalidraw/, () => {});
+  await page.goto(`/?test=1#file=${filePath}`);
+  const frame = await waitForExcalidrawFrameHarness(page);
+  await waitForIds(frame, ['saved']);
+  expect(await frame.evaluate(() => window.__COLLABMD_EXCALIDRAW_TEST__.getAuthorityState())).toBe('fallback-readonly');
+  expect(await frame.evaluate(() => window.__COLLABMD_EXCALIDRAW_TEST__.isViewMode())).toBe(true);
+  await page.locator('#fileTree .file-tree-item', { hasText: 'README' }).first().click();
+  await expect(page.locator('#previewContent h1')).toHaveText('My Vault', { timeout: 5000 });
 });
 
 test('@excalidraw-smoke fallback, reconnect, and durable convergence obey authority', async ({ browser }, testInfo) => {

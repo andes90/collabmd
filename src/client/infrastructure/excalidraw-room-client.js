@@ -36,7 +36,9 @@ import { CommentThreadStore } from './comment-thread-store.js';
 import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 const DEFAULT_SAVE_THROTTLE_MS = 48;
-const DEFAULT_SYNC_TIMEOUT_MS = 4000;
+// Give healthy live rooms a head start before requesting a read-only copy.
+const DEFAULT_SYNC_TIMEOUT_MS = 300;
+const SYNC_ERROR_GRACE_MS = 4000;
 const DEFAULT_AGENT_FLUSH_TIMEOUT_MS = 1000;
 
 export const EXCALIDRAW_ROOM_CONNECTION_STATE = Object.freeze({
@@ -172,6 +174,7 @@ export class ExcalidrawRoomClient {
     this.handleProviderSync = null;
     this.handleProviderStatus = null;
     this.lastSceneJson = '';
+    this.hydratedScene = null;
     this.lastReplaceGeneration = null;
     this.sceneSyncTimer = null;
     this.sceneSyncDueAt = 0;
@@ -225,7 +228,7 @@ export class ExcalidrawRoomClient {
         return;
       }
 
-      this.lastSceneJson = JSON.stringify(parseSceneJson(remoteJson));
+      this.lastSceneJson = remoteJson;
       this.onRemoteSceneJson(this.lastSceneJson, { authoritative });
     };
   }
@@ -409,6 +412,9 @@ export class ExcalidrawRoomClient {
     this.awareness.on('change', this.handleAwarenessChange);
 
     this.handleProviderSync = (isSynced) => {
+      // connectInternal consumes the first snapshot. Only subsequent syncs
+      // need to replay a remote change into an existing editor.
+      if (!this.structuredObserversAttached) return;
       if (!isSynced) {
         this.setConnectionState(
           this.hasAuthoritativeSync
@@ -442,12 +448,17 @@ export class ExcalidrawRoomClient {
     };
     this.provider.on('status', this.handleProviderStatus);
 
-    const didInitialSyncFinish = await this.waitForSync(this.provider, this.syncTimeoutMs);
+    const provider = this.provider;
+    let savedScene;
+    const readSavedScene = () => (savedScene ??= this.loadSceneFromApi({ createIfMissing: false }));
+    await this.waitForInitialScene(provider, readSavedScene);
+    if (this.provider !== provider) return null;
 
     let initialJson = this.getStructuredSceneJson();
     let usedApiFallback = false;
     if (!initialJson) {
-      const sceneFromApi = await this.loadSceneFromApi({ createIfMissing: false });
+      const sceneFromApi = await readSavedScene();
+      if (this.provider !== provider) return null;
       const syncedJson = this.getStructuredSceneJson();
       if (syncedJson) {
         initialJson = syncedJson;
@@ -461,13 +472,15 @@ export class ExcalidrawRoomClient {
       initialJson = JSON.stringify(createEmptyScene());
     }
 
-    this.lastSceneJson = JSON.stringify(parseSceneJson(initialJson));
-    if (didInitialSyncFinish || this.provider?.synced) {
+    // The room codec and API fallback both return normalized scenes.
+    const structured = isExcalidrawRoomDocStructured(this.ydoc);
+    this.lastSceneJson = initialJson;
+    if (provider.synced) {
       this.markAuthoritative();
     } else {
       this.setConnectionState(EXCALIDRAW_ROOM_CONNECTION_STATE.FALLBACK_READONLY);
     }
-    if (!usedApiFallback && this.canWriteToRoom && !isExcalidrawRoomDocStructured(this.ydoc)) {
+    if (!usedApiFallback && this.canWriteToRoom && !structured) {
       this.ydoc.transact(() => {
         this.replaceStructuredSceneWithinTransaction(this.lastSceneJson);
       }, 'excalidraw-legacy-migrate');
@@ -491,7 +504,12 @@ export class ExcalidrawRoomClient {
         origin: 'excalidraw-api-fallback',
       });
     }
-    this.handleStructuredSceneUpdate();
+    if (structured) {
+      this.lastReplaceGeneration = readExcalidrawReplaceGeneration(this.ydoc);
+    } else {
+      // Legacy migration or fallback seeding can change the room representation.
+      this.handleStructuredSceneUpdate();
+    }
     this.handleAwarenessChange();
 
     return parseSceneJson(this.lastSceneJson);
@@ -544,43 +562,43 @@ export class ExcalidrawRoomClient {
     }
   }
 
-  waitForSync(providerInstance, timeoutMs = DEFAULT_SYNC_TIMEOUT_MS) {
-    if (providerInstance.synced) {
-      return Promise.resolve(true);
+  async waitForInitialScene(provider, readSavedScene) {
+    if (provider.synced) return;
+
+    // Keep listening during the HTTP read. A slow fallback must not hold up
+    // a live snapshot, and a failed speculative read still gives sync time.
+    let timer;
+    let handleSync;
+    try {
+      await new Promise((resolve) => {
+        handleSync = (synced) => {
+          if (synced) resolve();
+        };
+        provider.on('sync', handleSync);
+        timer = this.setTimeoutFn(() => {
+          if (this.provider !== provider || isExcalidrawRoomDocStructured(this.ydoc)) {
+            resolve();
+            return;
+          }
+          readSavedScene().then(resolve, () => {
+            if (!provider.synced && this.provider === provider) {
+              timer = this.setTimeoutFn(resolve, Math.max(0, SYNC_ERROR_GRACE_MS - this.syncTimeoutMs));
+            } else {
+              resolve();
+            }
+          });
+        }, this.syncTimeoutMs);
+      });
+    } finally {
+      this.clearTimeoutFn(timer);
+      provider.off('sync', handleSync);
     }
-
-    return new Promise((resolve) => {
-      let settled = false;
-
-      const handleSync = (isSynced) => {
-        if (!isSynced || settled) {
-          return;
-        }
-
-        settled = true;
-        this.clearTimeoutFn(timer);
-        providerInstance.off('sync', handleSync);
-        resolve(true);
-      };
-
-      const timer = this.setTimeoutFn(() => {
-        if (settled) {
-          return;
-        }
-
-        settled = true;
-        providerInstance.off('sync', handleSync);
-        resolve(false);
-      }, timeoutMs);
-
-      providerInstance.on('sync', handleSync);
-    });
   }
 
   markAuthoritative() {
     this.hasAuthoritativeSync = true;
     this.setConnectionState(EXCALIDRAW_ROOM_CONNECTION_STATE.AUTHORITATIVE);
-    if (!this.getStructuredSceneJson() && this.lastSceneJson) {
+    if (this.lastSceneJson && !isExcalidrawRoomDocStructured(this.ydoc) && !this.getStructuredSceneJson()) {
       this.commitSceneJson(this.lastSceneJson, {
         origin: 'excalidraw-authoritative-seed',
       });
@@ -672,6 +690,30 @@ export class ExcalidrawRoomClient {
     };
   }
 
+  rememberHydratedScene(elements, appState, files) {
+    // Excalidraw fills in missing indexes, repairs bindings and normalizes
+    // grid size on mount. Those changes are not edits to the saved diagram.
+    this.hydratedScene = {
+      versions: elements.map(({ id, version, versionNonce }) => ({ id, version, versionNonce })),
+      gridSize: appState.gridSize,
+      viewBackgroundColor: appState.viewBackgroundColor,
+      files: { ...files },
+    };
+  }
+
+  matchesHydratedScene(elements, appState, files) {
+    const initial = this.hydratedScene;
+    return initial
+      && initial.gridSize === appState.gridSize
+      && initial.viewBackgroundColor === appState.viewBackgroundColor
+      && initial.versions.length === elements.length
+      && initial.versions.every(({ id, version, versionNonce }, i) => (
+        id === elements[i].id && version === elements[i].version && versionNonce === elements[i].versionNonce
+      ))
+      && Object.keys(initial.files).length === Object.keys(files).length
+      && Object.entries(initial.files).every(([id, file]) => areExcalidrawFilesEqual(file, files[id]));
+  }
+
   scheduleSceneSync(elements, appState, files) {
     if (!this.canWriteToRoom || this.isApplyingSharedSnapshot()) {
       return false;
@@ -723,6 +765,12 @@ export class ExcalidrawRoomClient {
       files,
     } = this.pendingSceneSyncPayload;
     this.pendingSceneSyncPayload = null;
+
+    if (this.matchesHydratedScene(elements, appState, files)) {
+      this.settleLocalFlushWaiters('flushed');
+      return false;
+    }
+    this.hydratedScene = null;
 
     const {
       hasChanges,
@@ -883,6 +931,7 @@ export class ExcalidrawRoomClient {
 
   disconnect() {
     this.flushSceneSync();
+    this.hydratedScene = null;
     this.flushTransport?.dispose();
     this.flushTransport = null;
     this.setConnectionState(EXCALIDRAW_ROOM_CONNECTION_STATE.DISCONNECTING);

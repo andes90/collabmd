@@ -282,6 +282,43 @@ test('ExcalidrawRoomClient creates, replies to, and resolves diagram comment thr
   client.disconnect();
 });
 
+test('a live initial sync reads the scene once and wins over a pending file read', async (t) => {
+  const provider = createFakeProvider();
+  provider.synced = false;
+  const ydoc = new Y.Doc();
+  const pending = Promise.withResolvers();
+  const changes = [];
+  let startFallback;
+  const client = new ExcalidrawRoomClient({
+    filePath: 'diagram.excalidraw',
+    onRemoteSceneJson: (json) => changes.push(json),
+    resolveWsBaseUrlFn: () => 'ws://localhost:3000',
+    setTimeoutFn: (callback, delay) => {
+      assert.ok(delay <= 500);
+      startFallback = callback;
+    },
+    vaultClient: { readFile: t.mock.fn(() => pending.promise) },
+    websocketProviderFactory: () => provider,
+    ydocFactory: () => ydoc,
+  });
+  const read = t.mock.method(client, 'getStructuredSceneJson');
+  const connected = client.connect();
+  assert.equal(client.vaultClient.readFile.mock.callCount(), 0);
+  startFallback();
+  assert.equal(client.vaultClient.readFile.mock.callCount(), 1);
+  replaceExcalidrawRoomScene(ydoc, JSON.parse(createScene('live')));
+  provider.emit('sync', true);
+  const scene = await connected;
+  assert.equal(scene.elements[0].id, 'live');
+  assert.equal(read.mock.callCount(), 1);
+  assert.deepEqual(changes, []);
+  pending.resolve({ content: createScene('stale') });
+  await pending.promise;
+  assert.deepEqual(parseElements(client.getLastSceneJson()), ['live']);
+  assert.equal(client.canWriteToRoom, true);
+  client.disconnect();
+});
+
 test('ExcalidrawRoomClient rejects fallback writes before authoritative sync', async () => {
   const provider = createFakeProvider();
   provider.synced = false;

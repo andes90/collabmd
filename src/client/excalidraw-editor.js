@@ -1,14 +1,4 @@
 import React from 'react';
-import { createRoot } from 'react-dom/client';
-import {
-  CaptureUpdateAction,
-  Excalidraw,
-  reconcileElements,
-  restoreAppState,
-  restoreElements,
-  sceneCoordsToViewportCoords,
-} from '@excalidraw/excalidraw';
-import { getElementBounds } from '@excalidraw/element';
 import '@excalidraw/excalidraw/index.css';
 
 import { createEditableContentRevision } from '../domain/editable-content-revision.js';
@@ -38,7 +28,6 @@ import {
   formatAnchorLabel,
   getLatestMessage,
 } from './presentation/comment-ui/comment-ui-shared.js';
-import { DiagramCommentOverviewThreadItem } from './presentation/comment-ui/diagram-comment-overview-thread-item.js';
 import {
   buildReconciledExcalidrawSceneUpdate,
   hasActiveExcalidrawInteraction,
@@ -60,6 +49,20 @@ import {
 } from './infrastructure/excalidraw-room-client.js';
 import { vaultApiClient } from './infrastructure/vault-api-client.js';
 
+const DiagramCommentOverviewThreadItem = React.lazy(async () => {
+  try {
+    const { DiagramCommentOverviewThreadItem: Item } = await import('./presentation/comment-ui/diagram-comment-overview-thread-item.js');
+    return { default: Item };
+  } catch {
+    // A failed formatting download must not unmount the drawing or its room.
+    return { default: ({ model, onOpen }) => React.createElement('button', {
+      className: 'comment-overview-thread comments-drawer-item',
+      onClick: onOpen,
+      type: 'button',
+    }, model.previewBody || model.lineLabel) };
+  }
+});
+
 const params = new URLSearchParams(window.location.search);
 const allowTestOptions = ['development', 'test'].includes(getClientRuntimeConfig().environment);
 const isTestMode = allowTestOptions && params.get('test') === '1';
@@ -75,6 +78,7 @@ const currentDocument = {
   filePath: params.get('file') || '',
   mode: normalizeDocumentMode(params.get('mode')),
 };
+let runtime;
 let excalidrawAPI = null;
 let currentTheme = params.get('theme') || 'dark';
 let localAwarenessUser = resolveLocalAwarenessUser({
@@ -310,7 +314,7 @@ function getDiagramCommentMarkerPosition(thread, api = getMountedExcalidrawAPI()
     ?.find((candidate) => candidate.id === thread.elementId && !candidate.isDeleted);
   if (element) {
     try {
-      const bounds = getElementBounds(element, api.getSceneElementsMapIncludingDeleted?.());
+      const bounds = runtime.getElementBounds(element, api.getSceneElementsMapIncludingDeleted?.());
       scenePoint = {
         x: bounds[2],
         y: bounds[1],
@@ -331,7 +335,7 @@ function getDiagramCommentMarkerPosition(thread, api = getMountedExcalidrawAPI()
     return null;
   }
 
-  return sceneCoordsToViewportCoords(
+  return runtime.sceneCoordsToViewportCoords(
     { sceneX: x, sceneY: y },
     {
       offsetLeft: Number.isFinite(appState.offsetLeft) ? appState.offsetLeft : 0,
@@ -372,7 +376,7 @@ function focusDiagramElement(elementId, elementType = 'element') {
     appState: {
       selectedElementIds: Object.fromEntries(elements.map((element) => [element.id, true])),
     },
-    captureUpdate: CaptureUpdateAction.NEVER,
+    captureUpdate: runtime.CaptureUpdateAction.NEVER,
   });
 
   if (typeof api.setViewport !== 'function') {
@@ -477,7 +481,7 @@ function buildExcalidrawProps({ initialData, renderTopRightUI, viewModeEnabled }
   const props = {
     onMount: handleEditorMount,
     onInitialize: (api) => {
-      initializeEditor(api);
+      initializeEditor(api, initialData);
     },
     onUnmount: () => {
       clearEditorApiStateBindings();
@@ -619,7 +623,7 @@ const DiagramCommentsExcalidraw = React.memo(function DiagramCommentsExcalidraw(
     [],
   );
 
-  return React.createElement(Excalidraw, {
+  return React.createElement(runtime.Excalidraw, {
     key: `editor-${renderKey}`,
     ...buildExcalidrawProps({ initialData, renderTopRightUI, viewModeEnabled }),
   });
@@ -946,8 +950,9 @@ function DiagramCommentsEditor({ apiId = '', canWrite = false, focusRequest = nu
       ? renderComposer()
       : activeThread
         ? renderThread()
-          : threads.length > 0
-          ? threads.map((thread) => renderDiagramCommentOverviewThread(thread, activeThreadId, openThread))
+        : threads.length > 0
+          ? React.createElement(React.Suspense, { fallback: 'Loading comments…' },
+            threads.map((thread) => renderDiagramCommentOverviewThread(thread, activeThreadId, openThread)))
           : React.createElement('div', {
             className: 'comments-drawer-empty ui-empty-state ui-empty-state--compact',
           }, [
@@ -1335,7 +1340,7 @@ if (isTestMode) {
         appState: {
           selectedElementIds: { [elementId]: true },
         },
-        captureUpdate: CaptureUpdateAction.NEVER,
+        captureUpdate: runtime.CaptureUpdateAction.NEVER,
       });
       return true;
     },
@@ -1352,7 +1357,7 @@ if (isTestMode) {
     reconnectTransport: () => roomClient?.provider?.connect?.(),
     setScene: (scene) => {
       applyLocalScene(normalizeScene(scene), {
-        captureUpdate: CaptureUpdateAction.IMMEDIATELY,
+        captureUpdate: runtime.CaptureUpdateAction.IMMEDIATELY,
       });
     },
     setViewport: (viewport) => {
@@ -1370,7 +1375,7 @@ if (isTestMode) {
             ? { value: viewport.zoom }
             : currentAppState.zoom,
         },
-        captureUpdate: CaptureUpdateAction.NEVER,
+        captureUpdate: runtime.CaptureUpdateAction.NEVER,
       });
     },
     undoShared: () => triggerNativeHistory('undo'),
@@ -1392,7 +1397,7 @@ function applyCollaborators(collaborators) {
     lastRenderedCollaboratorsSignature = renderSignature;
     api.updateScene({
       collaborators: renderableCollaborators,
-      captureUpdate: CaptureUpdateAction.NEVER,
+      captureUpdate: runtime.CaptureUpdateAction.NEVER,
     });
   }
 
@@ -1438,12 +1443,10 @@ function flushPendingRemoteScene() {
   return true;
 }
 
-function applySceneFromJson(rawJson, {
+function applySceneFromJson(normalizedJson, {
   authoritative = false,
   force = false,
 } = {}) {
-  const scene = parseSceneJson(rawJson);
-  const normalizedJson = JSON.stringify(scene);
   if (!force && normalizedJson === appliedSceneJson && !pendingRemoteSceneJson) {
     return;
   }
@@ -1468,7 +1471,7 @@ function applySceneFromJson(rawJson, {
 
   setPendingRemoteSceneJson('');
   pendingRemoteSceneAuthoritative = false;
-  updateApiScene(scene, { authoritative });
+  updateApiScene(parseSceneJson(normalizedJson), { authoritative });
 }
 
 function releaseViewportBroadcastSuppressionAfterPaint() {
@@ -1501,9 +1504,9 @@ function buildApiSceneUpdate(scene, {
     currentAppState,
     currentElements,
     documentViewState: getDocumentViewState(),
-    reconcileElementsFn: reconcileElements,
-    restoreAppStateFn: restoreAppState,
-    restoreElementsFn: restoreElements,
+    reconcileElementsFn: runtime.reconcileElements,
+    restoreAppStateFn: runtime.restoreAppState,
+    restoreElementsFn: runtime.restoreElements,
     scene,
     theme: currentTheme,
   });
@@ -1549,7 +1552,7 @@ function requestEditorRemount(scene) {
 function applySceneToMountedApi(scene, {
   appStateOverrides = {},
   authoritative = false,
-  captureUpdate = CaptureUpdateAction.NEVER,
+  captureUpdate = runtime.CaptureUpdateAction.NEVER,
   trackedSharedSnapshot = false,
 } = {}) {
   const api = getMountedExcalidrawAPI();
@@ -1596,7 +1599,7 @@ function applySceneToMountedApi(scene, {
 function updateApiScene(scene, {
   appStateOverrides = {},
   authoritative = false,
-  captureUpdate = CaptureUpdateAction.NEVER,
+  captureUpdate = runtime.CaptureUpdateAction.NEVER,
   trackedSharedSnapshot = true,
 } = {}) {
   applySceneToMountedApi(scene, {
@@ -1608,7 +1611,7 @@ function updateApiScene(scene, {
 }
 
 function applyLocalScene(scene, {
-  captureUpdate = CaptureUpdateAction.IMMEDIATELY,
+  captureUpdate = runtime.CaptureUpdateAction.IMMEDIATELY,
 } = {}) {
   const normalizedScene = normalizeScene(scene);
   const normalizedJson = JSON.stringify(normalizedScene);
@@ -1758,7 +1761,7 @@ function applyFollowedViewport(collaborators = activeCollaborators, { force = fa
       scrollY: viewport.scrollY,
       zoom: { value: viewport.zoom },
     },
-    captureUpdate: CaptureUpdateAction.NEVER,
+    captureUpdate: runtime.CaptureUpdateAction.NEVER,
   });
   releaseViewportBroadcastSuppressionAfterPaint();
 }
@@ -1773,7 +1776,7 @@ function applyHostFollowRequest(peerId) {
   if (!peerId) {
     api.updateScene({
       appState: { userToFollow: null },
-      captureUpdate: CaptureUpdateAction.NEVER,
+      captureUpdate: runtime.CaptureUpdateAction.NEVER,
     });
     setFollowedSocket(null, { force: true });
     pendingHostFollowPeerId = null;
@@ -1792,7 +1795,7 @@ function applyHostFollowRequest(peerId) {
         username: collaborator.username || '',
       },
     },
-    captureUpdate: CaptureUpdateAction.NEVER,
+    captureUpdate: runtime.CaptureUpdateAction.NEVER,
   });
   setFollowedSocket(collaborator.socketId, { force: true });
   pendingHostFollowPeerId = null;
@@ -1902,7 +1905,7 @@ function waitForAppliedSceneRevision(revision, { afterRevision = '', maxWaitMs =
 
 async function prepareRealtimeRoomDisconnect() {
   const client = roomClient;
-  if (!client) return true;
+  if (!client?.hasAuthoritativeSync) return true;
   const result = await client.waitForPendingWrites();
   return client === roomClient && result.status === 'acknowledged';
 }
@@ -1927,13 +1930,25 @@ async function resolvePendingDisconnectRequests() {
 async function connectDocumentClient(filePath) {
   const { client, generation } = createRoomClient(filePath);
   roomClient = client;
-  const scene = await client.connect({ initialUser: localAwarenessUser });
+  // Start live sync while the drawing library loads. Keep edits disabled until
+  // both finish and the room grants write authority.
+  const [scene, editor] = await Promise.all([
+    client.connect({ initialUser: localAwarenessUser }),
+    import('./excalidraw-runtime.js'),
+  ]);
 
   if (generation !== roomClientGeneration || roomClient !== client) {
     client.disconnect();
     return null;
   }
 
+  runtime = editor;
+  if (pendingRemoteSceneJson) {
+    const latest = parseSceneJson(pendingRemoteSceneJson);
+    setPendingRemoteSceneJson('');
+    pendingRemoteSceneAuthoritative = false;
+    return latest;
+  }
   return scene;
 }
 
@@ -1968,7 +1983,7 @@ window.addEventListener('message', (event) => {
     if (api) {
       api.updateScene({
         appState: { theme: currentTheme },
-        captureUpdate: CaptureUpdateAction.NEVER,
+        captureUpdate: runtime.CaptureUpdateAction.NEVER,
       });
     }
     renderExcalidrawApp();
@@ -2082,7 +2097,7 @@ function scheduleSyncToRoom(elements, appState, files) {
   }
 }
 
-function initializeEditor(api) {
+function initializeEditor(api, initialData) {
   excalidrawAPI = api;
   apiStateCleanupCallbacks.forEach((cleanup) => cleanup());
   apiStateCleanupCallbacks = [];
@@ -2116,22 +2131,25 @@ function initializeEditor(api) {
 
   const sceneJson = pendingRemoteSceneJson || roomClient?.getLastSceneJson?.() || '';
   const authoritative = pendingRemoteSceneAuthoritative;
-  const initialScene = parseSceneJson(sceneJson);
+  // Excalidraw has already restored initialData by onInitialize. Only reconcile
+  // if a newer snapshot arrived during mount or the initial props were lost.
+  const needsUpdate = !initialData || pendingRemoteSceneJson;
   setPendingRemoteSceneJson('');
   pendingRemoteSceneAuthoritative = false;
-  setAppliedSceneJson(JSON.stringify(initialScene));
-  updateApiScene(initialScene, { authoritative });
+  setAppliedSceneJson(sceneJson);
+  if (needsUpdate) updateApiScene(parseSceneJson(sceneJson), { authoritative });
 
   if (pendingCollaborators) {
     const renderableCollaborators = buildRenderableCollaboratorsMap(pendingCollaborators);
     lastRenderedCollaboratorsSignature = getCollaboratorsRenderSignature(renderableCollaborators);
     api.updateScene({
       collaborators: renderableCollaborators,
-      captureUpdate: CaptureUpdateAction.NEVER,
+      captureUpdate: runtime.CaptureUpdateAction.NEVER,
     });
     pendingCollaborators = null;
   }
 
+  roomClient?.rememberHydratedScene(api.getSceneElementsIncludingDeleted(), api.getAppState(), api.getFiles());
   collabReady = true;
   syncLocalViewportToRoom();
   onRoomTextUpdate();
@@ -2164,9 +2182,10 @@ async function init() {
     const initialData = sceneToInitialData(initialScene, { theme: currentTheme });
 
     loadingElement?.remove();
-    reactRoot = createRoot(document.getElementById('root'));
+    reactRoot = runtime.createRoot(document.getElementById('root'));
     renderExcalidrawApp({ initialData });
   } catch (error) {
+    if (roomClient) disconnectRealtimeRoomOnce();
     console.error('[excalidraw] Failed to initialize:', error);
     postToParent('error', {
       message: error instanceof Error ? error.message : 'Failed to load Excalidraw',

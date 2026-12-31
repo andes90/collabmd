@@ -68,6 +68,8 @@ test('excalidraw build references the lazy Mermaid-to-Excalidraw converter', asy
 
   await access(resolve(clientDistDir, excalidrawCssPath), fsConstants.R_OK);
   assert.match(excalidrawHtml, /src="\.\/app-config\.js"/);
+  assert.match(excalidrawHtml, /rel="modulepreload"[^>]+excalidraw-runtime-/);
+  assert.doesNotMatch(excalidrawHtml, /(?:comment-markdown-renderer|markdown-it|markdown-math)-/);
   assert.doesNotMatch(excalidrawHtml, /excalidraw-editor-entry\.js/);
   assert.doesNotMatch(excalidrawBundle, /excalidraw-mermaid-stub/i);
   // Chunk filenames follow the bundler's output naming (previously mermaid.core-*.js,
