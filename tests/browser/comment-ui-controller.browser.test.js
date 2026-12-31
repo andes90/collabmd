@@ -659,6 +659,21 @@ describe('CommentUiController preview creation', () => {
     document.body.innerHTML = '';
   });
 
+  it('keeps a native selection through first paint and clears it on a different session', () => {
+    const setup = createController({ sourceText: 'Selected words' });
+    controller = setup.controller;
+    const paragraph = document.createElement('p');
+    paragraph.dataset.sourceLine = paragraph.dataset.sourceLineEnd = '1';
+    paragraph.textContent = 'Selected words';
+    setup.previewElement.append(paragraph);
+    window.getSelection().selectAllChildren(paragraph);
+    document.dispatchEvent(new Event('selectionchange'));
+    controller.attachSession(controller.session);
+    expect(controller.previewSelection?.anchor.quote).toBe('Selected words');
+    controller.attachSession({ ...controller.session });
+    expect(controller.previewSelection).toBeNull();
+  });
+
   it('opens the existing composer for an exact preview text selection', async () => {
     const setup = createController({ sourceText: 'Read the selected words here.' });
     controller = setup.controller;

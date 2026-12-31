@@ -54,11 +54,13 @@ import {
 /** @this {CommentUiStateContext} */
 function attachSession(session) {
   this.session?.getScrollContainer?.()?.removeEventListener('scroll', this.handleEditorScroll);
+  // The route reattaches the session after its first paint. A touch selection
+  // may already exist by then, even before the editor receives focus.
+  if (!session || session !== this.session) this.previewSelection = null;
   this.session = session;
   this.selectionAnchor = session?.getCurrentSelectionCommentAnchor?.() ?? null;
   this.pendingSelectionAnchor = null;
   this.committedSelectionAnchor = null;
-  this.previewSelection = null;
   this.reactionPicker = null;
   this.clearSelectionRevealTimer();
   this.pointerSelecting = false;
