@@ -245,7 +245,6 @@ function previewWidgets(doc, headings) {
     if (node.type.name !== 'heading') return;
     const heading = headings.get(node.attrs.sourceId);
     if (!heading) return;
-    widgets.push(Decoration.node(pos, pos + node.nodeSize, { id: heading.id }));
     for (const button of heading.querySelectorAll('button')) {
       const side = button.classList.contains('preview-heading-fold-button') ? -1 : 1;
       widgets.push(Decoration.widget(pos + 1 + (side < 0 ? 0 : node.content.size),
@@ -340,8 +339,16 @@ export function previewExtensions(surface) {
   const metadata = Extension.create({
     name: 'previewMarkdown',
     addGlobalAttributes: () => [
-      { types: ['paragraph', 'heading', 'quote'], attributes: { sourceId: { default: null, keepOnSplit: false,
-        renderHTML: ({ sourceId }) => sourceId ? { 'data-source-line': sourceId } : {} } } },
+      // A root-level node decoration per heading makes ProseMirror scan all
+      // heading IDs for every block on each keystroke. The ID is static.
+      { types: ['paragraph', 'heading', 'quote'], attributes: { sourceId: {
+        default: null, keepOnSplit: false,
+        renderHTML: ({ sourceId, level }) => {
+          if (!sourceId) return {};
+          const heading = level && surface.projection?.headings.get(sourceId);
+          return heading ? { 'data-source-line': sourceId, id: heading.id } : { 'data-source-line': sourceId };
+        },
+      } } },
       { types: ['bold', 'italic', 'strike', 'code'], attributes: { delimiter: { default: null, rendered: false } } },
       { types: ['listItem'], attributes: {
         loose: { default: false, renderHTML: ({ loose }) => loose ? { 'data-loose': 'true' } : {} },

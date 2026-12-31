@@ -465,6 +465,7 @@ test('keeps all Visual heading levels distinct from body text while reading and 
     }
     await root.locator('h3').click();
     await expect(root.locator('.tiptap')).toBeFocused();
+    await expect(root.locator('.tiptap h3')).toHaveAttribute('id', 'topic');
     expect(await typography()).toEqual(styles);
     await page.keyboard.press('Escape');
   }
