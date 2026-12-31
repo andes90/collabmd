@@ -1035,6 +1035,8 @@ describe('uiFeature browser helpers', () => {
     expect(previewContent.querySelectorAll('.preview-heading-fold-button')).toHaveLength(4);
 
     const [sectionA, sectionB, sectionC] = previewContent.querySelectorAll('h2, h3');
+    const unrelated = new MutationObserver(() => {});
+    unrelated.observe(sectionC, { attributes: true, subtree: true });
 
     const clickFold = (heading) => {
       context.handlePreviewContentClick({
@@ -1072,6 +1074,8 @@ describe('uiFeature browser helpers', () => {
     expect(document.getElementById('section-a-content').hidden).toBe(false);
     expect(document.getElementById('section-b-content').hidden).toBe(false);
     expect(context.scrollSyncController.invalidatePreviewBlocks).toHaveBeenCalledTimes(5);
+    expect(unrelated.takeRecords()).toHaveLength(0);
+    unrelated.disconnect();
   });
 
   it('hides diagram, base, and overlay embed content inside a folded heading section', () => {

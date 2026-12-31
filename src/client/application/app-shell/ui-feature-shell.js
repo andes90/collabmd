@@ -636,36 +636,29 @@ function attachPreviewCodeCopyButton(pre) {
 
 function syncPreviewControls() {
   const previewContent = this.elements.previewContent;
-  previewContent?.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach(attachPreviewHeadingControls);
+  previewContent?.querySelectorAll('h1, h2, h3, h4, h5, h6').forEach((heading) => {
+    attachPreviewHeadingControls(heading);
+    if (!heading.hidden && heading.dataset.previewHeadingCollapsed === 'true') applyHeadingFold(heading);
+  });
   previewContent?.querySelectorAll('pre').forEach(attachPreviewCodeCopyButton);
   if (!this._staticPreviewDocument) attachBlockActions(this.previewRenderer?.renderHost, this);
   syncEditingLock(this);
-  applyPreviewHeadingFolds(previewContent);
 }
 
-function applyPreviewHeadingFolds(previewContent) {
-  const parents = new Set(Array.from(previewContent?.querySelectorAll?.('h1, h2, h3, h4, h5, h6') ?? [])
-    .map((heading) => heading.parentElement)
-    .filter(Boolean));
-
-  parents.forEach((parent) => {
-    const collapsedLevels = [];
-    Array.from(parent.children).forEach((child) => {
-      const level = /^H([1-6])$/.exec(child.tagName)?.[1];
-      if (level) {
-        const headingLevel = Number(level);
-        while (collapsedLevels.at(-1) >= headingLevel) {
-          collapsedLevels.pop();
-        }
-        child.hidden = collapsedLevels.length > 0;
-        if (child.dataset.previewHeadingCollapsed === 'true') {
-          collapsedLevels.push(headingLevel);
-        }
-      } else {
-        child.hidden = collapsedLevels.length > 0;
-      }
-    });
-  });
+// Only siblings up to the next peer or ancestor belong to this section.
+// A nested fold keeps its own state while its parent is closed.
+function applyHeadingFold(heading) {
+  const level = Number(heading.tagName[1]);
+  let collapsedLevel = heading.dataset.previewHeadingCollapsed === 'true' ? level : 0;
+  for (let child = heading.nextElementSibling; child; child = child.nextElementSibling) {
+    const childLevel = /^H[1-6]$/.test(child.tagName) ? Number(child.tagName[1]) : 0;
+    if (childLevel && childLevel <= level) break;
+    if (childLevel && childLevel <= collapsedLevel) collapsedLevel = 0;
+    child.hidden = collapsedLevel > 0;
+    if (!collapsedLevel && childLevel && child.dataset.previewHeadingCollapsed === 'true') {
+      collapsedLevel = childLevel;
+    }
+  }
 }
 
 function unfoldPreviewHeading(target) {
@@ -691,31 +684,15 @@ function unfoldPreviewHeading(target) {
     return false;
   }
 
-  collapsedHeadings.forEach((heading) => delete heading.dataset.previewHeadingCollapsed);
-  this.syncPreviewHeadingFoldButtons();
+  for (const heading of collapsedHeadings) {
+    delete heading.dataset.previewHeadingCollapsed;
+    syncHeadingFoldButtonState(heading, heading.querySelector(':scope > .preview-heading-fold-button'));
+  }
+  applyHeadingFold(collapsedHeadings.at(-1));
   this.scrollSyncController?.invalidatePreviewBlocks?.();
   this.schedulePreviewLayoutSync?.({ delayMs: 0 });
   this.refreshCommentUiLayout?.();
   return true;
-}
-
-function syncPreviewHeadingFoldButtons() {
-  const headings = this.elements.previewContent?.querySelectorAll?.('h1, h2, h3, h4, h5, h6') ?? [];
-
-  Array.from(headings).forEach((heading) => {
-    if (!(heading instanceof HTMLElement)) {
-      return;
-    }
-
-    const collapsed = heading.dataset.previewHeadingCollapsed === 'true';
-    heading.setAttribute('aria-expanded', String(!collapsed));
-    const button = heading.querySelector(':scope > .preview-heading-fold-button');
-    if (button instanceof HTMLButtonElement) {
-      syncHeadingFoldButtonState(heading, button);
-    }
-  });
-
-  applyPreviewHeadingFolds(this.elements.previewContent);
 }
 
 function requestPreviewRouteAnchor(anchorId, filePath = this.currentFilePath) {
@@ -783,7 +760,8 @@ function handlePreviewContentClick(event) {
   if (foldButton instanceof HTMLButtonElement && heading instanceof HTMLElement) {
     event.preventDefault();
     heading.dataset.previewHeadingCollapsed = String(heading.dataset.previewHeadingCollapsed !== 'true');
-    this.syncPreviewHeadingFoldButtons();
+    syncHeadingFoldButtonState(heading, foldButton);
+    if (!heading.hidden) applyHeadingFold(heading);
     this.session?.refreshPreviewCursors?.();
     this.scrollSyncController?.invalidatePreviewBlocks?.();
     this.schedulePreviewLayoutSync?.({ delayMs: 0 });
@@ -1087,7 +1065,6 @@ export const uiFeatureShellMethods = {
   requestPreviewRouteAnchor,
   scheduleBacklinkRefresh,
   showEditorLoading,
-  syncPreviewHeadingFoldButtons,
   syncPreviewControls,
   syncVisualViewportBounds,
   syncToolbarOverflowVisibility,
