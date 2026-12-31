@@ -186,6 +186,7 @@ export function createPreviewWikiLookup(fileList = []) {
 function createMarkdownRenderer(getWikiTargetIndex, {
   attachmentApiPath = '/api/attachment',
   sourceFilePath = '',
+  taskIdPrefix,
   wikiLinkAutoCreate = true,
 } = {}) {
   const markdown = markdownIt({
@@ -306,10 +307,11 @@ function createMarkdownRenderer(getWikiTargetIndex, {
     return self.renderToken(tokens, index, options);
   };
 
+  let taskIndex = 0;
   markdown.renderer.rules.collabmd_task = (tokens, index, options, env, self) => {
     const { children, meta } = tokens[index];
     const checked = meta.checked ? ' checked' : '';
-    const labelId = `_task-${createRandomUuid().replaceAll('-', '')}`;
+    const labelId = `_task-${taskIdPrefix}${taskIndex++}`;
     const accessibleName = children.length === 1 && children[0].content === '' ? 'aria-label="Task"' : `aria-labelledby="${labelId}"`;
     return `<input type="checkbox"${checked} data-task-checkbox="true" ${accessibleName}> <span id="${labelId}" class="task-list-label">${self.renderInline(children, options, env)}</span>`;
   };
@@ -375,6 +377,7 @@ export function compilePreviewDocument({
   markdownText = '',
   sourceFilePath = '',
   subpath = '',
+  taskIdPrefix = createRandomUuid().replaceAll('-', ''),
   wikiLinkAutoCreate = true,
 } = {}) {
   const normalizedMarkdown = String(markdownText);
@@ -382,6 +385,7 @@ export function compilePreviewDocument({
   const renderer = createMarkdownRenderer(getWikiTargetIndex, {
     attachmentApiPath,
     sourceFilePath,
+    taskIdPrefix: escapeHtml(taskIdPrefix),
     wikiLinkAutoCreate,
   });
   const renderedMarkdown = frontmatter ? frontmatter.bodyMarkdown : normalizedMarkdown;

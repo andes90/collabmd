@@ -6,6 +6,29 @@ import { getRenderProfile, isLargeDocumentStats } from './preview-render-profile
 import { cancelIdleRender, IDLE_RENDER_TIMEOUT_MS, requestIdleRender } from './preview-diagram-utils.js';
 import { resolveApiUrl } from '../domain/runtime-paths.js';
 
+// Compare the full compiler output. A local edit can change links,
+// heading IDs or block boundaries elsewhere in the document.
+function updateParagraph(host, previous, html) {
+  if (!previous || previous === html) return false;
+  let offset = 0;
+  while (offset < previous.length && previous[offset] === html[offset]) offset++;
+  const start = previous.lastIndexOf('\n', offset - 1) + 1;
+  const end = previous.indexOf('\n', offset);
+  const nextEnd = html.indexOf('\n', offset);
+  if (end < 0 || nextEnd < 0 || previous.slice(end) !== html.slice(nextEnd)) return false;
+
+  // Only a complete, single-line paragraph with ordinary inline formatting
+  // can be patched. Leave embedded content and structural changes to a full render.
+  const paragraph = /^<p data-source-line="(\d+)" data-source-line-end="\1">((?:[^<]|<\/?(?:strong|em|s|code)>)*)<\/p>$/u;
+  const before = paragraph.exec(previous.slice(start, end));
+  const after = paragraph.exec(html.slice(start, nextEnd));
+  if (!before || !after || before[1] !== after[1]) return false;
+  const block = host.querySelector(`:scope > p[data-source-line="${before[1]}"]`);
+  if (!block) return false;
+  block.innerHTML = after[2];
+  return true;
+}
+
 export class PreviewRenderScheduler {
   constructor({ getRenderProfileFn = getRenderProfile } = {}) {
     this.getRenderProfileFn = getRenderProfileFn;
@@ -196,6 +219,7 @@ export class PreviewRenderer {
     }
 
     this.renderHost = renderHost;
+    this.renderedHtml = null;
     return this.renderHost;
   }
 
@@ -226,6 +250,7 @@ export class PreviewRenderer {
 
   resetDocument() {
     this.renderedMarkdown = null;
+    this.renderedHtml = null;
     this.renderScheduler.cancel();
     this.mermaidHydrator.cancelHydration();
     this.plantUmlHydrator.cancelHydration();
@@ -403,7 +428,9 @@ export class PreviewRenderer {
     this.onBeforeRenderCommit?.(this.previewElement);
     const renderHost = this.ensureRenderHost();
     this.normalizePreviewChildren(renderHost);
-    if (renderHost) {
+    const paragraphUpdated = renderHost && updateParagraph(renderHost, this.renderedHtml, html);
+    this.renderedHtml = null;
+    if (renderHost && !paragraphUpdated) {
       const previousDisclosures = Array.from(renderHost.querySelectorAll('details[data-source-line]'));
       const folded = new Set(Array.from(renderHost.querySelectorAll('[data-preview-heading-collapsed="true"][id]'), (heading) => heading.id));
       renderHost.innerHTML = html;
@@ -421,6 +448,10 @@ export class PreviewRenderer {
         }
       });
     }
+    // Hydrated blocks and tables have their own DOM lifecycles and teardown.
+    if (renderHost && (paragraphUpdated || !/<(?:div|pre|table|details|img|iframe|blockquote)\b|diagram-preview-shell/u.test(html))) {
+      this.renderedHtml = html;
+    }
     this.applyFrontmatterState();
     this.mermaidHydrator.reconcileHydratedShells();
     this.plantUmlHydrator.reconcileHydratedShells();
@@ -433,6 +464,7 @@ export class PreviewRenderer {
     this.onAfterRenderCommit?.(this.previewElement, {
       ...stats,
       isLargeDocument: this.isLargeDocument,
+      paragraphUpdated,
       renderVersion,
     });
 

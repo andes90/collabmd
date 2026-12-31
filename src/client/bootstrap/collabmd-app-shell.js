@@ -422,7 +422,7 @@ export class CollabMdAppShell {
         this.drawioEmbed.reconcileEmbeds(this.elements.previewContent);
         this.excalidrawEmbed.reconcileEmbeds(this.elements.previewContent, { isLargeDocument: stats.isLargeDocument });
         this.scrollSyncController.setLargeDocumentMode(stats.isLargeDocument);
-        this.syncPreviewControls();
+        if (!stats.paragraphUpdated) this.syncPreviewControls();
         detachTableResizers = attachTableResizers(this.elements.previewContent, {
           documentKey: [getActiveVaultId(this.runtimeConfig), this.currentFilePath],
           preferences: this.preferences,

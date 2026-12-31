@@ -14,6 +14,29 @@ async function setup(page, content) {
   return root;
 }
 
+test('reopens edited prose while retaining untouched preview controls in a long note', async ({ page, e2eServer }) => {
+  const lines = Array.from({ length: 150 }, (_, i) => 'Note ' + i);
+  const original = ['# Plan', 'First', '- [ ] Review', ...lines].join('\n\n');
+  const root = await setup(page, original);
+  const paragraph = root.locator('p').first();
+  const task = root.getByRole('checkbox', { name: 'Review' });
+  const checkbox = await task.elementHandle();
+  for (const word of [' draft', ' revised']) {
+    await paragraph.hover();
+    await paragraph.click();
+    await expect(root.getByRole('textbox', { name: 'Edit preview text' })).toBeFocused();
+    await page.keyboard.press('End');
+    await page.keyboard.insertText(word);
+    await page.keyboard.press('Escape');
+    await expect(paragraph).toContainText(word.trim());
+    expect(await checkbox.evaluate((node) => node.isConnected)).toBe(true);
+  }
+  await task.click();
+  await expect(task).toBeChecked();
+  await expect.poll(() => readFile(join(e2eServer.vaultDir, path), 'utf8'))
+    .toBe(original.replace('First', 'First draft revised').replace('[ ]', '[x]'));
+});
+
 test('edits code literally, retains fence metadata, supports undo and restores highlighting', async ({ page, e2eServer }) => {
   const original = 'Before\n\n~~~~js info\nconst a = 1;\n~~~~  \n\nAfter';
   const root = await setup(page, original);
