@@ -284,6 +284,21 @@ test('sidebar shows vault file tree', async ({ page }) => {
   await expect(page.locator('#fileTree')).toContainText('README');
 });
 
+test('Source opens without a preview worker and starts it on the first Split view', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('collabmd-editor-view-mode', 'editor'));
+  const workers = [];
+  page.on('worker', (worker) => {
+    if (worker.url().includes('preview-render-worker')) workers.push(worker);
+  });
+  await openFile(page, 'README.md');
+  await waitForCollaborativeEditor(page);
+  await expect(page.locator('#editorLayout')).toHaveAttribute('data-view', 'editor');
+  expect(workers).toHaveLength(0);
+  await page.locator('#toolbarViewToggle [data-view="split"]').click();
+  await expect(page.locator('#previewContent h1')).toHaveText('My Vault');
+  expect(workers).toHaveLength(1);
+});
+
 test('workspace worker applies live explorer changes without refreshing the HTTP tree', async ({ page }) => {
   let requests = 0;
   page.on('request', (request) => {

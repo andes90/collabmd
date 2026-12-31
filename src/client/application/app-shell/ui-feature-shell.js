@@ -38,7 +38,7 @@ async function initialize() {
   if (initialRoute.type === 'file' && isMarkdownFilePath(initialRoute.filePath)) {
     // Load code in parallel with the explorer. Opening still requires a valid vault path.
     void this.loadEditorSessionClass().catch(() => {});
-    this.previewRenderer.renderExecutor.ensureWorker();
+    this.previewRenderer.preload();
   }
 
   this.gitPanel.initialize();

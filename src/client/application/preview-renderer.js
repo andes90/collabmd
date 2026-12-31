@@ -271,6 +271,22 @@ export class PreviewRenderer {
     this.renderScheduler.cancel();
   }
 
+  preload() {
+    if (!(this.getPreviewVisible?.() ?? true)) return;
+    this.renderExecutor.ensureWorker();
+    this.loadPreviewStyles().catch(() => {
+      // A failed speculative request should not prevent the first render from retrying.
+      this._deferredPreviewStylesPromise = null;
+    });
+  }
+
+  loadPreviewStyles() {
+    this._deferredPreviewStylesPromise ??= import('../styles/deferred-preview.css').then(() => {
+      this.applyTheme(this.getTheme?.() ?? 'dark');
+    });
+    return this._deferredPreviewStylesPromise;
+  }
+
   queueRender({ immediate = false } = {}) {
     if (!(this.getPreviewVisible?.() ?? true)) {
       this.markStale();
@@ -278,9 +294,7 @@ export class PreviewRenderer {
     }
 
     this.previewRenderStale = false;
-    this._deferredPreviewStylesPromise ??= import('../styles/deferred-preview.css').then(() => {
-      this.applyTheme(this.getTheme?.() ?? 'dark');
-    });
+    this.loadPreviewStyles();
     const markdownText = this.getContent();
     this.renderScheduler.cancel();
     this.mermaidHydrator.markPending();

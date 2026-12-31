@@ -39,9 +39,25 @@ function createRenderer(t, visible) {
 
 test('PreviewRenderer skips compile while the preview pane is hidden', (t) => {
   const renderer = createRenderer(t, false);
+  renderer.renderExecutor.ensureWorker = t.mock.fn();
+  renderer.loadPreviewStyles = t.mock.fn(async () => {});
+  renderer.preload();
   renderer.queueRender();
 
+  assert.equal(renderer.renderExecutor.ensureWorker.mock.callCount(), 0);
+  assert.equal(renderer.loadPreviewStyles.mock.callCount(), 0);
   assert.equal(renderer.previewRenderStale, true);
+  assert.equal(renderer.pendingRenderVersion, 0);
+});
+
+test('preview startup warms styles and worker without compiling the document', (t) => {
+  const renderer = createRenderer(t, true);
+  renderer.renderExecutor.ensureWorker = t.mock.fn();
+  renderer.loadPreviewStyles = t.mock.fn(async () => {});
+  renderer.preload();
+
+  assert.equal(renderer.renderExecutor.ensureWorker.mock.callCount(), 1);
+  assert.equal(renderer.loadPreviewStyles.mock.callCount(), 1);
   assert.equal(renderer.pendingRenderVersion, 0);
 });
 
