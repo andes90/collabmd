@@ -81,6 +81,7 @@ export class ExcalidrawEmbedController {
   }
 
   destroy() {
+    this.discardStandby();
     window.removeEventListener('message', this._onMessage);
     window.removeEventListener('keydown', this._onKeyDown);
     this.previewElement?.removeEventListener('click', this._onPreviewClick);
@@ -213,6 +214,13 @@ export class ExcalidrawEmbedController {
 
     this.embedEntries.forEach((entry) => {
       if (entry.wrapper || !entry.placeholder?.isConnected) {
+        return;
+      }
+
+      // A directly opened file is already the active view. Only Markdown
+      // embeds need to wait for intersection and idle time.
+      if (this._isFilePreviewEntry(entry)) {
+        void this._hydrateEntry(entry);
         return;
       }
 
@@ -551,6 +559,10 @@ export class ExcalidrawEmbedController {
       clearEmbedInlinePositionStyles(entry.wrapper);
       entry.wrapper.style.pointerEvents = 'auto';
       placeholder.replaceWith(entry.wrapper);
+      if (entry.standby) {
+        entry.wrapper.moveBefore(entry.iframe, entry.wrapper.lastElementChild);
+        entry.iframe.hidden = false;
+      }
     } else {
       parent.hidden = false;
       if (entry.wrapper.parentElement !== parent) {
@@ -777,6 +789,27 @@ export class ExcalidrawEmbedController {
     return iframeUrl;
   }
 
+  discardStandby() {
+    this.standby?.remove();
+    this.standby = null;
+  }
+
+  _prepareStandby() {
+    // A blank frame can fetch the shell and configuration without joining
+    // a room. Never reuse a frame that has held a document or undo history.
+    if (this.standby?.isConnected || !this.previewContainer?.moveBefore || navigator.connection?.saveData) return;
+    const iframe = document.createElement('iframe');
+    iframe.hidden = true;
+    iframe.title = 'Excalidraw';
+    iframe.src = resolveAppUrl(`${EDITOR_IFRAME_PATH}?standby=1`);
+    iframe.addEventListener('load', () => {
+      // An error page also fires load, but has no editor to activate.
+      if (this.standby === iframe && !iframe.dataset.standbyReady) this.discardStandby();
+    }, { once: true });
+    this.previewContainer.append(iframe);
+    this.standby = iframe;
+  }
+
   _createEmbedContainer(entry) {
     const wrapper = document.createElement('div');
     wrapper.className = 'excalidraw-embed diagram-preview-shell';
@@ -814,7 +847,9 @@ export class ExcalidrawEmbedController {
     }
     header.append(maxBtn);
 
-    const iframe = document.createElement('iframe');
+    const standby = this._isFilePreviewEntry(entry) && this.standby?.isConnected;
+    const iframe = standby ? this.standby : document.createElement('iframe');
+    if (standby) this.standby = null;
     iframe.className = 'excalidraw-embed-iframe';
     iframe.dataset.instanceId = String(++this.instanceCounter);
     // The controller already lazy-hydrates embeds near the viewport, so the
@@ -831,7 +866,8 @@ export class ExcalidrawEmbedController {
       this._requestPreviewViewportFit(entry);
     });
 
-    wrapper.append(header, iframe, resizer);
+    if (standby) wrapper.append(header, resizer);
+    else wrapper.append(header, iframe, resizer);
 
     let isMaximized = false;
     let restoreHeight = `${DEFAULT_HEIGHT}px`;
@@ -894,6 +930,7 @@ export class ExcalidrawEmbedController {
       maxButton: maxBtn,
       openButton: openBtn,
       resizerCleanup,
+      standby,
       wrapper,
     };
   }
@@ -1018,7 +1055,13 @@ export class ExcalidrawEmbedController {
     entry.bootMode = this._getEntryMode(entry);
     entry.loadedFilePath = null;
     entry.loadedMode = null;
-    entry.iframe.src = iframeUrl.toString();
+    if (entry.standby) {
+      entry.standby = false;
+      entry.iframe.dataset.editorSearch = iframeUrl.search;
+      entry.iframe.dispatchEvent(new Event('collabmd-open-diagram'));
+    } else {
+      entry.iframe.src = iframeUrl.toString();
+    }
     this._armEntryBootTimeout(entry);
   }
 
@@ -1130,6 +1173,11 @@ export class ExcalidrawEmbedController {
 
     const entry = this._findEntryByContentWindow(event.source);
     if (!entry) {
+      return;
+    }
+
+    if (msg.type === 'excalidraw-authority-state' && msg.state === 'connecting') {
+      if (entry.bootMode === 'edit' && entry.iframe.isConnected) this._prepareStandby();
       return;
     }
 

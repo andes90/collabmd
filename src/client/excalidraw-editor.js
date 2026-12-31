@@ -63,6 +63,25 @@ const DiagramCommentOverviewThreadItem = React.lazy(async () => {
   }
 });
 
+// A same-origin standby frame is consumed exactly once. Wait for the host
+// before reading vault, identity or file parameters, even on a fast switch.
+if (window.location.search === '?standby=1' && window.frameElement) {
+  const frame = window.frameElement;
+  frame.dataset.standbyReady = 'true';
+  void import('./excalidraw-runtime.js').catch(() => {
+    // A failed speculative load must not delay the next real open.
+    if (frame.hidden) frame.remove();
+  });
+  if (!frame.dataset.editorSearch) {
+    await new Promise((resolve) => frame.addEventListener('collabmd-open-diagram', resolve, { once: true }));
+  }
+  const url = new URL(window.location.href);
+  url.search = frame.dataset.editorSearch;
+  delete frame.dataset.editorSearch;
+  delete frame.dataset.standbyReady;
+  window.history.replaceState(null, '', url);
+}
+
 const params = new URLSearchParams(window.location.search);
 const allowTestOptions = ['development', 'test'].includes(getClientRuntimeConfig().environment);
 const isTestMode = allowTestOptions && params.get('test') === '1';

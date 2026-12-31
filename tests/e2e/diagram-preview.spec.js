@@ -1268,6 +1268,14 @@ test('switching directly between excalidraw files loads the next scene', async (
     }
   }, { timeout: 60000 }).toEqual([]);
 
+  // The spare editor has no document or collaboration session. Its browsing
+  // context should survive the move into the preview without a second load.
+  const spare = page.locator('#previewContainer > iframe[hidden]');
+  await expect(spare).toHaveCount(1);
+  await expect.poll(() => spare.evaluate((frame) => frame.contentWindow.location.search)).toBe('?standby=1');
+  const spareDocument = await spare.evaluateHandle((frame) => frame.contentDocument);
+  expect(await spareDocument.evaluate((doc) => doc.querySelector('canvas'))).toBeNull();
+
   await expect(page.locator('#fileTree')).toContainText('new-diagram');
   await page.locator('#fileTree .file-tree-item', { hasText: 'new-diagram' }).first().click();
 
@@ -1282,6 +1290,32 @@ test('switching directly between excalidraw files loads the next scene', async (
       return null;
     }
   }, { timeout: 60000 }).toEqual(['shape-new']);
+  const active = page.locator('#previewContent .excalidraw-embed iframe');
+  expect(await active.evaluate((frame, doc) => frame.contentDocument === doc, spareDocument)).toBe(true);
+  await expect(spare).toHaveCount(1);
+
+  await page.evaluate(() => { location.hash = 'file=README.md'; });
+  await expect(spare).toHaveCount(0);
+});
+
+test('switching Excalidraw files falls back to a normal load if the spare editor failed', async ({ page }) => {
+  await writeVaultFileAndResetCollab(page, {
+    path: 'second.excalidraw',
+    content: JSON.stringify({ type: 'excalidraw', version: 2, elements: [], appState: {}, files: {} }),
+  });
+  const standbyUrl = '**/excalidraw-editor.html?standby=1';
+  await page.route(standbyUrl, (route) => route.fulfill({ status: 503, body: 'Unavailable' }));
+  const failed = page.waitForResponse(standbyUrl);
+  await seedStoredUserName(page);
+  await page.goto('/?test=1#file=sample-excalidraw.excalidraw');
+  await waitForExcalidrawFrameHarness(page);
+  expect((await failed).status()).toBe(503);
+  await expect(page.locator('#previewContainer > iframe[hidden]')).toHaveCount(0);
+
+  await page.locator('#fileTree .file-tree-item', { hasText: 'second' }).first().click();
+  const selector = '#previewContent .excalidraw-embed[data-file="second.excalidraw"] iframe';
+  await expect(page.locator(selector)).toHaveAttribute('src', /file=second\.excalidraw/);
+  await waitForExcalidrawFrameHarness(page, selector);
 });
 
 test('switching away from a direct excalidraw preview hides stale iframe overlays immediately', async ({ page }) => {

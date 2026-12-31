@@ -279,6 +279,9 @@ export class WorkspaceRouteController {
         this.navigation.navigateToFile(activeFilePath);
         return false;
       }
+      if (isExcalidrawFilePath(activeFilePath) && !isExcalidrawFilePath(nextFilePath)) {
+        this.excalidrawEmbed.discardStandby?.();
+      }
     }
 
     return true;
