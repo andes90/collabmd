@@ -206,6 +206,28 @@ it('maps Markdown blocks without treating SVG source lines as document lines', (
 });
 
 
+it('indexes scroll boundaries once per layout and keeps the first overlapping block', () => {
+  const controller = new ScrollSyncController({ previewContainer: document.createElement('div') });
+  const blocks = [
+    { top: 0, height: 100, start: 3, end: 4 },
+    { top: 20, height: 10, start: 7, end: 10 },
+    { top: 40, height: 10, start: 12, end: 13 },
+    { top: 120, height: 10, start: 15, end: 16 },
+  ];
+  const span = vi.spyOn(controller, 'getPreviewSpan');
+  for (const [top, index] of [[-1, 0], [50, 0], [100, 2], [119, 2], [120, 3], [200, 3]]) {
+    expect(controller.findBlockForScrollTop(blocks, top).index).toBe(index);
+  }
+  expect(span).toHaveBeenCalledTimes(blocks.length - 1);
+  for (const [line, index] of [[1, 0], [6, 0], [7, 1], [10, 1], [15, 3], [20, 3]]) {
+    expect(controller.findBlockForLine(blocks, line).index).toBe(index);
+  }
+  const nested = [{ ...blocks[0], height: 20, end: 14 }, ...blocks.slice(1)];
+  expect(controller.findBlockForScrollTop(nested, 50).index).toBe(2);
+  expect(controller.findBlockForLine(nested, 8).index).toBe(1);
+  expect(controller.findBlockForLine(nested, 11).index).toBe(0);
+});
+
 it('refreshes scroll targets when a Markdown disclosure opens and closes', async () => {
   const preview = document.createElement('div');
   preview.style.cssText = 'height: 100px; overflow: auto;';

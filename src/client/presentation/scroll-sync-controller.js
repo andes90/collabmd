@@ -29,6 +29,17 @@ function isLeafSourceBlock(element) {
   return !element.querySelector(SOURCE_BLOCK_SELECTOR);
 }
 
+function upperBound(boundaries, value) {
+  let lo = 0;
+  let hi = boundaries.length;
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1;
+    if (boundaries[mid] <= value) lo = mid + 1;
+    else hi = mid;
+  }
+  return lo;
+}
+
 export class ScrollSyncController {
   constructor({
     getEditorLineNumber,
@@ -49,6 +60,7 @@ export class ScrollSyncController {
     this.pendingSync = null;
     this.frameId = null;
     this.previewBlocks = null;
+    this.blockIndexes = new WeakMap();
     this.previewBlocksWarmId = null;
     this.previewBlocksReadyCallbacks = [];
     this.largeDocumentMode = false;
@@ -486,7 +498,37 @@ export class ScrollSyncController {
     });
   }
 
+  getBlockIndex(blocks) {
+    const cached = this.blockIndexes.get(blocks);
+    if (cached) return cached;
+
+    // Each boundary separates two blocks. Overlapping blocks can end out of
+    // order, so use the furthest end so far to preserve the first match.
+    const boundaryCount = Math.max(0, blocks.length - 1);
+    const scrollEnds = new Float64Array(boundaryCount);
+    let lineStarts = new Float64Array(boundaryCount);
+    let scrollEnd = -Infinity;
+    for (let i = 0; i < boundaryCount; i++) {
+      const block = blocks[i];
+      scrollEnd = Math.max(scrollEnd, block.top + this.getPreviewSpan(blocks, i));
+      scrollEnds[i] = scrollEnd;
+      const nextStart = blocks[i + 1].start;
+      if (block.end > nextStart) lineStarts = null;
+      if (lineStarts) lineStarts[i] = nextStart;
+    }
+    const index = { lineStarts, scrollEnds };
+    this.blockIndexes.set(blocks, index);
+    return index;
+  }
+
   findBlockForLine(blocks, lineNumber) {
+    const { lineStarts } = this.getBlockIndex(blocks);
+    if (lineStarts) {
+      const index = upperBound(lineStarts, lineNumber);
+      return { block: blocks[index], index };
+    }
+
+    // Nested and reordered ranges still need the most specific match.
     let matchedBlock = null;
     let matchedIndex = -1;
 
@@ -525,15 +567,8 @@ export class ScrollSyncController {
   }
 
   findBlockForScrollTop(blocks, scrollTop) {
-    for (let index = 0; index < blocks.length; index += 1) {
-      const nextTop = this.getPreviewSpan(blocks, index) + blocks[index].top;
-      if (scrollTop < nextTop) {
-        return { block: blocks[index], index };
-      }
-    }
-
-    const lastIndex = blocks.length - 1;
-    return { block: blocks[lastIndex], index: lastIndex };
+    const index = upperBound(this.getBlockIndex(blocks).scrollEnds, scrollTop);
+    return { block: blocks[index], index };
   }
 
   getPreviewSpan(blocks, index) {
