@@ -4,7 +4,7 @@ import * as Y from 'yjs';
 import { createRandomUser, normalizeUserName } from '../domain/room.js';
 import { encodeRoomPath, resolveWsBaseUrl } from '../domain/runtime-paths.js';
 import { attachRoomFlushTransport } from './room-flush-transport.js';
-import { stopReconnectOnControlledClose } from './yjs-provider-reset-guard.js';
+import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 export class EditorCollaborationClient {
   constructor({
@@ -66,7 +66,7 @@ export class EditorCollaborationClient {
       disableBc: true,
       maxBackoffTime: 5000,
     });
-    stopReconnectOnControlledClose(provider);
+    guardProviderConnection(provider);
     const awareness = provider.awareness;
     const user = this.providedLocalUser ?? createRandomUser(this.preferredUserName);
 

@@ -280,7 +280,7 @@ export class CollabMdAppShell {
     this.fileExplorer = new FileExplorerController({
       mobileBreakpointQuery: this.sidebarDrawerQuery,
       onDirectoryExport: (directoryPath, format) => this.handleDirectoryExportRequest(directoryPath, format),
-      onFileDelete: () => this.navigation.navigateToFile(null),
+      onFileDelete: (filePath) => this.closeDeletedFile(filePath),
       onFileSelect: (filePath, options) => this.workspaceRouteController.handleFileSelection(filePath, {
         ...options,
         closeSidebarOnMobile: true,

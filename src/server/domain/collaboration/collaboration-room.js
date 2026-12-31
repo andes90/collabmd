@@ -155,6 +155,10 @@ function isExcalidrawRoom(name) {
   return getVaultFileKind(name) === 'excalidraw';
 }
 
+function missingVaultFile() {
+  return Object.assign(new Error('Vault file is unavailable'), { statusCode: 404 });
+}
+
 function isWorkspaceRoom(name) {
   return name === WORKSPACE_ROOM_NAME;
 }
@@ -298,7 +302,7 @@ export class CollaborationRoom {
               // so a retry cannot reuse stale state or a partially hydrated document.
               const content = await (this.vaultFileStore?.readEditableVaultContent(this.name) ?? null);
               if (content === null) {
-                throw new Error('Vault file is unavailable');
+                throw missingVaultFile();
               }
               const externalScene = isExcalidrawRoom(this.name)
                 ? tryParseExcalidrawSceneJson(content)
@@ -368,7 +372,12 @@ export class CollaborationRoom {
               this.vaultFileStore?.readEditableVaultContent(this.name) ?? null,
               this.vaultFileStore?.readCommentThreads?.(this.name) ?? [],
             ]);
-            if (isExcalidrawRoom(this.name)) this.excalidrawDiskContent = content;
+            if (isExcalidrawRoom(this.name)) {
+              // An offline editor can still send its entire scene after deletion.
+              // Only the file API may create a drawing.
+              if (content === null) throw missingVaultFile();
+              this.excalidrawDiskContent = content;
+            }
             contentFallbackDurationMs = Date.now() - fallbackStartedAt;
             commentThreadCount = commentThreads.length;
             if (content !== null || commentThreads.length > 0) {
@@ -923,6 +932,9 @@ export class CollaborationRoom {
   }
 
   requestClientSync(ws) {
+    // Only workspace reconciliation writes the file tree and event history.
+    // Asking returning clients for their state can restore deleted paths.
+    if (isWorkspaceRoom(this.name)) return;
     const encoder = encoding.createEncoder();
     encoding.writeVarUint(encoder, MSG_SYNC);
     syncProtocol.writeSyncStep1(encoder, this.doc);
@@ -1205,7 +1217,7 @@ export class CollaborationRoom {
           encoding.writeVarUint(encoder, MSG_SYNC);
           if (decoding.peekVarUint(decoder) === syncProtocol.messageYjsSyncStep1) {
             this.replyToClientSync(ws, decoder, encoder);
-          } else {
+          } else if (!isWorkspaceRoom(this.name)) {
             syncProtocol.readSyncMessage(decoder, encoder, this.doc, ws);
           }
           break;
@@ -1284,6 +1296,7 @@ export class CollaborationRoom {
         entriesMap.set(pathValue, entry);
       });
 
+      metaMap.set('documentId', this.doc.guid);
       metaMap.set('lastSnapshotAt', generatedAt);
       metaMap.set('revision', Number(metaMap.get('revision') || 0) + 1);
     }, 'workspace-room-entries');

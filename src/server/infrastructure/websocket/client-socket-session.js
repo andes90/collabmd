@@ -47,9 +47,6 @@ export class ClientSocketSession {
 
       this.disconnect();
     };
-    this.handleError = (error) => {
-      console.error(`[ws] "${this.roomName}" socket error:`, error.message);
-    };
     this.handlePong = () => {
       this.markAlive();
     };
@@ -81,14 +78,12 @@ export class ClientSocketSession {
   attach() {
     this.ws.on('message', this.handleMessage);
     this.ws.on('close', this.handleClose);
-    this.ws.on('error', this.handleError);
     this.ws.on('pong', this.handlePong);
   }
 
   detach() {
     this.ws.off('message', this.handleMessage);
     this.ws.off('close', this.handleClose);
-    this.ws.off('error', this.handleError);
     this.ws.off('pong', this.handlePong);
     clearTimeout(this.expiryTimer);
   }
@@ -120,7 +115,8 @@ export class ClientSocketSession {
       this.detach();
       console.error(`[ws] Failed to initialize room "${this.roomName}":`, error.message);
       this.onFailed?.(this.roomName);
-      this.ws.close(1011, 'Room initialization failed');
+      if (error.statusCode === 404) this.ws.close(4404, 'Document not found');
+      else this.ws.close(1011, 'Room initialization failed');
       return;
     }
 

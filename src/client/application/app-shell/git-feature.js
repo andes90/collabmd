@@ -404,6 +404,12 @@ export const gitFeature = {
     return workspaceChange;
   },
 
+  closeDeletedFile(filePath) {
+    // A deleted room cannot acknowledge the editor's normal final flush.
+    this.excalidrawEmbed?.removeDeletedFile(filePath);
+    if (this.currentFilePath === filePath) this.navigation.navigateToFile(null);
+  },
+
   handleWorkspaceChangeForCurrentFile(workspaceChange, { action = 'git', local = false, showToast = true } = {}) {
     const currentFilePath = this.currentFilePath;
     if (!currentFilePath) {
@@ -416,18 +422,12 @@ export const gitFeature = {
       return false;
     }
 
-    if (!showToast) {
-      if (renameEntry) {
-        this.navigation.navigateToFile(renameEntry.newPath);
-      } else {
-        this.navigation.navigateToFile(null);
-      }
-      return true;
-    }
+    if (renameEntry) this.navigation.navigateToFile(renameEntry.newPath);
+    else this.closeDeletedFile(currentFilePath);
+    if (!showToast) return true;
 
     const displayName = this.getDisplayName(currentFilePath);
     if (renameEntry) {
-      this.navigation.navigateToFile(renameEntry.newPath);
       this.toastController.show(
         local
           ? `${displayName} moved to ${this.getDisplayName(renameEntry.newPath)}`
@@ -436,7 +436,6 @@ export const gitFeature = {
       return true;
     }
 
-    this.navigation.navigateToFile(null);
     this.toastController.show(
       local
         ? `${displayName} was removed by ${action}`

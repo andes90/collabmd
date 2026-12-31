@@ -285,6 +285,14 @@ export class ExcalidrawEmbedController {
     return true;
   }
 
+  removeDeletedFile(filePath) {
+    for (const [key, entry] of this.embedEntries) {
+      if (entry.filePath !== filePath) continue;
+      this.embedEntries.delete(key);
+      this._destroyEntry(entry, { deleted: true });
+    }
+  }
+
   prepareFileDisconnect(filePath, { timeoutMs = 10000 } = {}) {
     const entry = this._findEntryByFilePath(filePath);
     if (!entry?.iframe?.contentWindow) {
@@ -577,10 +585,10 @@ export class ExcalidrawEmbedController {
     });
   }
 
-  _destroyEntry(entry) {
+  _destroyEntry(entry, { deleted = false } = {}) {
     this.pendingDisconnectRequests.forEach((request, requestId) => {
       if (request.entry === entry) {
-        request.resolve(false);
+        request.resolve(deleted);
         this.pendingDisconnectRequests.delete(requestId);
       }
     });

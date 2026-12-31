@@ -1,5 +1,72 @@
+import { unlink } from 'node:fs/promises';
+import { join } from 'node:path';
 import { chromium, test, expect } from '@playwright/test';
+import { createAppServer } from '../../src/server/create-app-server.js';
 import { startTestServer } from '../node/helpers/test-server.js';
+
+test('a fresh page retries a stalled WebSocket upgrade while showing the read-only file', async ({ page }) => {
+  const app = await startTestServer();
+  const { httpServer } = app.server;
+  const [upgrade] = httpServer.listeners('upgrade');
+  let stalled;
+  httpServer.off('upgrade', upgrade);
+  httpServer.on('upgrade', (req, socket, head) => {
+    if (!stalled && req.url.endsWith('/test.md')) {
+      stalled = socket;
+      return;
+    }
+    return upgrade(req, socket, head);
+  });
+  try {
+    await page.clock.install();
+    await page.addInitScript(() => localStorage.setItem('collabmd-user-name', 'Joining'));
+    await page.goto(`${app.appBaseUrl}/#file=test.md`);
+    await expect(page.locator('.cm-content')).toContainText('Hello from test vault');
+    await expect(page.locator('#userCount')).toHaveText('Connecting...');
+    await page.clock.fastForward(16_000);
+    await expect(page.locator('#userCount')).toHaveText('1 online', { timeout: 5000 });
+    await expect(page.locator('#editorContainer')).toHaveAttribute('data-editor-mode', 'collaborative');
+  } finally {
+    stalled?.destroy();
+    await page.goto('about:blank');
+    await app.close();
+  }
+});
+
+test('presence and live editing recover after a server restart when a new client joins', async ({ page, browser }) => {
+  const app = await startTestServer();
+  const peer = await browser.newPage();
+  let restarted;
+  try {
+    await app.server.workspaceMutationCoordinator.writeEditableContent({ path: 'removed.md', content: 'Before' });
+    const url = `${app.appBaseUrl}/#file=test.md`;
+    await page.addInitScript(() => localStorage.setItem('collabmd-user-name', 'Returning'));
+    await peer.addInitScript(() => localStorage.setItem('collabmd-user-name', 'Joining'));
+    await page.goto(url);
+    await expect(page.locator('#userCount')).toHaveText('1 online');
+    await expect(page.locator('#previewContent')).toContainText('Hello from test vault');
+    await expect(page.locator('#fileTree')).toContainText('removed');
+    await app.server.close();
+    await expect(page.locator('#userCount')).not.toHaveText('1 online');
+    await unlink(join(app.vaultDir, 'removed.md'));
+    restarted = createAppServer({ ...app.server.config, port: app.port });
+    await restarted.listen();
+    await peer.goto(url);
+    await expect(peer.locator('#previewContent')).toContainText('Hello from test vault');
+    await expect(page.locator('#userCount')).toHaveText('2 online');
+    await expect(peer.locator('#userCount')).toHaveText('2 online');
+    await expect(page.locator('#fileTree')).not.toContainText('removed');
+    await expect(peer.locator('#fileTree')).not.toContainText('removed');
+    await peer.locator('.cm-content').first().press('Control+End');
+    await peer.keyboard.type('Synced after restart');
+    await expect(page.locator('#previewContent')).toContainText('Synced after restart');
+  } finally {
+    await page.goto('about:blank');
+    await peer.close();
+    await restarted?.close();
+    await app.close();
+  }
+});
 
 test('startup applies the saved theme and loading surface before the app module runs', async ({ page }) => {
   const server = await startTestServer();

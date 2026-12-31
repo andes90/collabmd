@@ -271,6 +271,38 @@ test('@excalidraw-smoke pastes Mermaid text as Excalidraw elements', async ({ br
   }
 });
 
+test('deleting an open Excalidraw file releases both editors without waiting for a closed room', async ({ page, browser }) => {
+  const filePath = 'delete-active.e2e.excalidraw';
+  await prepareFile(page, filePath, createScene([createElement('shape')]));
+  const peer = await browser.newPage();
+  try {
+    for (const client of [page, peer]) {
+      await client.goto(`/?test=1#file=${filePath}`);
+      await waitForAuthority(await waitForExcalidrawFrameHarness(client));
+    }
+
+    await page.locator('#fileTree .file-tree-item', { hasText: 'delete-active' }).first().click({ button: 'right' });
+    await page.locator('.file-context-menu').getByRole('menuitem', { name: 'Delete' }).click();
+    await page.locator('#fileActionSubmit').click();
+    for (const client of [page, peer]) {
+      await expect(client.locator('#fileTree')).not.toContainText('delete-active');
+      await expect(client.locator('#emptyState')).toBeVisible({ timeout: 5000 });
+    }
+    expect((await page.request.get(`/api/file?path=${filePath}`)).status()).toBe(404);
+    const mobile = await browser.newPage({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+    try {
+      await mobile.goto('/');
+      await expect(mobile.locator('#userCount')).toHaveText('3 online');
+      await expect(mobile.locator('#fileTree')).toContainText('README');
+      await expect(mobile.locator('#fileTree')).not.toContainText('delete-active');
+    } finally {
+      await mobile.close();
+    }
+  } finally {
+    await peer.close();
+  }
+});
+
 test('@excalidraw-smoke opens an Excalidraw element deep link', async ({ browser }) => {
   const context = await browser.newContext();
   const page = await context.newPage();

@@ -7,6 +7,7 @@ import WebSocket from 'ws';
 import * as Y from 'yjs';
 import { WebsocketProvider } from 'y-websocket';
 
+import { WorkspaceSyncClient } from '../../../src/client/infrastructure/workspace-sync-client.js';
 import { WORKSPACE_ROOM_NAME } from '../../../src/domain/workspace-room.js';
 import { startTestServer, waitForCondition } from '../helpers/test-server.js';
 import { waitForProviderSync } from '../helpers/collaboration-protocol.js';
@@ -108,6 +109,59 @@ for (const operation of ['rename', 'delete']) {
     }
   });
 }
+
+test('a brief workspace disconnect only delivers missed changes to the explorer', async (t) => {
+  const app = await startTestServer({ wsRoomIdleGraceMs: 60_000 });
+  t.after(() => app.close());
+  const changes = [];
+  const client = new WorkspaceSyncClient({
+    onEntriesChange: (_entries, patch) => changes.push(patch ? [...patch.keys()] : 'reset'),
+  });
+  t.after(() => client.destroy());
+  client.connect(`ws://127.0.0.1:${app.port}${app.server.config.wsBasePath}`);
+  await waitForProviderSync(client.provider);
+  const doc = client.ydoc;
+  const room = app.server.roomRegistry.get(WORKSPACE_ROOM_NAME);
+  const [socket] = room.clients;
+  socket.once('close', () => {
+    room.applyWorkspaceEntryPatch({
+      upserts: new Map([['new.md', { name: 'new.md', path: 'new.md', type: 'file' }]]),
+    });
+  });
+  socket.terminate();
+  await waitForCondition(() => client.provider.synced && client.entries.has('new.md'));
+  assert.deepEqual(changes, ['reset', ['new.md']]);
+  assert.equal(client.ydoc, doc);
+});
+
+test('a returning workspace client cannot restore deleted paths for a fresh client', async (t) => {
+  const app = await startTestServer();
+  t.after(() => app.close());
+  const returning = new Y.Doc();
+  const fresh = new Y.Doc();
+  const first = createProvider(app, WORKSPACE_ROOM_NAME, returning);
+  t.after(() => { first.destroy(); returning.destroy(); fresh.destroy(); });
+  await waitForProviderSync(first);
+  assert.equal(returning.getMap('entries').has('test.md'), true);
+  const other = new Y.Doc();
+  const deleting = createProvider(app, WORKSPACE_ROOM_NAME, other);
+  t.after(() => { deleting.destroy(); other.destroy(); });
+  await waitForProviderSync(deleting);
+  first.disconnect();
+
+  const response = await fetch(`${app.baseUrl}/api/file?path=test.md`, { method: 'DELETE' });
+  assert.equal(response.status, 200);
+  await waitForCondition(() => !other.getMap('entries').has('test.md'));
+  deleting.disconnect();
+  // A replacement room has no Yjs history of the previous document's keys.
+  await waitForCondition(() => !app.server.roomRegistry.get(WORKSPACE_ROOM_NAME));
+  first.connect();
+  await waitForProviderSync(first);
+  const second = createProvider(app, WORKSPACE_ROOM_NAME, fresh);
+  t.after(() => second.destroy());
+  await waitForProviderSync(second);
+  assert.equal(fresh.getMap('entries').has('test.md'), false);
+});
 
 test('a folder named __workspace__ can be renamed and deleted without resetting the control room', async (t) => {
   const app = await startTestServer({ fileWatcherEnabled: false });

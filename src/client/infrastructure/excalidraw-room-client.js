@@ -33,7 +33,7 @@ import {
   normalizeCommentQuote,
 } from '../../domain/comment-threads.js';
 import { CommentThreadStore } from './comment-thread-store.js';
-import { stopReconnectOnControlledClose } from './yjs-provider-reset-guard.js';
+import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 const DEFAULT_SAVE_THROTTLE_MS = 48;
 const DEFAULT_SYNC_TIMEOUT_MS = 4000;
@@ -398,7 +398,7 @@ export class ExcalidrawRoomClient {
       clearTimeoutFn: this.clearTimeoutFn,
       setTimeoutFn: this.setTimeoutFn,
     });
-    stopReconnectOnControlledClose(this.provider);
+    guardProviderConnection(this.provider);
 
     this.awareness = this.provider.awareness;
     if (this.localUser) {

@@ -2,9 +2,9 @@ import { WebsocketProvider } from 'y-websocket';
 import * as Y from 'yjs';
 
 import { normalizeWorkspaceEvent } from '../../domain/workspace-change.js';
-import { WORKSPACE_ROOM_NAME } from '../../domain/workspace-room.js';
+import { WORKSPACE_REPLACED_CLOSE_CODE, WORKSPACE_ROOM_NAME } from '../../domain/workspace-room.js';
 import { resolveWsBaseUrl } from '../domain/runtime-paths.js';
-import { stopReconnectOnControlledClose } from './yjs-provider-reset-guard.js';
+import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 function normalizeWorkspacePath(pathValue = '') {
   return String(pathValue ?? '')
@@ -280,11 +280,10 @@ export class WorkspaceSyncClient {
     this.onTreeChange = onTreeChange;
     this.onEntriesChange = onEntriesChange;
     this.onWorkspaceEvent = onWorkspaceEvent;
-    this.ydoc = new Y.Doc();
-    this.entries = this.ydoc.getMap('entries');
-    this.events = this.ydoc.getArray('events');
+    this.resetDocument();
     this.provider = null;
     this._didInitialSync = false;
+    this.reconnecting = false;
     this.seenEventIds = new Set();
     this.treeModel = new WorkspaceTreeModel();
 
@@ -305,7 +304,7 @@ export class WorkspaceSyncClient {
       });
     };
     this.handleEventsChange = () => {
-      if (!this._didInitialSync) {
+      if (!this._didInitialSync && !this.reconnecting) {
         this.primeEventCache();
         return;
       }
@@ -324,26 +323,46 @@ export class WorkspaceSyncClient {
     };
   }
 
+  resetDocument() {
+    this.ydoc?.destroy();
+    this.ydoc = new Y.Doc();
+    this.entries = this.ydoc.getMap('entries');
+    this.events = this.ydoc.getArray('events');
+  }
+
   connect(wsBaseUrl = resolveWsBaseUrl()) {
     if (this.provider) {
       return;
     }
 
     this._didInitialSync = false;
-    this.provider = new WebsocketProvider(wsBaseUrl, WORKSPACE_ROOM_NAME, this.ydoc, {
+    const meta = this.ydoc.getMap('meta');
+    const provider = new WebsocketProvider(wsBaseUrl, WORKSPACE_ROOM_NAME, this.ydoc, {
       disableBc: true,
       maxBackoffTime: 5000,
+      params: meta.has('documentId') ? { workspaceDocument: meta.get('documentId') } : {},
     });
-    stopReconnectOnControlledClose(this.provider);
+    this.provider = provider;
+    guardProviderConnection(provider);
 
     this.entries.observe(this.handleEntriesChange);
     this.events.observe(this.handleEventsChange);
-    this.provider.on('sync', (isSynced) => {
+    provider.on('closed', ({ code }) => {
+      if (this.provider !== provider || code !== WORKSPACE_REPLACED_CLOSE_CODE) return;
+      this.disconnect({ reconnecting: true });
+      this.resetDocument();
+      this.connect(wsBaseUrl);
+    });
+    provider.on('sync', (isSynced) => {
       if (!isSynced || this._didInitialSync) {
         return;
       }
 
+      // Let y-websocket resume with its state vector while this room survives.
+      const documentId = meta.get('documentId');
+      if (documentId) provider.params.workspaceDocument = documentId;
       this._didInitialSync = true;
+      this.reconnecting = false;
       this.primeEventCache();
       if (this.onEntriesChange) {
         this.onEntriesChange(this.entries, null);
@@ -362,7 +381,7 @@ export class WorkspaceSyncClient {
     });
   }
 
-  disconnect() {
+  disconnect({ reconnecting = false } = {}) {
     if (this.provider) {
       this.entries.unobserve(this.handleEntriesChange);
       this.events.unobserve(this.handleEventsChange);
@@ -371,7 +390,8 @@ export class WorkspaceSyncClient {
     }
     this.provider = null;
     this._didInitialSync = false;
-    this.seenEventIds.clear();
+    this.reconnecting = reconnecting;
+    if (!reconnecting) this.seenEventIds.clear();
     this.treeModel.reset(new Map());
   }
 

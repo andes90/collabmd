@@ -13,7 +13,7 @@ import {
 } from '../../domain/canvas-room-codec.js';
 import { attachRoomFlushTransport } from './room-flush-transport.js';
 import { encodeRoomPath, resolveWsBaseUrl } from '../domain/runtime-paths.js';
-import { stopReconnectOnControlledClose } from './yjs-provider-reset-guard.js';
+import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 export class CanvasRoomClient {
   constructor({ filePath, user, readFile, onChange, onAwareness, onConnection,
@@ -68,7 +68,7 @@ export class CanvasRoomClient {
     this.provider = this.providerFactory(this.wsBaseUrl, encodeRoomPath(this.filePath), this.doc, {
       disableBc: true, maxBackoffTime: 5000,
     });
-    stopReconnectOnControlledClose(this.provider);
+    guardProviderConnection(this.provider);
     this.flushTransport = attachRoomFlushTransport(this.provider, { clientId: this.doc.clientID });
     this.awareness = this.provider.awareness;
     this.setUser(this.user);

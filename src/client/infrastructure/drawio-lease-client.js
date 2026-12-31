@@ -6,7 +6,7 @@ import {
   DRAWIO_LEASE_STALE_MS,
 } from '../../domain/drawio-room.js';
 import { encodeRoomPath, resolveWsBaseUrl } from '../domain/runtime-paths.js';
-import { stopReconnectOnControlledClose } from './yjs-provider-reset-guard.js';
+import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 function toFiniteNumber(value, fallbackValue = 0) {
   const normalized = Number(value);
@@ -86,7 +86,7 @@ export class DrawioLeaseClient {
       disableBc: true,
       maxBackoffTime: 5000,
     });
-    stopReconnectOnControlledClose(this.provider);
+    guardProviderConnection(this.provider);
 
     this.awareness = this.provider.awareness;
     this.leaseMap = this.ydoc.getMap('lease');

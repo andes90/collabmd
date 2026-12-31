@@ -566,6 +566,31 @@ test('Deleting an active room does not recreate file on disconnect', async (t) =
   assert.equal(await fileExists(join(app.vaultDir, 'test.md')), false);
 });
 
+test('an offline Excalidraw client cannot recreate a deleted drawing on reconnect', async (t) => {
+  const app = await startTestServer();
+  t.after(() => app.close());
+  const path = 'offline.excalidraw';
+  const absolute = join(app.vaultDir, path);
+  await writeFile(absolute, JSON.stringify({ elements: [{ id: 'shape', type: 'rectangle' }] }));
+  const doc = new Y.Doc();
+  const provider = new WebsocketProvider(`ws://127.0.0.1:${app.port}/ws`, path, doc, {
+    WebSocketPolyfill: WebSocket, disableBc: true,
+  });
+  t.after(() => { provider.destroy(); doc.destroy(); });
+  await waitForProviderSync(provider);
+  assert.equal(buildExcalidrawRoomScene(doc).elements[0].id, 'shape');
+  provider.disconnect();
+  await waitForRoomRelease(app, path);
+  assert.equal((await fetch(`${app.baseUrl}/api/file?path=${path}`, { method: 'DELETE' })).status, 200);
+
+  provider.connect();
+  await waitForCondition(() => provider.synced || !provider.shouldConnect);
+  provider.disconnect();
+  await waitForRoomRelease(app, path);
+  assert.equal(await fileExists(absolute), false);
+  assert.equal(await app.server.vaultFileStore.readCollaborationSnapshot(path), null);
+});
+
 test('Recreating a deleted file does not reuse the stale deleted room state', async (t) => {
   const app = await startTestServer();
   t.after(() => app.close());

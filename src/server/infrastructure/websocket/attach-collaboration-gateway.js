@@ -1,5 +1,6 @@
 import { WebSocketServer } from 'ws';
 
+import { WORKSPACE_REPLACED_CLOSE_CODE, WORKSPACE_ROOM_NAME } from '../../../domain/workspace-room.js';
 import { normalizeEmailAddress } from '../../auth/auth-common.js';
 import {
   createRequestUrlWithPathname,
@@ -208,6 +209,16 @@ export function attachCollaborationGateway({
       }
 
       websocketServer.handleUpgrade(req, socket, head, (ws) => {
+        // A rejected join can still emit errors until the close handshake ends.
+        ws.on('error', (error) => {
+          console.error(`[ws] "${roomName}" socket error:`, error.message);
+        });
+        // A replacement workspace has no deletion history for the old replica.
+        const documentId = requestUrl.searchParams.get('workspaceDocument');
+        if (roomName === WORKSPACE_ROOM_NAME && documentId && targetRegistry.get(roomName)?.doc.guid !== documentId) {
+          ws.close(WORKSPACE_REPLACED_CLOSE_CODE, 'Workspace replaced');
+          return;
+        }
         let room;
         try {
           room = targetRegistry.getOrCreate(roomName);

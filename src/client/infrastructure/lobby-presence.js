@@ -5,7 +5,7 @@ import { createRandomUuid } from '../../domain/random-uuid.js';
 import { createRandomUser } from '../domain/room.js';
 import { LOBBY_CHAT_MAX_MESSAGES, LOBBY_CHAT_MESSAGE_MAX_LENGTH } from '../domain/lobby-chat.js';
 import { resolveWsBaseUrl } from './runtime-config.js';
-import { stopReconnectOnControlledClose } from './yjs-provider-reset-guard.js';
+import { guardProviderConnection } from './yjs-provider-reset-guard.js';
 
 const LOBBY_ROOM_NAME = '__lobby__';
 
@@ -91,7 +91,7 @@ export class LobbyPresence {
       this.ydoc,
       { disableBc: true, maxBackoffTime: 5000 },
     );
-    stopReconnectOnControlledClose(this.provider);
+    guardProviderConnection(this.provider);
 
     this.awareness = this.provider.awareness;
     this.awareness.setLocalStateField('user', this.localUser);
