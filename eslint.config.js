@@ -12,6 +12,13 @@ const pureDomainGlobals = {
   structuredClone: 'readonly',
 };
 
+// Layer-specific no-restricted-imports options replace the server-wide ones.
+const serverRestrictedPaths = ['node:child_process', 'child_process'].map((name) => ({
+  importNames: ['exec', 'execSync'],
+  message: 'Use execFile with an explicit argv array instead of shell-invoking exec/execSync.',
+  name,
+}));
+
 const forbiddenTransportSyntax = [
   {
     message: 'Inject HTTP clients instead of calling fetch directly from this layer.',
@@ -134,6 +141,7 @@ export default [
   {
     files: ['src/client/domain/**/*.{js,mjs}'],
     rules: {
+      'no-restricted-syntax': ['error', ...forbiddenTransportSyntax],
       'no-restricted-imports': ['error', {
         patterns: [
           '../application/**', '../../application/**', '../../../application/**',
@@ -185,20 +193,7 @@ export default [
   {
     files: ['src/server/**/*.{js,mjs}'],
     rules: {
-      'no-restricted-imports': ['error', {
-        paths: [
-          {
-            importNames: ['exec', 'execSync'],
-            message: 'Use execFile with an explicit argv array instead of shell-invoking exec/execSync.',
-            name: 'node:child_process',
-          },
-          {
-            importNames: ['exec', 'execSync'],
-            message: 'Use execFile with an explicit argv array instead of shell-invoking exec/execSync.',
-            name: 'child_process',
-          },
-        ],
-      }],
+      'no-restricted-imports': ['error', { paths: serverRestrictedPaths }],
     },
   },
   {
@@ -215,6 +210,7 @@ export default [
     files: ['src/server/application/**/*.{js,mjs}'],
     rules: {
       'no-restricted-imports': ['error', {
+        paths: serverRestrictedPaths,
         patterns: [
           '../auth/**', '../../auth/**',
           '../config/**', '../../config/**',
@@ -228,6 +224,7 @@ export default [
     files: ['src/server/domain/**/*.{js,mjs}'],
     rules: {
       'no-restricted-imports': ['error', {
+        paths: serverRestrictedPaths,
         patterns: [
           '../infrastructure/**', '../../infrastructure/**', '../../../infrastructure/**',
           '../application/**', '../../application/**', '../../../application/**',
@@ -241,6 +238,7 @@ export default [
     files: ['src/server/auth/**/*.{js,mjs}'],
     rules: {
       'no-restricted-imports': ['error', {
+        paths: serverRestrictedPaths,
         patterns: ['../infrastructure/**', '../../infrastructure/**', '../../client/**'],
       }],
     },

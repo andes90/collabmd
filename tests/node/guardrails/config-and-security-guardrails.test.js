@@ -46,10 +46,15 @@ const DOC_ONLY_ENV_VARS = new Set([
 ]);
 
 function extractConfigEnvVars(source) {
+  // Vault helpers read an injected env object that defaults to process.env.
   return Array.from(new Set(
-    [...source.matchAll(/process\.env\.([A-Z][A-Z0-9_]+)/gu)].map((match) => match[1]),
+    [...source.matchAll(/\benv\.([A-Z][A-Z0-9_]+)/gu)].map((match) => match[1]),
   )).sort();
 }
+
+test('config parity includes direct and injected environment reads', () => {
+  assert.deepEqual(extractConfigEnvVars('process.env.PORT || env.COLLABMD_VAULT_DIR'), ['COLLABMD_VAULT_DIR', 'PORT']);
+});
 
 test('operator environment variables in src/server/config/env.js are documented in docs/configuration.md', async () => {
   const [envSource, configDoc] = await Promise.all([

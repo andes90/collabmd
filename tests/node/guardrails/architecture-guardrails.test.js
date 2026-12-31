@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { readdir, readFile } from 'node:fs/promises';
 import { builtinModules } from 'node:module';
 import { dirname, extname, relative, resolve } from 'node:path';
+import { ESLint } from 'eslint';
 
 const repoRoot = process.cwd();
 const srcRoot = resolve(repoRoot, 'src');
@@ -59,6 +60,20 @@ function getPackageName(specifier) {
   }
   return specifier.split('/')[0];
 }
+
+test('layer rules retain server shell restrictions and client transport restrictions', async () => {
+  const eslint = new ESLint();
+  for (const layer of ['application', 'auth', 'domain', 'infrastructure', 'startup', 'config']) {
+    const filePath = `src/server/${layer}/example.js`;
+    const [result] = await eslint.lintText("import { execSync } from 'node:child_process';\nexecSync('example');\n", { filePath });
+    assert.ok(result.messages.some(({ ruleId }) => ruleId === 'no-restricted-imports'), filePath);
+  }
+  for (const layer of ['application', 'domain', 'presentation']) {
+    const filePath = `src/client/${layer}/example.js`;
+    const [result] = await eslint.lintText("fetch('/example');\n", { filePath });
+    assert.ok(result.messages.some(({ ruleId }) => ruleId === 'no-restricted-syntax'), filePath);
+  }
+});
 
 test('src modules have no circular imports', async () => {
   const files = await collectJsFiles(srcRoot);

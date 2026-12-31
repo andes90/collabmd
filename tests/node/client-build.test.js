@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { access, readFile, readdir } from 'node:fs/promises';
+import { access, readFile, readdir, stat } from 'node:fs/promises';
 import { constants as fsConstants } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,6 +9,22 @@ import { extractAssetPath } from './helpers/asset-path.js';
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
 const clientDistDir = resolve(rootDir, 'dist/client');
+
+test('workspace entry scripts, preloads and styles stay within startup byte budgets', async (t) => {
+  const html = await readFile(resolve(clientDistDir, 'index.html'), 'utf8');
+  const assets = new Set([...html.matchAll(/(?:src|href)="\.\/(assets\/[^"]+\.(?:js|css))"/gu)]
+    .map((match) => match[1]));
+
+  // Minified, before compression. Allow about 5% growth over 815,013 JS and 125,035 CSS bytes.
+  for (const [extension, limit] of [['.js', 855_000], ['.css', 131_000]]) {
+    const paths = [...assets].filter((path) => path.endsWith(extension));
+    assert.ok(paths.length, `expected startup ${extension} assets`);
+    const sizes = await Promise.all(paths.map(async (path) => (await stat(resolve(clientDistDir, path))).size));
+    const bytes = sizes.reduce((total, size) => total + size, 0);
+    t.diagnostic(`Startup ${extension}: ${bytes} bytes across ${paths.length} files (limit ${limit})`);
+    assert.ok(bytes <= limit, `Startup ${extension} grew to ${bytes} bytes (limit ${limit}). Check eager imports: ${paths.join(', ')}`);
+  }
+});
 
 test('client build emits hashed entry assets and bundled preview runtimes', async () => {
   const indexHtml = await readFile(resolve(clientDistDir, 'index.html'), 'utf8');

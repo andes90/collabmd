@@ -1,4 +1,5 @@
-// After npm run build, run node scripts/benchmark-note-open.mjs path/to/note.md.
+// npm run bench:note-open runs CollabMD alone. Pass a note directly to this
+// script after building to compare both apps in headed mode.
 // Both apps use the same disposable vault. Never attach to a running user profile.
 import { spawn } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
@@ -7,6 +8,7 @@ import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { setTimeout as sleep } from 'node:timers/promises';
+import { parseArgs } from 'node:util';
 
 import { chromium } from '@playwright/test';
 
@@ -15,8 +17,14 @@ import { createAppServer } from '../src/server/create-app-server.js';
 
 const viewport = { width: 1280, height: 800 };
 const executable = process.env.OBSIDIAN_EXECUTABLE || '/Applications/Obsidian.app/Contents/MacOS/Obsidian';
-if (!process.argv[2]) throw Error('Pass a local Markdown note to benchmark');
-const note = await readFile(process.argv[2], 'utf8');
+const { values, positionals } = parseArgs({
+  allowPositionals: true,
+  options: { 'collabmd-only': { type: 'boolean', default: false } },
+});
+const collabmdOnly = values['collabmd-only'];
+const notePath = positionals[0] ?? (collabmdOnly ? 'test-vault/README.md' : null);
+if (!notePath || positionals.length > 1) throw Error('Pass one local Markdown note to benchmark');
+const note = await readFile(notePath, 'utf8');
 if (!note.trim()) throw Error('Benchmark requires a nonempty note');
 const root = await mkdtemp(join(tmpdir(), 'collabmd-bench-'));
 const id = randomBytes(8).toString('hex');
@@ -124,7 +132,7 @@ async function benchmarkCollabMD() {
   const server = createAppServer({ ...config, port: 0 });
   const { port } = await server.listen();
   try {
-    const browser = await chromium.launch({ headless: false });
+    const browser = await chromium.launch({ headless: collabmdOnly });
     try {
       const page = await browser.newPage({ viewport });
       await page.addInitScript(() => localStorage.setItem('collabmd-user-name', 'Benchmark'));
@@ -148,7 +156,7 @@ try {
   for (let i = 0; i < 12077; i++) {
     await writeFile(join(vaultDir, i < 4232 ? '' : 'Archive', `Sample${i}.md`), `# Sample ${i}\n`);
   }
-  await benchmarkObsidian();
+  if (!collabmdOnly) await benchmarkObsidian();
   await benchmarkCollabMD();
 } finally {
   await rm(root, { recursive: true, force: true, maxRetries: 5 });

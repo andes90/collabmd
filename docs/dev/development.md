@@ -7,13 +7,17 @@ in [configuration](../configuration.md), not this guide.
 
 ## Setup
 
-Use Node.js 26.15.1 or newer (the exact local version is in `.tool-versions`), npm, and ripgrep
-(`rg`, required by search tests). From a clean checkout:
+Use Node.js 26.15.1 or newer, npm, and ripgrep (`rg`, required by search tests).
+With mise activated in your shell, run `mise install` from the repository root
+to install the Node.js version pinned in [mise.toml](../../mise.toml).
+From a clean checkout:
 
 ```bash
 npm ci
 npx playwright install chromium
-npm start -- --no-tunnel
+vault=$(mktemp -d)
+cp -R test-vault/. "$vault"
+npm start -- "$vault" --no-tunnel
 ```
 
 On Linux (x86-64 or ARM64) and Macs with Apple silicon, `nix develop` provides
@@ -23,8 +27,10 @@ the shell after `npm ci` so it can link those browsers for the installed
 Playwright version. If the shell warns about a revision mismatch, tests use
 the Nix browser build, which may be incompatible with the installed Playwright.
 
-Open `http://localhost:1234`. `npm start` builds first. For split development,
-run `npm run dev:server` and `npm run dev:client` in separate terminals; the
+Open `http://localhost:1234`. `npm start` builds first. Keep the explicit
+disposable directory so edits and sidecars stay out of the checkout. For split
+development, run `npm run dev:server -- "$vault"` in the same shell after
+stopping the server and `npm run dev:client` in a second terminal. The
 Vite URL printed by the latter proxies API/WebSocket traffic to the backend.
 See [configuration](../configuration.md) for optional local diagram renderers.
 
@@ -40,14 +46,15 @@ for a small change.
    boundaries as not applicable.
 2. Inspect existing implementations, callers, tests, and suitable existing
    services before adding infrastructure. Fix the shared cause; keep unrelated
-   cleanup separate.
+   cleanup separate. Identify [performance risks](#performance-regressions)
+   and record a baseline for the affected action before changing it.
 3. Load an available skill only when its stated purpose matches the task (for
    example diagnosis for a hard failure, UI design for a redesign, or commit
    preparation when asked to commit). Read its instructions then; do not copy
    personal skill catalogs into this repo. There are currently no repository
    skills. Product [AI agent access](../ai-agents.md) describes Vault access over
    MCP/WebMCP, not how coding agents contribute to this repository.
-4. Delegate only bounded, independent work when it reduces total effort. Name
+4. When delegation is authorized, use it only for bounded, independent work. Name
    the owned files/output, avoid recursive delegation, and retain one integration
    owner. Review again only when a change or new evidence warrants it.
 5. Run the checks below for the affected boundaries. On repeated failure, inspect
@@ -74,7 +81,9 @@ peak resource use or stop before Playwright when a check fails.
 | Pure/domain rules | `node --test tests/node/<name>.test.js` |
 | HTTP, filesystem, git, startup, WebSocket | `npm run build && node --test tests/node/integration/<name>.test.js` |
 | Browser component/DOM | `npm run test:browser -- tests/browser/<name>.browser.test.js` |
-| CSS/UI conventions | `npm run test:guardrails` |
+| Architecture, configuration, contributor docs, CSS conventions | `npm run test:guardrails` |
+| Workspace startup assets | `npm run build && node --test tests/node/client-build.test.js` |
+| Opening and switching Markdown notes | `npm run bench:note-open` |
 | Full user flow | `npm run test:e2e -- tests/e2e/<name>.spec.js` |
 
 For completion:
@@ -112,10 +121,37 @@ COLLABMD_TEST_BROWSER=webkit npm run test:browser -- tests/browser/mermaid-seque
 
 `COLLABMD_TEST_BROWSER` selects the browser instance; the default is Chromium.
 
-The existing [Docker workflow](../../.github/workflows/docker-publish.yml)
-validates PRs with `npm run check` and the Comment Overview E2E pilot below.
-The NPM release workflow runs `check`; neither runs the entire E2E suite.
-GitHub execution and live external services still need their own evidence.
+The [Docker workflow](../../.github/workflows/docker-publish.yml) validates PRs
+with `npm run check` and selected Playwright flows for Comment Overview, auth,
+security and Excalidraw synchronization. The [npm release workflow](../../.github/workflows/npm-publish.yml)
+runs `check`. Run relevant Playwright flows locally even when CI is green.
+
+## Performance regressions
+
+For every feature, consider startup and the cost of the action as the Vault,
+document or collaborator count grows. Pick the affected row below. For a
+change with no runtime impact, a short reason is sufficient.
+
+| Risk | Evidence to collect before and after |
+| --- | --- |
+| Startup or a new import | Compare the JS and CSS bytes in [client-build.test.js](../../tests/node/client-build.test.js). It counts unique built assets referenced by the workspace HTML, before compression. Check the browser network log for requests started later by JS. |
+| Opening or switching notes | Run `npm run bench:note-open` on the same machine without concurrent builds or tests. Compare median and p90 separately for each starting view. |
+| Typing, scrolling, preview or navigation | Exercise a large document or tree. Count renders, DOM replacements or requests for one action. See [file explorer tests](../../tests/browser/file-explorer-view.browser.test.js) and [preview navigation](../../tests/e2e/preview-navigation.spec.js). |
+| Save, sync, search, indexing or git | Count writes, broadcasts, scans or subprocesses per edit. Check that unrelated files and peers add no avoidable work. See [room tests](../../tests/node/collaboration-room.test.js) and [git tests](../../tests/node/integration/git-service.test.js). |
+
+The [note benchmark](../../scripts/benchmark-note-open.mjs) builds the client
+and uses headless Chromium against a disposable 12,078-note Vault. It times a
+tree click until editable text appears after three warmups and reports 30 opens
+per view. This measures warm navigation. For a larger input, repeat both runs
+with `npm run bench:note-open -- CONTEXT.md`. Use local fixtures
+without private data or remote embeds. After a build, the original headed
+Obsidian comparison remains available via `node scripts/benchmark-note-open.mjs test-vault/README.md`.
+
+Report the scenario, input, before/after values and any unmeasured risk.
+Repeat a slowdown to rule out noise, then investigate and add a focused test
+for the extra work. Keep timing comparisons local. CI enforces deterministic
+counts and startup size through `npm run check`. Explain any intentional budget
+increase with measurements and the user benefit.
 
 ## First feature pilot: Comment Overview
 
