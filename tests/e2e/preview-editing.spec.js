@@ -454,6 +454,7 @@ test('keeps all Visual heading levels distinct from body text while reading and 
   for (const width of [1360, 390]) {
     await page.setViewportSize({ width, height: 850 });
     await expect(root.locator('h6')).toHaveText('Sources');
+    await expect(root.locator('h3')).toHaveCSS('cursor', 'text');
     const styles = await typography();
     expect(styles).toHaveLength(7);
     const body = styles.at(-1);

@@ -1037,8 +1037,13 @@
   }
 }
 
-.editor-layout:has(.editor-container[data-editor-mode="collaborative"]) .preview-editable {
-  cursor: text;
+/* CodeMirror recycles lines on scroll. Match editor state once per pane. */
+.editor-layout:has(> .editor-pane > .editor-container[data-editor-mode="collaborative"]) > .preview-pane {
+  --preview-editable-cursor: text;
+}
+
+.preview-editable {
+  cursor: var(--preview-editable-cursor, auto);
 }
 
 .preview-content a {
