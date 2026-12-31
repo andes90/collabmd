@@ -158,6 +158,22 @@ describe('QuickSwitcherController file results', () => {
     expect(onFileSelect).toHaveBeenCalledWith('alphabet.md');
   });
 
+  it('highlights a heading result even when its file ranks below the filename cutoff', async () => {
+    const file = 'long-guide-name.md';
+    const controller = new QuickSwitcherController({
+      getFileList: () => [...Array.from({ length: 40 }, (_, i) => `guide-${i}.md`), file],
+      searchDebounceMs: 0,
+      searchText: async () => ({ headings: [{ file, line: 2, text: 'Guide' }] }),
+    });
+    controller.open();
+    controller.setMode('all');
+    controller.input.value = 'guide';
+    controller.handleInput();
+    expect(controller.filteredFiles).not.toContain(file);
+    await vi.waitFor(() => expect(document.querySelector('.qs-with-excerpt .qs-result-name mark')).toHaveTextContent('guide'));
+    controller.close();
+  });
+
   it('keeps a ninth heading as a content result and highlights the original Unicode text', async () => {
     const headings = Array.from({ length: 9 }, (_, i) => ({ file: `file-${i}.md`, line: 1, text: 'İ API Guide' }));
     const controller = new QuickSwitcherController({

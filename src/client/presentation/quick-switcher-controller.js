@@ -1,6 +1,6 @@
 import { getVaultFileKind } from '../../domain/file-kind.js';
 import { literalPattern, MAX_SEARCH_KEYWORDS, searchKeywords, searchTextCase } from '../../domain/search-keywords.js';
-import { createFileSearchEntry, matchSwitcherFile } from '../domain/file-search.js';
+import { createFileSearchEntry, insertRankedMatch, matchSwitcherFile } from '../domain/file-search.js';
 import {
   DEFAULT_SEARCH_DEBOUNCE_MS,
   QuickSwitcherTextSearchRunner,
@@ -29,7 +29,14 @@ const MAX_VISIBLE_RESULTS = 30;
 const NO_RECENT_FILE_RANK = Number.MAX_SAFE_INTEGER;
 const FILE_RESULT_ID_PREFIX = 'quick-switcher-file-';
 const TEXT_RESULT_ID_PREFIX = 'quick-switcher-text-';
-export const FILE_FILTER_DEBOUNCE_MS = 150;
+export const FILE_FILTER_DEBOUNCE_MS = 8;
+
+function compareFileMatches(left, right) {
+  return right.match.score - left.match.score
+    || left.recentRank - right.recentRank
+    || right.modified - left.modified
+    || (left.lowerPath < right.lowerPath ? -1 : left.lowerPath > right.lowerPath ? 1 : 0);
+}
 
 function mostRecentlyModified(entries, modifiedTimes, recentRanks) {
   const top = [];
@@ -336,7 +343,7 @@ export class QuickSwitcherController {
       if (this.isOpen && this.mode !== 'text') {
         this.filterFiles();
       }
-    }, this.mode === 'all' ? 40 : FILE_FILTER_DEBOUNCE_MS);
+    }, FILE_FILTER_DEBOUNCE_MS);
   }
 
   filterFiles() {
@@ -383,26 +390,21 @@ export class QuickSwitcherController {
       this.fileMatchCount = this.fileCorpus.length;
     } else {
       const ranked = [];
+      this.fileMatchCount = 0;
       for (const entry of this.fileCorpus) {
         const match = matchSwitcherFile(entry, query, words, this.caseSensitive);
         if (!match) continue;
-        this.fileMatches.set(entry.filePath, match);
-        ranked.push({
+        this.fileMatchCount++;
+        insertRankedMatch(ranked, {
           filePath: entry.filePath,
           lowerPath: entry.lowerPath,
           recentRank: recentRanks.get(entry.filePath) ?? NO_RECENT_FILE_RANK,
-          score: match.score,
-        });
+          modified: modifiedTimes.get(entry.filePath) ?? 0,
+          match,
+        }, compareFileMatches, MAX_VISIBLE_RESULTS);
       }
-      ranked.sort((left, right) => (
-        right.score - left.score
-        || left.recentRank - right.recentRank
-        || (modifiedTimes.get(right.filePath) ?? 0) - (modifiedTimes.get(left.filePath) ?? 0)
-        || (left.lowerPath < right.lowerPath ? -1 : left.lowerPath > right.lowerPath ? 1 : 0)
-      ));
-
-      this.filteredFiles = ranked.slice(0, MAX_VISIBLE_RESULTS).map((entry) => entry.filePath);
-      this.fileMatchCount = ranked.length;
+      for (const { filePath, match } of ranked) this.fileMatches.set(filePath, match);
+      this.filteredFiles = ranked.map((entry) => entry.filePath);
     }
 
     this.fileResultsTruncated = this.fileMatchCount > MAX_VISIBLE_RESULTS;
@@ -562,7 +564,9 @@ export class QuickSwitcherController {
     const corpusEntry = this.fileCorpusByPath.get(filePath);
     const fileName = getRawFileName(filePath);
     const dirPath = corpusEntry ? corpusEntry.dirPath : getDirPath(filePath);
-    const match = this.fileMatches.get(filePath);
+    // A heading or content result may come from outside the top filename matches.
+    const match = this.fileMatches.get(filePath)
+      ?? (line && corpusEntry ? matchSwitcherFile(corpusEntry, query, searchKeywords(query), this.caseSensitive) : null);
     const matchIndices = corpusEntry ? splitMatchIndices(corpusEntry, match?.indices) : { dirPath: [], fileName: [] };
 
     const svg = getVaultFileIconSvg(filePath, { className: 'qs-result-icon' });

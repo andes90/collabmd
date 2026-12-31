@@ -1,4 +1,4 @@
-import { createFileSearchEntry, findFileSearchMatch } from './file-search.js';
+import { createFileSearchEntry, findFileSearchMatch, insertRankedMatch } from './file-search.js';
 import { matchWikiEmbed } from './wiki-embed.js';
 
 const MAX_VISIBLE_RESULTS = 30;
@@ -49,21 +49,7 @@ export function wikiLinkSuggestions(getFileList) {
           continue;
         }
 
-        const candidate = { entry, match };
-        if (matches.length === MAX_VISIBLE_RESULTS
-          && compareMatches(candidate, matches[MAX_VISIBLE_RESULTS - 1]) >= 0) {
-          continue;
-        }
-
-        const index = matches.findIndex((current) => compareMatches(candidate, current) < 0);
-        if (index === -1) {
-          matches.push(candidate);
-        } else {
-          matches.splice(index, 0, candidate);
-        }
-        if (matches.length > MAX_VISIBLE_RESULTS) {
-          matches.pop();
-        }
+        insertRankedMatch(matches, { entry, match }, compareMatches, MAX_VISIBLE_RESULTS);
       }
     }
 

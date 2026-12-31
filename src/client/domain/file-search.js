@@ -2,7 +2,17 @@ import { keywordMatch } from '../../domain/search-keywords.js';
 import { stripVaultFileExtension } from '../../domain/file-kind.js';
 
 function createRangeIndices(start, length) {
-  return Array.from({ length }, (_, index) => start + index);
+  const indices = [];
+  for (let i = 0; i < length; i++) indices.push(start + i);
+  return indices;
+}
+
+// Keep only the visible matches, inserting after ties to preserve file order.
+export function insertRankedMatch(matches, candidate, compare, limit) {
+  if (matches.length === limit && compare(candidate, matches[limit - 1]) >= 0) return;
+  const index = matches.findIndex((current) => compare(candidate, current) < 0);
+  matches.splice(index === -1 ? matches.length : index, 0, candidate);
+  if (matches.length > limit) matches.pop();
 }
 
 export function findFuzzyMatch(text, query) {

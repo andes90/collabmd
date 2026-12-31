@@ -32,7 +32,7 @@ const DRAG_AUTO_EXPAND_DELAY_MS = 700;
 const SEARCH_RESULT_LIMIT = 80;
 const FILE_BATCH_SIZE = 40;
 const FILE_BATCH_THRESHOLD = 200;
-export const FILE_TREE_SEARCH_DEBOUNCE_MS = 150;
+export const FILE_TREE_SEARCH_DEBOUNCE_MS = 8;
 
 function createMenuFilterInput({ container, itemSelector, placeholder, skipLabels = [] }) {
   const searchInput = document.createElement('input');

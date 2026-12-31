@@ -205,6 +205,29 @@ test('QuickSwitcherController keeps path-only matches visible and reports capped
   assert.equal(controller.fileResultsTruncated, true);
 });
 
+test('filename ranking keeps late winners and stable ties without retaining all highlights', (t) => {
+  installDocumentStub(t);
+  const files = Array.from({ length: 100 }, (_, i) => `notes/guide-${99 - i}.md`);
+  files.push('notes/Guide-10.md', 'guide.md');
+  const controller = new QuickSwitcherController({
+    getFileList: () => files,
+    getRecentFiles: () => ['notes/guide-88.md'],
+    getFileMetadata: () => [{ path: 'notes/guide-77.md', mtimeMs: 100 }],
+  });
+  controller.renderResults = () => {};
+  controller.input.value = 'guide';
+  controller.filterFiles();
+
+  assert.equal(controller.fileMatchCount, 102);
+  assert.equal(controller.fileMatches.size, 30);
+  assert.deepEqual(controller.filteredFiles, [
+    'guide.md',
+    ...Array.from({ length: 10 }, (_, i) => `notes/guide-${i}.md`),
+    'notes/guide-88.md', 'notes/guide-77.md', 'notes/guide-10.md', 'notes/Guide-10.md',
+    ...Array.from({ length: 15 }, (_, i) => `notes/guide-${11 + i}.md`),
+  ]);
+});
+
 test('QuickSwitcherController puts recent files first without overriding relevance', (t) => {
   const elements = installDocumentStub(t);
   const files = [
