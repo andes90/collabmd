@@ -115,8 +115,8 @@ export function readPreviewRange(host, doc, schema, range) {
   return projectBlocks(children, doc, schema);
 }
 
-// Keep a projection for this render. The source is immutable and the renderer
-// replaces block elements on commit. Folding changes visibility in place.
+// Each render invalidates the projection. Between renders, the source can
+// change and folding can update visibility in place.
 export function readPreview(host, doc, schema, previous) {
   const children = [...host.children];
   if (previous?.source === doc && previous.children.length === children.length
@@ -127,13 +127,25 @@ export function readPreview(host, doc, schema, previous) {
 }
 
 function projectBlocks(children, doc, schema) {
+  const work = preparePreview(children, doc, schema);
+  let step = work.next();
+  while (!step.done) step = work.next();
+  return step.value;
+}
+
+// Yield between batches so speculative work can stop at the idle deadline.
+// Record visibility when each block is read, in case a fold changes mid-pass.
+export function* preparePreview(children, doc, schema) {
   const content = [];
   const rows = [];
   const elements = [];
+  const hidden = [];
   const links = new Map();
   const tables = new Map();
   let segment = 0;
   for (const element of children) {
+    if (hidden.length && hidden.length % 32 === 0) yield;
+    hidden.push(element.hidden);
     if (element.matches('[data-preview-source-action]')) continue;
     const group = [];
     const table = element.matches('.table-wrapper') && element.querySelector(':scope > table[data-source-line]');
@@ -167,7 +179,7 @@ function projectBlocks(children, doc, schema) {
   const projected = schema.nodeFromJSON({ type: 'doc', content });
   return {
     doc: projected, rows, elements, links, tables, headings, protectedIds: protectedBlocks(projected),
-    source: doc, children, hidden: children.map((child) => child.hidden),
+    source: doc, children, hidden,
   };
 }
 

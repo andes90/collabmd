@@ -1159,12 +1159,11 @@ export class EditorViewAdapter {
     // alongside the new DOM, using the current collaborative editor state.
     this.previewHighlighting ??= new PreviewCodeHighlighting();
     this.previewHighlighting.refresh(host, this.editorView.state.facet(EditorView.darkTheme) ? 'dark' : 'light');
-    if (this.previewEditor?.host === host) {
-      this.previewEditor.projection = null;
-      return;
+    if (this.previewEditor?.host !== host) {
+      this.previewEditor?.destroy();
+      this.previewEditor = new PreviewEditor(host, renderEmbed);
     }
-    this.previewEditor?.destroy();
-    this.previewEditor = new PreviewEditor(host, renderEmbed);
+    this.previewEditor.resetProjection(this.editorView.state.doc);
   }
 
   editPreview(host, block, event, onFinish) {

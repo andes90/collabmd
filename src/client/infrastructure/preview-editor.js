@@ -3,7 +3,7 @@ import { EditorState, TextSelection } from '@tiptap/pm/state';
 import StarterKit from '@tiptap/starter-kit';
 
 import { applyMarkdownAction, shortcuts, slashCommands } from './markdown-commands.js';
-import { previewExtensions, readPreview, readPreviewRange, readSelection, toggleTask } from './preview-edit-surface.js';
+import { preparePreview, previewExtensions, readPreview, readPreviewRange, readSelection, toggleTask } from './preview-edit-surface.js';
 import { PreviewMarkdownBridge } from './preview-markdown-bridge.js';
 import { EditorSuggestionMenu } from './editor-suggestion-menu.js';
 import { moveCell } from './preview-table.js';
@@ -69,6 +69,43 @@ export class PreviewEditor {
     this.displayState = state;
   }
 
+  resetProjection(doc) {
+    this.stopPreparing?.();
+    this.projection = null;
+    const { host } = this;
+    if (!window.requestIdleCallback || host.childElementCount < 128) return;
+
+    // Start only on pointer movement over an editable preview. Avoid caching
+    // tables whose live column widths can change without a source edit.
+    let idle;
+    let work;
+    const prepare = (deadline) => {
+      const start = performance.now();
+      while (!deadline || (deadline.timeRemaining() > 2 && performance.now() - start < 5)) {
+        const step = work.next();
+        if (step.done) {
+          this.projection = step.value;
+          this.stopPreparing = null;
+          return;
+        }
+      }
+      idle = requestIdleCallback(prepare);
+    };
+    const start = (event) => {
+      if (event.pointerType === 'touch' || !host.querySelector('.preview-editable') || host.querySelector('table')) return;
+      work = preparePreview([...host.children], doc, this.editor.schema);
+      idle = requestIdleCallback(prepare);
+    };
+    host.addEventListener('pointermove', start, { once: true });
+    this.stopPreparing = (source) => {
+      host.removeEventListener('pointermove', start);
+      if (idle != null) cancelIdleCallback(idle);
+      this.stopPreparing = null;
+      // A click before the last idle slice can finish the same projection.
+      if (work && source === doc) prepare();
+    };
+  }
+
   projectSelection(source, block, event) {
     const preview = event.range
       ? readPreviewRange(this.host, source, this.editor.schema, event.range)
@@ -85,6 +122,7 @@ export class PreviewEditor {
   // Only the renderer and the source session can supply a new projection.
   // Installing it directly avoids dispatching a synthetic edit to Yjs.
   open({ source, block, event, undoManager, onFinish, suggestWikiLink }) {
+    this.stopPreparing?.(source.state.doc);
     const { view } = this.editor;
     const projected = this.projectSelection(source.state.doc, block, event);
     if (!projected) return null;
@@ -306,6 +344,7 @@ export class PreviewEditor {
   }
 
   destroy() {
+    this.stopPreparing?.();
     this.finish(false);
     const { host } = this;
     this.editor.view.dom.before(host);

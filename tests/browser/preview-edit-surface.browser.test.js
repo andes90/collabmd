@@ -1,12 +1,54 @@
 import { Text } from '@codemirror/state';
 import { getSchema } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
-import { expect, it } from 'vitest';
+import { expect, it, vi } from 'vitest';
 
 import { PreviewCursors } from '../../src/client/infrastructure/preview-cursors.js';
+import { PreviewEditor } from '../../src/client/infrastructure/preview-editor.js';
 import { previewExtensions, readPreview, readPreviewRange } from '../../src/client/infrastructure/preview-edit-surface.js';
 
 const schema = getSchema([StarterKit, ...previewExtensions({ rows: [] })]);
+
+it('prepares large previews in idle slices and checks visibility and source again on activation', () => {
+  let idle;
+  const cancel = vi.fn();
+  vi.stubGlobal('requestIdleCallback', (callback) => { idle = callback; return 1; });
+  vi.stubGlobal('cancelIdleCallback', cancel);
+  const host = document.createElement('div');
+  document.body.append(host);
+  const lines = Array.from({ length: 150 }, (_, i) => 'Text ' + i);
+  const doc = Text.of(lines);
+  host.innerHTML = lines.map((text, i) =>
+    `<p class="preview-editable" data-source-line="${i + 1}" data-source-line-end="${i + 1}">${text}</p>`).join('');
+  const editor = new PreviewEditor(host);
+  try {
+    editor.resetProjection(doc);
+    expect(idle).toBeUndefined();
+    host.dispatchEvent(new PointerEvent('pointermove'));
+    let budget = 1;
+    idle({ timeRemaining: () => budget-- > 0 ? 10 : 0 });
+    expect(editor.projection).toBeNull();
+    host.firstElementChild.hidden = true;
+    editor.stopPreparing(doc);
+    expect(cancel).toHaveBeenCalled();
+    const target = host.lastElementChild;
+    const event = { type: 'keydown' };
+    const { preview } = editor.projectSelection(doc, target, event);
+    expect(preview.rows).toHaveLength(149);
+    expect(preview.elements).toEqual([host.firstElementChild]);
+    editor.resetProjection(doc);
+    host.dispatchEvent(new PointerEvent('pointermove'));
+    for (let i = 0; i < 6 && editor.stopPreparing; i++) idle({ timeRemaining: () => 10 });
+    expect(editor.stopPreparing).toBeNull();
+    expect(editor.projectSelection(doc, target, event).preview).toBe(editor.projection);
+    const next = Text.of(lines);
+    expect(editor.projectSelection(next, target, event).preview.source).toBe(next);
+  } finally {
+    editor.destroy();
+    host.remove();
+    vi.unstubAllGlobals();
+  }
+});
 
 it('reads each anchor label once when opening a link-heavy paragraph', () => {
   const labels = Array.from({ length: 100 }, (_, i) => `Note ${i}`);
